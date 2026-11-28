@@ -79,9 +79,14 @@ class DateSheetSyllabusTest extends TestCase
     {
         $t = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
 
-        foreach (['/admin/date-sheets', '/admin/syllabus'] as $url) {
+        $urls = ['/admin/date-sheets', '/admin/syllabus'];
+        foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login');
+        }
+        foreach ($urls as $url) {
             $this->actingAs($t)->get($url)->assertForbidden();
+        }
+        foreach ($urls as $url) {
             $this->actingAs($this->admin())->get($url)->assertOk();
         }
     }
@@ -101,11 +106,6 @@ class DateSheetSyllabusTest extends TestCase
         ]);
         $this->assertSame(1, Syllabus::count());
 
-        $this->actingAs($a)->post('/admin/syllabus', ['class_name' => 'IX', 'subject' => 'X', 'term' => 'Annual', 'content' => 'x'])
-            ->assertSessionHasErrors('class_name');
-        $this->actingAs($a)->post('/admin/syllabus', ['class_name' => 'VI', 'subject' => 'Urdu', 'term' => 'Bogus', 'content' => 'x'])
-            ->assertSessionHasErrors('term');
-
         $s = Syllabus::first();
         $this->actingAs($a)->get("/admin/syllabus/{$s->id}/edit")->assertOk()->assertSee('Naya syllabus yahan hai');
 
@@ -113,6 +113,11 @@ class DateSheetSyllabusTest extends TestCase
         $this->get('/syllabus?class=VII&term=Mid+Term')->assertOk()->assertDontSee('Naya syllabus yahan hai');
         $this->get('/syllabus?class=VI')->assertOk()->assertDontSee('General Science');
         $this->get('/syllabus?class=ZZ')->assertOk(); // falls back to the first class
+
+        $this->actingAs($a)->post('/admin/syllabus', ['class_name' => 'IX', 'subject' => 'X', 'term' => 'Annual', 'content' => 'x'])
+            ->assertSessionHasErrors('class_name');
+        $this->actingAs($a)->post('/admin/syllabus', ['class_name' => 'VI', 'subject' => 'Urdu', 'term' => 'Bogus', 'content' => 'x'])
+            ->assertSessionHasErrors('term');
 
         $this->actingAs($a)->delete("/admin/syllabus/{$s->id}")->assertRedirect('/admin/syllabus');
         $this->assertSame(0, Syllabus::count());
