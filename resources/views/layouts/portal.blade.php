@@ -249,6 +249,7 @@
             ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*'],
             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+            ['Password', route('account.password', [], false), 'account/password*'],
         ];
     } elseif ($role === 'admin') {
         $nav = [
@@ -268,7 +269,13 @@
             ['Student Leave', route('admin.student-leave.index', [], false), 'admin/student-leave*'],
             ['Gallery', route('admin.media.index', [], false), 'admin/media*'],
             ['Contact Msgs', route('admin.contact.index', [], false), 'admin/contact*'],
+            ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
+            ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*'],
+            ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+            ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+            ['Backups', route('admin.backups', [], false), 'admin/backups*'],
+            ['Password', route('account.password', [], false), 'account/password*'],
             ['Settings', route('admin.settings.edit', [], false), 'admin/settings*'],
         ];
     } else {
@@ -286,11 +293,15 @@
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
             ['Gallery', route('public.gallery', [], false), 'gallery*'],
             ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
+            ['Notices', route('public.notices', [], false), 'notices*'],
             ['Calendar', route('public.calendar', [], false), 'calendar*'],
+            ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
+            ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
             ['About', route('public.about', [], false), 'about*'],
             ['Contact Us', route('public.contact', [], false), 'contact*'],
             ['Feedback', route('public.feedback', [], false), 'feedback*'],
+            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
         ];
     }
     // Signed-in staff keep their own tabs first, then the public site tabs after a divider.
@@ -310,10 +321,14 @@
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
             ['Gallery', route('public.gallery', [], false), 'gallery*'],
             ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
+            ['Notices', route('public.notices', [], false), 'notices*'],
             ['Calendar', route('public.calendar', [], false), 'calendar*'],
+            ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
+            ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
             ['About', route('public.about', [], false), 'about*'],
             ['Contact Us', route('public.contact', [], false), 'contact*'],
             ['Feedback', route('public.feedback', [], false), 'feedback*'],
+            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
         ] as $item) { $nav[] = $item; }
     }
 @endphp
@@ -331,10 +346,14 @@
         ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
         ['Gallery', route('public.gallery', [], false), 'gallery*', '🖼️'],
         ['Text Books', route('public.textbooks', [], false), 'textbooks*', '📚'],
+        ['Notices', route('public.notices', [], false), 'notices*', '📢'],
         ['Calendar', route('public.calendar', [], false), 'calendar*', '📅'],
+        ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
+        ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
+        ['Shikayat / Mashwara', route('public.complaints', [], false), 'complaints*', '📣'],
     ];
     if ($role === 'admin') {
         $bottom = [
@@ -360,7 +379,13 @@
             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
+            ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+            ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
+            ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+            ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+            ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
+            ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
         ];
     } else {
         $bottom = [
@@ -381,6 +406,7 @@
                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
                 ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
+                ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
             ];
         }
     }

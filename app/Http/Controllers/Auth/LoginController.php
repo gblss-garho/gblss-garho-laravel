@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,8 +34,10 @@ class LoginController extends Controller
             ])->onlyInput('email');
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Deactivated accounts (is_active = 0) cannot log in.
+        if (! Auth::attempt($credentials + ['is_active' => 1], $request->boolean('remember'))) {
             RateLimiter::hit($key, 900);
+            ActivityLog::record('login_failed', null, $request, ['user_name' => mb_substr($credentials['email'], 0, 100)]);
 
             return back()->withErrors([
                 'email' => 'لاگ ان ٿي نه سگهيو. اي ميل/پاسورڊ چيڪ ڪريو.',
@@ -43,12 +46,16 @@ class LoginController extends Controller
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        ActivityLog::record('login', Auth::user(), $request);
 
         return redirect()->intended($this->dashboardPathFor(Auth::user()));
     }
 
     public function logout(Request $request)
     {
+        if ($request->user()) {
+            ActivityLog::record('logout', $request->user(), $request);
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

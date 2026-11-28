@@ -3,7 +3,8 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
+use App\Support\BackupCheck;
+use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Process\Process;
 
 class BackupDatabase extends Command
@@ -67,8 +68,17 @@ class BackupDatabase extends Command
             return self::FAILURE;
         }
 
+        $check = BackupCheck::inspect($file);
+        if (! $check['ok']) {
+            @unlink($file);
+            $this->error('Backup bana magar jaanch mein fail: '.$check['message']);
+
+            return self::FAILURE;
+        }
+
         chmod($file, 0640);
-        $this->info('Backup saved: '.basename($file).' ('.round(filesize($file) / 1024).' KB)');
+        $this->info('Backup saved: '.basename($file).' ('.round(filesize($file) / 1024).' KB, '.$check['tables'].' tables, verified)');
+        $this->emailOffsite($file);
 
         $cutoff = now()->subDays(max(1, (int) $this->option('keep')))->getTimestamp();
         foreach (glob($dir.'/db-*.sql.gz') ?: [] as $old) {
@@ -79,5 +89,32 @@ class BackupDatabase extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function emailOffsite(string $file): void
+    {
+        $to = config('backup.email_to');
+        if (! $to) {
+            return;
+        }
+        if (in_array(config('mail.default'), ['log', 'array'], true)) {
+            $this->warn('BACKUP_EMAIL_TO set hai magar MAIL_MAILER abhi "log" hai, email nahi gayi.');
+
+            return;
+        }
+        if (filesize($file) > config('backup.max_mb') * 1048576) {
+            $this->warn('Backup email ke liye bohat bara hai ('.round(filesize($file) / 1048576, 1).' MB), email nahi gayi.');
+
+            return;
+        }
+
+        try {
+            Mail::raw('GBLSS Garho database backup (attached). '.basename($file), function ($m) use ($to, $file) {
+                $m->to($to)->subject('GBLSS backup '.basename($file))->attach($file);
+            });
+            $this->info('Backup email kar diya gaya: '.$to);
+        } catch (\Throwable $e) {
+            $this->warn('Email nahi ja saki: '.$e->getMessage());
+        }
     }
 }

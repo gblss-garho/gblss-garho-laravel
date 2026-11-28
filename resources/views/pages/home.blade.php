@@ -86,7 +86,7 @@
 </style>
 
 @if (count($notices))
-    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n)&#8505;&#65039; {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach</div></div></div>
+    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n){{ $n->pinned ? '📌' : ($n->type === 'urgent' ? '🔴' : 'ℹ️') }} {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach<a href="{{ route('public.notices') }}" style="color:#FFD66B">&nbsp;Sab notices &rarr;</a></div></div></div>
 @endif
 
 @if (($festive ?? null) === 'sindhi')

@@ -22,6 +22,8 @@ class AdminContentController extends Controller
             'text' => ['required', 'string', 'max:2000'],
             'type' => ['nullable', 'string', 'max:30'],
             'date' => ['nullable', 'date'],
+            'expires_on' => ['nullable', 'date'],
+            'pinned' => ['nullable', 'boolean'],
         ]);
         $now = now()->toDateTimeString();
         DB::table('notices')->insert([
@@ -29,10 +31,50 @@ class AdminContentController extends Controller
             'date' => ! empty($d['date']) ? $d['date'].' 00:00:00' : $now,
             'text' => $d['text'],
             'type' => $d['type'] ?: 'info',
+            'pinned' => $request->boolean('pinned'),
+            'expires_on' => $d['expires_on'] ?? null,
             'created_at' => $now, 'updated_at' => $now,
         ]);
 
         return redirect()->route('admin.content.index')->with('ok', 'Notice add ho gaya.');
+    }
+
+    public function editNotice(string $id)
+    {
+        $notice = DB::table('notices')->where('id', $id)->first();
+        abort_if(! $notice, 404);
+
+        return view('admin.content.notice-edit', compact('notice'));
+    }
+
+    public function updateNotice(Request $request, string $id)
+    {
+        abort_if(! DB::table('notices')->where('id', $id)->exists(), 404);
+        $d = $request->validate([
+            'text' => ['required', 'string', 'max:2000'],
+            'type' => ['nullable', 'string', 'max:30'],
+            'date' => ['required', 'date'],
+            'expires_on' => ['nullable', 'date', 'after_or_equal:date'],
+        ]);
+        DB::table('notices')->where('id', $id)->update([
+            'text' => $d['text'],
+            'type' => $d['type'] ?: 'info',
+            'date' => $d['date'].' 00:00:00',
+            'pinned' => $request->boolean('pinned'),
+            'expires_on' => $d['expires_on'] ?? null,
+            'updated_at' => now()->toDateTimeString(),
+        ]);
+
+        return redirect()->route('admin.content.index')->with('ok', 'Notice update ho gaya.');
+    }
+
+    public function togglePin(string $id)
+    {
+        $n = DB::table('notices')->where('id', $id)->first();
+        abort_if(! $n, 404);
+        DB::table('notices')->where('id', $id)->update(['pinned' => ! $n->pinned, 'updated_at' => now()->toDateTimeString()]);
+
+        return redirect()->route('admin.content.index')->with('ok', $n->pinned ? 'Notice unpin ho gaya.' : 'Notice pin ho gaya (sab se upar rahega).');
     }
 
     public function deleteNotice(string $id)
@@ -59,6 +101,30 @@ class AdminContentController extends Controller
         ]);
 
         return redirect()->route('admin.content.index')->with('ok', 'Event add ho gaya.');
+    }
+
+    public function editEvent(string $id)
+    {
+        $event = DB::table('calendar_events')->where('id', $id)->first();
+        abort_if(! $event, 404);
+
+        return view('admin.content.event-edit', compact('event'));
+    }
+
+    public function updateEvent(Request $request, string $id)
+    {
+        abort_if(! DB::table('calendar_events')->where('id', $id)->exists(), 404);
+        $d = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'date' => ['required', 'date'],
+            'type' => ['nullable', 'string', 'max:30'],
+        ]);
+        DB::table('calendar_events')->where('id', $id)->update([
+            'title' => $d['title'], 'date' => $d['date'], 'type' => $d['type'] ?: 'event',
+            'updated_at' => now()->toDateTimeString(),
+        ]);
+
+        return redirect()->route('admin.content.index')->with('ok', 'Event update ho gaya.');
     }
 
     public function deleteEvent(string $id)

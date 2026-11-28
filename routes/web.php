@@ -91,6 +91,8 @@ Route::middleware(['auth', 'role:admin'])->get('/admin/results/archive', [\App\H
 Route::middleware(['auth', 'role:admin'])->post('/admin/results/relabel', [\App\Http\Controllers\AdminResultArchiveController::class, 'relabel'])->name('admin.results.relabel');
 Route::middleware(['auth', 'role:admin'])->post('/admin/results/reset', [\App\Http\Controllers\AdminResultArchiveController::class, 'reset'])->name('admin.results.reset');
 Route::middleware(['auth', 'role:admin'])->post('/admin/backup', [\App\Http\Controllers\AdminBackupController::class, 'download'])->name('admin.backup');
+Route::middleware(['auth', 'role:admin'])->get('/admin/backups', [\App\Http\Controllers\AdminBackupController::class, 'index'])->name('admin.backups');
+Route::middleware(['auth', 'role:admin'])->get('/admin/backups/{name}', [\App\Http\Controllers\AdminBackupController::class, 'file'])->where('name', 'db-[0-9_-]+\.sql\.gz')->name('admin.backups.file');
 Route::middleware(['auth', 'role:admin'])->post('/admin/results/toggle', [\App\Http\Controllers\AdminResultPublishController::class, 'toggle'])->name('admin.results.toggle');
 
 Route::get('/parent-lookup', [\App\Http\Controllers\PublicLookupController::class, 'show'])->name('public.lookup');
@@ -103,8 +105,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 Route::middleware(['auth', 'role:admin'])->prefix('admin/content')->name('admin.content.')->group(function () {
     Route::get('/', [\App\Http\Controllers\AdminContentController::class, 'index'])->name('index');
     Route::post('/notice', [\App\Http\Controllers\AdminContentController::class, 'addNotice'])->name('notice.add');
+    Route::get('/notice/{id}/edit', [\App\Http\Controllers\AdminContentController::class, 'editNotice'])->name('notice.edit');
+    Route::put('/notice/{id}', [\App\Http\Controllers\AdminContentController::class, 'updateNotice'])->name('notice.update');
+    Route::post('/notice/{id}/pin', [\App\Http\Controllers\AdminContentController::class, 'togglePin'])->name('notice.pin');
     Route::delete('/notice/{id}', [\App\Http\Controllers\AdminContentController::class, 'deleteNotice'])->name('notice.delete');
     Route::post('/event', [\App\Http\Controllers\AdminContentController::class, 'addEvent'])->name('event.add');
+    Route::get('/event/{id}/edit', [\App\Http\Controllers\AdminContentController::class, 'editEvent'])->name('event.edit');
+    Route::put('/event/{id}', [\App\Http\Controllers\AdminContentController::class, 'updateEvent'])->name('event.update');
     Route::delete('/event/{id}', [\App\Http\Controllers\AdminContentController::class, 'deleteEvent'])->name('event.delete');
 });
 
@@ -180,11 +187,24 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/bookbank')->name('admin
 Route::middleware(['auth', 'role:admin'])->get('/admin/results-history', [\App\Http\Controllers\AdminResultHistoryController::class, 'index'])->name('admin.results.history');
 
 Route::middleware(['auth', 'role:admin'])->get('/admin/security', [\App\Http\Controllers\AdminSecurityController::class, 'index'])->name('admin.security.index');
+Route::middleware(['auth', 'role:admin'])->get('/admin/activity', [\App\Http\Controllers\AdminActivityController::class, 'index'])->name('admin.activity.index');
+
+// Any logged-in user: change own password.
+Route::middleware('auth')->group(function () {
+    Route::get('/account/password', [\App\Http\Controllers\AccountPasswordController::class, 'edit'])->name('account.password');
+    Route::put('/account/password', [\App\Http\Controllers\AccountPasswordController::class, 'update'])->middleware('throttle:6,1')->name('account.password.update');
+});
 
 Route::get('/about', [\App\Http\Controllers\PublicInfoController::class, 'about'])->name('public.about');
+Route::get('/complaints', [\App\Http\Controllers\ComplaintController::class, 'create'])->name('public.complaints');
+Route::post('/complaints', [\App\Http\Controllers\ComplaintController::class, 'store'])->middleware('throttle:5,10')->name('public.complaints.store');
+Route::get('/complaints/track', [\App\Http\Controllers\ComplaintController::class, 'track'])->middleware('throttle:20,1')->name('public.complaints.track');
 Route::get('/contact', [\App\Http\Controllers\PublicContactController::class, 'show'])->name('public.contact');
 Route::post('/contact', [\App\Http\Controllers\PublicContactController::class, 'store'])->middleware('throttle:5,10')->name('public.contact.store');
 Route::get('/calendar', [\App\Http\Controllers\PublicContactController::class, 'calendar'])->name('public.calendar');
+Route::get('/date-sheet', [\App\Http\Controllers\ExamInfoController::class, 'dateSheet'])->name('public.datesheet');
+Route::get('/syllabus', [\App\Http\Controllers\ExamInfoController::class, 'syllabus'])->name('public.syllabus');
+Route::get('/notices', [\App\Http\Controllers\NoticeBoardController::class, 'index'])->name('public.notices');
 Route::get('/timetable', [\App\Http\Controllers\TimetableController::class, 'show'])->middleware('throttle:60,1')->name('public.timetable');
 Route::middleware(['auth', 'role:admin'])->prefix('admin/contact')->name('admin.contact.')->group(function () {
     Route::get('/', [\App\Http\Controllers\AdminContactController::class, 'index'])->name('index');
@@ -217,4 +237,32 @@ Route::get('/downloads/{id}/file', [\App\Http\Controllers\DownloadsController::c
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/downloads', [\App\Http\Controllers\DownloadsController::class, 'store'])->name('downloads.store');
     Route::delete('/downloads/{id}', [\App\Http\Controllers\DownloadsController::class, 'destroy'])->name('downloads.destroy');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin/complaints')->name('admin.complaints.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\AdminComplaintController::class, 'index'])->name('index');
+    Route::get('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'show'])->whereNumber('id')->name('show');
+    Route::put('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'update'])->whereNumber('id')->name('update');
+    Route::delete('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'destroy'])->whereNumber('id')->name('destroy');
+});
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::prefix('admin/date-sheets')->name('admin.datesheets.')->group(function () {
+        $c = \App\Http\Controllers\AdminDateSheetController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::post('/', [$c, 'store'])->name('store');
+        Route::get('/{id}', [$c, 'show'])->whereNumber('id')->name('show');
+        Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
+        Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::post('/{id}/entries', [$c, 'addEntry'])->whereNumber('id')->name('entry.add');
+        Route::delete('/{id}/entries/{entry}', [$c, 'destroyEntry'])->whereNumber(['id', 'entry'])->name('entry.destroy');
+    });
+    Route::prefix('admin/syllabus')->name('admin.syllabus.')->group(function () {
+        $c = \App\Http\Controllers\AdminSyllabusController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::post('/', [$c, 'store'])->name('store');
+        Route::get('/{id}/edit', [$c, 'edit'])->whereNumber('id')->name('edit');
+        Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
+        Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
+    });
 });
