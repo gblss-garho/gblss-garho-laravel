@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DateSheet;
 use App\Models\DateSheetEntry;
-use App\Services\TimetableService;
+use App\Support\ExamClasses;
 use Illuminate\Http\Request;
 
 class AdminDateSheetController extends Controller
@@ -29,7 +29,7 @@ class AdminDateSheetController extends Controller
         return view('admin.datesheets.show', [
             'sheet' => $sheet,
             'byClass' => $sheet->entries->groupBy('class_name'),
-            'classes' => TimetableService::CLASSES,
+            'classes' => ExamClasses::ALL,
             'subjects' => AdminBookBankController::SUBJECTS,
         ]);
     }
@@ -54,7 +54,7 @@ class AdminDateSheetController extends Controller
     public function addEntry(Request $r, int $id)
     {
         $s = DateSheet::findOrFail($id);
-        $classes = TimetableService::CLASSES;
+        $classes = ExamClasses::ALL;
         $d = $r->validate([
             'class_name' => ['required', 'in:all,'.implode(',', $classes)],
             'paper_date' => ['required', 'date'],

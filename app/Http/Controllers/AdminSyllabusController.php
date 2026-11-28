@@ -3,21 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Syllabus;
-use App\Services\TimetableService;
+use App\Support\ExamClasses;
 use Illuminate\Http\Request;
 
 class AdminSyllabusController extends Controller
 {
     private function formData(?Syllabus $s = null): array
     {
-        return ['s' => $s, 'classes' => TimetableService::CLASSES, 'terms' => Syllabus::TERMS, 'subjects' => AdminBookBankController::SUBJECTS];
+        return ['s' => $s, 'classes' => ExamClasses::ALL, 'terms' => Syllabus::TERMS, 'subjects' => AdminBookBankController::SUBJECTS];
     }
 
     public function index(Request $r)
     {
         $class = (string) $r->query('class', '');
         $items = Syllabus::query()
-            ->when(in_array($class, TimetableService::CLASSES, true), fn ($q) => $q->where('class_name', $class))
+            ->when(in_array($class, ExamClasses::ALL, true), fn ($q) => $q->where('class_name', $class))
             ->orderBy('class_name')->orderBy('subject')->orderBy('term')->get();
 
         return view('admin.syllabus.index', ['items' => $items, 'class' => $class] + $this->formData());
@@ -26,7 +26,7 @@ class AdminSyllabusController extends Controller
     private function rules(?Syllabus $s = null): array
     {
         return [
-            'class_name' => ['required', 'in:'.implode(',', TimetableService::CLASSES)],
+            'class_name' => ['required', 'in:'.implode(',', ExamClasses::ALL)],
             'subject' => ['required', 'string', 'max:60'],
             'term' => ['required', 'in:'.implode(',', Syllabus::TERMS)],
             'content' => ['required', 'string', 'max:6000'],
