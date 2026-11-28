@@ -32,7 +32,7 @@ class BackupCommandTest extends TestCase
 
     private function goodSql(): string
     {
-        return "-- MySQL dump\nCREATE TABLE `a` (id int);\nINSERT INTO a VALUES (1);\nCREATE TABLE `b` (id int);\n".str_repeat("-- pad\n", 60)."-- Dump completed on 2026-11-29\n";
+        return "-- MySQL dump\nCREATE TABLE `a` (id int);\nINSERT INTO a VALUES (1);\nCREATE TABLE `b` (id int);\n".implode("\n", array_map(fn () => '-- '.bin2hex(random_bytes(40)), range(1, 12)))."\n-- Dump completed on 2026-11-29\n";
     }
 
     public function test_inspect_accepts_complete_dump_and_rejects_bad_ones(): void

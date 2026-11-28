@@ -11,9 +11,11 @@ class ComplaintTest extends TestCase
 {
     use RefreshDatabase;
 
+    private ?User $adminUser = null;
+
     private function admin(): User
     {
-        return User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
+        return $this->adminUser ??= User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
     }
 
     private function payload(array $over = []): array
