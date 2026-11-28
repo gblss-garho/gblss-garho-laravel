@@ -1,0 +1,653 @@
+diff --git a/app/Console/Commands/PruneActivityLogs.php b/app/Console/Commands/PruneActivityLogs.php
+new file mode 100644
+index 0000000..a12faba
+--- /dev/null
++++ b/app/Console/Commands/PruneActivityLogs.php
+@@ -0,0 +1,21 @@
++<?php
++
++namespace App\Console\Commands;
++
++use App\Models\ActivityLog;
++use Illuminate\Console\Command;
++
++class PruneActivityLogs extends Command
++{
++    protected $signature = 'activity:prune {--days=180}';
++
++    protected $description = 'Delete activity log rows older than N days';
++
++    public function handle(): int
++    {
++        $n = ActivityLog::where('created_at', '<', now()->subDays(max(30, (int) $this->option('days'))))->delete();
++        $this->info("Removed {$n} old log rows.");
++
++        return self::SUCCESS;
++    }
++}
+diff --git a/app/Console/Commands/ResetUserPassword.php b/app/Console/Commands/ResetUserPassword.php
+new file mode 100644
+index 0000000..e3c68b5
+--- /dev/null
++++ b/app/Console/Commands/ResetUserPassword.php
+@@ -0,0 +1,41 @@
++<?php
++
++namespace App\Console\Commands;
++
++use App\Models\ActivityLog;
++use App\Models\User;
++use Illuminate\Console\Command;
++use Illuminate\Support\Str;
++
++class ResetUserPassword extends Command
++{
++    protected $signature = 'user:reset-password {email : Login email of the admin/teacher} {--password= : New password (random one is generated if omitted)}';
++
++    protected $description = 'Reset a staff password (for an admin who forgot theirs). Run from the Cron panel Test Command.';
++
++    public function handle(): int
++    {
++        $user = User::where('email', strtolower($this->argument('email')))->first();
++        if (! $user) {
++            $this->error('Is email ka koi user nahi mila.');
++
++            return self::FAILURE;
++        }
++
++        $new = $this->option('password') ?: Str::password(12, symbols: false);
++        if (strlen($new) < 8) {
++            $this->error('Password kam az kam 8 characters ka ho.');
++
++            return self::FAILURE;
++        }
++
++        $user->forceFill(['password' => $new, 'is_active' => true])->save();
++        ActivityLog::record('password_changed', $user, null, ['detail' => 'Server se reset (user:reset-password)', 'ip' => 'cli']);
++
++        $this->info("Password reset: {$user->email} ({$user->role})");
++        $this->line('Naya password: '.$new);
++        $this->warn('Login ke baad "Password" menu se apna password badal lein.');
++
++        return self::SUCCESS;
++    }
++}
+diff --git a/app/Http/Controllers/AccountPasswordController.php b/app/Http/Controllers/AccountPasswordController.php
+new file mode 100644
+index 0000000..38149e3
+--- /dev/null
++++ b/app/Http/Controllers/AccountPasswordController.php
+@@ -0,0 +1,34 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\ActivityLog;
++use Illuminate\Http\Request;
++use Illuminate\Validation\Rules\Password;
++
++/** Any logged-in user (admin or teacher) can change their own password. */
++class AccountPasswordController extends Controller
++{
++    public function edit()
++    {
++        return view('account.password');
++    }
++
++    public function update(Request $request)
++    {
++        $data = $request->validate([
++            'current_password' => ['required', 'current_password'],
++            'password' => ['required', 'confirmed', Password::min(8), 'different:current_password'],
++        ], [
++            'current_password.current_password' => 'Maujooda password galat hai.',
++            'password.different' => 'Naya password purane se alag hona chahiye.',
++        ]);
++
++        $user = $request->user();
++        $user->forceFill(['password' => $data['password']])->save(); // 'hashed' cast hashes it
++        $request->session()->regenerate();
++        ActivityLog::record('password_changed', $user, $request, ['detail' => 'Apna password badla']);
++
++        return redirect()->route('account.password')->with('ok', 'Password badal diya gaya.');
++    }
++}
+diff --git a/app/Http/Controllers/AdminActivityController.php b/app/Http/Controllers/AdminActivityController.php
+new file mode 100644
+index 0000000..5217e6e
+--- /dev/null
++++ b/app/Http/Controllers/AdminActivityController.php
+@@ -0,0 +1,30 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\ActivityLog;
++use Illuminate\Http\Request;
++
++class AdminActivityController extends Controller
++{
++    public function index(Request $r)
++    {
++        $days = max(1, min(365, (int) $r->query('days', 14)));
++        $type = (string) $r->query('type', '');
++        $q = trim((string) $r->query('q', ''));
++
++        $logs = ActivityLog::query()
++            ->where('created_at', '>=', now()->subDays($days))
++            ->when($type === 'logins', fn ($b) => $b->whereIn('action', ['login', 'login_failed', 'logout']))
++            ->when($type === 'changes', fn ($b) => $b->where('action', 'change'))
++            ->when($type === 'passwords', fn ($b) => $b->where('action', 'password_changed'))
++            ->when($q !== '', fn ($b) => $b->where(function ($w) use ($q) {
++                $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%';
++                $w->where('user_name', 'like', $like)->orWhere('route', 'like', $like)
++                    ->orWhere('detail', 'like', $like)->orWhere('ip', 'like', $like);
++            }))
++            ->orderByDesc('id')->paginate(40)->withQueryString();
++
++        return view('admin.activity', compact('logs', 'days', 'type', 'q'));
++    }
++}
+diff --git a/app/Http/Controllers/Auth/LoginController.php b/app/Http/Controllers/Auth/LoginController.php
+index ac78467..1c84a93 100644
+--- a/app/Http/Controllers/Auth/LoginController.php
++++ b/app/Http/Controllers/Auth/LoginController.php
+@@ -3,6 +3,7 @@
+ namespace App\Http\Controllers\Auth;
+ 
+ use App\Http\Controllers\Controller;
++use App\Models\ActivityLog;
+ use App\Models\User;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\Auth;
+@@ -33,8 +34,10 @@ class LoginController extends Controller
+             ])->onlyInput('email');
+         }
+ 
+-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
++        // Deactivated accounts (is_active = 0) cannot log in.
++        if (! Auth::attempt($credentials + ['is_active' => 1], $request->boolean('remember'))) {
+             RateLimiter::hit($key, 900);
++            ActivityLog::record('login_failed', null, $request, ['user_name' => mb_substr($credentials['email'], 0, 100)]);
+ 
+             return back()->withErrors([
+                 'email' => 'لاگ ان ٿي نه سگهيو. اي ميل/پاسورڊ چيڪ ڪريو.',
+@@ -43,12 +46,16 @@ class LoginController extends Controller
+ 
+         RateLimiter::clear($key);
+         $request->session()->regenerate();
++        ActivityLog::record('login', Auth::user(), $request);
+ 
+         return redirect()->intended($this->dashboardPathFor(Auth::user()));
+     }
+ 
+     public function logout(Request $request)
+     {
++        if ($request->user()) {
++            ActivityLog::record('logout', $request->user(), $request);
++        }
+         Auth::logout();
+         $request->session()->invalidate();
+         $request->session()->regenerateToken();
+diff --git a/app/Http/Middleware/LogAdminActions.php b/app/Http/Middleware/LogAdminActions.php
+new file mode 100644
+index 0000000..c497502
+--- /dev/null
++++ b/app/Http/Middleware/LogAdminActions.php
+@@ -0,0 +1,52 @@
++<?php
++
++namespace App\Http\Middleware;
++
++use App\Models\ActivityLog;
++use Closure;
++use Illuminate\Http\Request;
++use Symfony\Component\HttpFoundation\Response;
++
++/**
++ * Records every successful change (POST/PUT/PATCH/DELETE) made by an admin:
++ * who, what route, which fields were sent (names only, never values), and from which IP.
++ */
++class LogAdminActions
++{
++    private const SKIP_FIELDS = ['_token', '_method', 'password', 'password_confirmation', 'current_password', 'pin'];
++
++    public function handle(Request $request, Closure $next): Response
++    {
++        $response = $next($request);
++
++        $user = $request->user();
++        if ($user && $user->role === 'admin' && ! $request->isMethodSafe() && $response->getStatusCode() < 400) {
++            $fields = array_values(array_diff(array_keys($request->except(self::SKIP_FIELDS)), self::SKIP_FIELDS));
++            $files = array_keys($request->allFiles());
++            $params = collect($request->route()?->parameters() ?? [])
++                ->map(fn ($v) => is_object($v) ? ($v->getKey() ?? '') : (string) $v)
++                ->map(fn ($v) => mb_substr((string) $v, 0, 40))
++                ->all();
++
++            $detail = [];
++            if ($params) {
++                $detail[] = 'id: '.implode(', ', $params);
++            }
++            if ($fields) {
++                $detail[] = 'fields: '.implode(', ', array_slice($fields, 0, 15));
++            }
++            if ($files) {
++                $detail[] = 'files: '.implode(', ', $files);
++            }
++
++            ActivityLog::record('change', $user, $request, [
++                'route' => $request->route()?->getName(),
++                'method' => $request->method(),
++                'path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 255),
++                'detail' => mb_substr(implode(' | ', $detail), 0, 500) ?: null,
++            ]);
++        }
++
++        return $response;
++    }
++}
+diff --git a/app/Models/ActivityLog.php b/app/Models/ActivityLog.php
+new file mode 100644
+index 0000000..8759941
+--- /dev/null
++++ b/app/Models/ActivityLog.php
+@@ -0,0 +1,37 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++use Illuminate\Http\Request;
++
++/** Who did what: logins, password changes and every change an admin makes. Never stores field values. */
++class ActivityLog extends Model
++{
++    public $timestamps = false;
++
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['created_at' => 'datetime'];
++    }
++
++    public static function record(string $action, ?User $user = null, ?Request $request = null, array $extra = []): void
++    {
++        try {
++            $request ??= request();
++            static::create(array_merge([
++                'user_id' => $user?->id,
++                'user_name' => $user?->name,
++                'role' => $user?->role,
++                'action' => $action,
++                'ip' => $request?->ip(),
++                'created_at' => now(),
++            ], $extra));
++        } catch (\Throwable $e) {
++            // Logging must never break the real action.
++            report($e);
++        }
++    }
++}
+diff --git a/bootstrap/app.php b/bootstrap/app.php
+index e6aea22..2711752 100644
+--- a/bootstrap/app.php
++++ b/bootstrap/app.php
+@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
+         ]);
+         $middleware->web(append: [
+             \App\Http\Middleware\SecurityHeaders::class,
++            \App\Http\Middleware\LogAdminActions::class,
+         ]);
+         $middleware->alias([
+             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+diff --git a/database/migrations/2026_11_29_000000_create_activity_logs_table.php b/database/migrations/2026_11_29_000000_create_activity_logs_table.php
+new file mode 100644
+index 0000000..18b67ae
+--- /dev/null
++++ b/database/migrations/2026_11_29_000000_create_activity_logs_table.php
+@@ -0,0 +1,30 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('activity_logs', function (Blueprint $table) {
++            $table->id();
++            $table->unsignedBigInteger('user_id')->nullable()->index();
++            $table->string('user_name')->nullable();
++            $table->string('role', 20)->nullable();
++            $table->string('action', 40)->index(); // login, login_failed, logout, password_changed, change
++            $table->string('route', 120)->nullable();
++            $table->string('method', 8)->nullable();
++            $table->string('path', 255)->nullable();
++            $table->string('detail', 500)->nullable();
++            $table->string('ip', 45)->nullable();
++            $table->timestamp('created_at')->nullable()->index();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('activity_logs');
++    }
++};
+diff --git a/resources/views/account/password.blade.php b/resources/views/account/password.blade.php
+new file mode 100644
+index 0000000..e8d3070
+--- /dev/null
++++ b/resources/views/account/password.blade.php
+@@ -0,0 +1,30 @@
++@extends('layouts.portal')
++
++@section('title', 'Password badlein')
++
++@section('content')
++    <h1>Password badlein</h1>
++    <p><a href="{{ route(auth()->user()->role === 'admin' ? 'admin.dashboard' : 'teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())
++        <div class="err">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>
++    @endif
++
++    <div class="lk-card">
++        <p>Login: <b>{{ auth()->user()->email }}</b></p>
++        <form method="POST" action="{{ route('account.password.update', [], false) }}">
++            @csrf @method('PUT')
++            <label for="current_password">Maujooda password / PIN</label>
++            <input id="current_password" type="password" name="current_password" required autocomplete="current-password">
++
++            <label for="password">Naya password (kam az kam 8 harf)</label>
++            <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
++
++            <label for="password_confirmation">Naya password dobara</label>
++            <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
++
++            <div class="btn-row"><button type="submit">Password badlein</button></div>
++        </form>
++        <p style="font-size:13px;color:#555;margin-top:10px">Password aisa rakhein jo koi aur na jaanta ho. Kisi ke saath share na karein.</p>
++    </div>
++@endsection
+diff --git a/resources/views/admin/activity.blade.php b/resources/views/admin/activity.blade.php
+new file mode 100644
+index 0000000..50a7550
+--- /dev/null
++++ b/resources/views/admin/activity.blade.php
+@@ -0,0 +1,50 @@
++@extends('layouts.portal')
++
++@section('title', 'Activity Log')
++
++@section('content')
++    <h1>Activity Log</h1>
++    <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
++    <p style="font-size:13px;color:#555">Admin ne kya badla, kab aur kahan se. Sirf field ke naam likhe jate hain, qeemat (marks, password wagaira) kabhi nahi. 180 din baad purane record khud hat jate hain.</p>
++
++    <form method="GET" action="{{ route('admin.activity.index', [], false) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px">
++        <label>Pichle din <input type="number" name="days" value="{{ $days }}" min="1" max="365" style="width:80px"></label>
++        <label>Qisam
++            <select name="type">
++                <option value="">Sab</option>
++                <option value="changes" @selected($type === 'changes')>Tabdeeliyan</option>
++                <option value="logins" @selected($type === 'logins')>Login / Logout</option>
++                <option value="passwords" @selected($type === 'passwords')>Password</option>
++            </select>
++        </label>
++        <label>Talash <input type="text" name="q" value="{{ $q }}" placeholder="naam, route, IP"></label>
++        <button type="submit">Dekhein</button>
++    </form>
++
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>Waqt</th><th>Kis ne</th><th>Kya</th><th>Tafseel</th><th>IP</th></tr>
++        @forelse ($logs as $l)
++            @php
++                $label = match ($l->action) {
++                    'login' => '✅ Login',
++                    'login_failed' => '⚠️ Login naakaam',
++                    'logout' => 'Logout',
++                    'password_changed' => '🔑 Password badla',
++                    default => ($l->method ?? '').' '.($l->route ?: $l->path),
++                };
++            @endphp
++            <tr>
++                <td style="white-space:nowrap">{{ $l->created_at?->timezone('Asia/Karachi')->format('d M H:i') }}</td>
++                <td>{{ $l->user_name ?: '—' }} <small>{{ $l->role }}</small></td>
++                <td>{{ $label }}</td>
++                <td style="font-size:12px;word-break:break-word">{{ $l->detail }}</td>
++                <td style="font-size:12px">{{ $l->ip }}</td>
++            </tr>
++        @empty
++            <tr><td colspan="5">Koi record nahi.</td></tr>
++        @endforelse
++    </table>
++    </div>
++    <div style="margin-top:10px">{{ $logs->links() }}</div>
++@endsection
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index e9c99a0..ba0f903 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -249,6 +249,7 @@
+             ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*'],
+             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
++            ['Password', route('account.password', [], false), 'account/password*'],
+         ];
+     } elseif ($role === 'admin') {
+         $nav = [
+@@ -269,6 +270,8 @@
+             ['Gallery', route('admin.media.index', [], false), 'admin/media*'],
+             ['Contact Msgs', route('admin.contact.index', [], false), 'admin/contact*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
++            ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
++            ['Password', route('account.password', [], false), 'account/password*'],
+             ['Settings', route('admin.settings.edit', [], false), 'admin/settings*'],
+         ];
+     } else {
+@@ -364,6 +367,8 @@
+             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
+             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
++            ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
++            ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
+         ];
+     } else {
+         $bottom = [
+@@ -384,6 +389,7 @@
+                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
+                 ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
++                ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
+             ];
+         }
+     }
+diff --git a/routes/console.php b/routes/console.php
+index c739ad1..ce6586a 100644
+--- a/routes/console.php
++++ b/routes/console.php
+@@ -15,3 +15,4 @@ Schedule::command('alerts:absence')->weekdays()->at('08:40')->timezone('Asia/Kar
+ Schedule::command('db:backup')->dailyAt('02:30')->timezone('Asia/Karachi');
+ Schedule::command('ai-tutor:prune')->dailyAt('03:15')->timezone('Asia/Karachi');
+ Schedule::command('attendance:prune-photos')->dailyAt('03:30')->timezone('Asia/Karachi');
++Schedule::command('activity:prune')->weeklyOn(0, '03:45')->timezone('Asia/Karachi');
+diff --git a/routes/web.php b/routes/web.php
+index 68e323a..6dd2203 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -185,6 +185,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/bookbank')->name('admin
+ Route::middleware(['auth', 'role:admin'])->get('/admin/results-history', [\App\Http\Controllers\AdminResultHistoryController::class, 'index'])->name('admin.results.history');
+ 
+ Route::middleware(['auth', 'role:admin'])->get('/admin/security', [\App\Http\Controllers\AdminSecurityController::class, 'index'])->name('admin.security.index');
++Route::middleware(['auth', 'role:admin'])->get('/admin/activity', [\App\Http\Controllers\AdminActivityController::class, 'index'])->name('admin.activity.index');
++
++// Any logged-in user: change own password.
++Route::middleware('auth')->group(function () {
++    Route::get('/account/password', [\App\Http\Controllers\AccountPasswordController::class, 'edit'])->name('account.password');
++    Route::put('/account/password', [\App\Http\Controllers\AccountPasswordController::class, 'update'])->middleware('throttle:6,1')->name('account.password.update');
++});
+ 
+ Route::get('/about', [\App\Http\Controllers\PublicInfoController::class, 'about'])->name('public.about');
+ Route::get('/contact', [\App\Http\Controllers\PublicContactController::class, 'show'])->name('public.contact');
+diff --git a/tests/Feature/ActivityAndPasswordTest.php b/tests/Feature/ActivityAndPasswordTest.php
+new file mode 100644
+index 0000000..9fe0823
+--- /dev/null
++++ b/tests/Feature/ActivityAndPasswordTest.php
+@@ -0,0 +1,150 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\ActivityLog;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class ActivityAndPasswordTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function user(string $role = 'admin', string $email = 'a@example.test', bool $active = true): User
++    {
++        return User::forceCreate([
++            'name' => ucfirst($role).' Test', 'email' => $email, 'password' => bcrypt('old-pass-123'),
++            'role' => $role, 'is_active' => $active ? 1 : 0,
++        ]);
++    }
++
++    public function test_user_can_change_own_password(): void
++    {
++        $u = $this->user('teacher', 't@example.test');
++
++        $this->actingAs($u)->get('/account/password')->assertOk()->assertSee('Password badlein');
++
++        $this->actingAs($u)->put('/account/password', [
++            'current_password' => 'old-pass-123', 'password' => 'new-pass-456', 'password_confirmation' => 'new-pass-456',
++        ])->assertRedirect('/account/password');
++
++        $this->assertTrue(\Hash::check('new-pass-456', $u->fresh()->password));
++        $this->assertDatabaseHas('activity_logs', ['action' => 'password_changed', 'user_id' => $u->id]);
++    }
++
++    public function test_wrong_current_or_weak_password_is_refused(): void
++    {
++        $u = $this->user();
++
++        $this->actingAs($u)->put('/account/password', [
++            'current_password' => 'nope', 'password' => 'new-pass-456', 'password_confirmation' => 'new-pass-456',
++        ])->assertSessionHasErrors('current_password');
++
++        $this->actingAs($u)->put('/account/password', [
++            'current_password' => 'old-pass-123', 'password' => 'short', 'password_confirmation' => 'short',
++        ])->assertSessionHasErrors('password');
++
++        $this->actingAs($u)->put('/account/password', [
++            'current_password' => 'old-pass-123', 'password' => 'old-pass-123', 'password_confirmation' => 'old-pass-123',
++        ])->assertSessionHasErrors('password');
++
++        $this->assertTrue(\Hash::check('old-pass-123', $u->fresh()->password));
++    }
++
++    public function test_password_page_needs_login(): void
++    {
++        $this->get('/account/password')->assertRedirect('/login');
++    }
++
++    public function test_reset_command_sets_password_and_reactivates(): void
++    {
++        $u = $this->user('admin', 'boss@example.test', false);
++
++        $this->artisan('user:reset-password', ['email' => 'BOSS@example.test', '--password' => 'fresh-pass-1'])
++            ->expectsOutputToContain('fresh-pass-1')->assertExitCode(0);
++
++        $u->refresh();
++        $this->assertTrue(\Hash::check('fresh-pass-1', $u->password));
++        $this->assertTrue($u->is_active);
++
++        $this->artisan('user:reset-password', ['email' => 'missing@example.test'])->assertExitCode(1);
++        $this->artisan('user:reset-password', ['email' => 'boss@example.test', '--password' => 'short'])->assertExitCode(1);
++    }
++
++    public function test_inactive_user_cannot_login(): void
++    {
++        $this->user('teacher', 'off@example.test', false);
++
++        $this->post('/login', ['email' => 'off@example.test', 'password' => 'old-pass-123'])
++            ->assertSessionHasErrors('email');
++        $this->assertGuest();
++    }
++
++    public function test_login_and_logout_are_logged(): void
++    {
++        $u = $this->user();
++
++        $this->post('/login', ['email' => 'a@example.test', 'password' => 'wrong']);
++        $this->post('/login', ['email' => 'a@example.test', 'password' => 'old-pass-123']);
++        $this->post('/logout');
++
++        $this->assertDatabaseHas('activity_logs', ['action' => 'login_failed']);
++        $this->assertDatabaseHas('activity_logs', ['action' => 'login', 'user_id' => $u->id]);
++        $this->assertDatabaseHas('activity_logs', ['action' => 'logout', 'user_id' => $u->id]);
++    }
++
++    public function test_admin_changes_are_logged_without_values(): void
++    {
++        $admin = $this->user();
++
++        $this->actingAs($admin)->post('/admin/content/notice', [
++            'text' => 'SECRET-TEXT-XYZ', 'date' => '2026-11-29', 'type' => 'info',
++        ]);
++
++        $log = ActivityLog::where('action', 'change')->latest('id')->first();
++        $this->assertNotNull($log);
++        $this->assertSame($admin->id, $log->user_id);
++        $this->assertStringContainsString('text', (string) $log->detail);
++        $this->assertStringNotContainsString('SECRET-TEXT-XYZ', (string) $log->detail);
++    }
++
++    public function test_password_values_never_logged_and_gets_are_not_logged(): void
++    {
++        $admin = $this->user();
++
++        $this->actingAs($admin)->get('/admin/dashboard');
++        $this->assertSame(0, ActivityLog::where('action', 'change')->count());
++
++        $this->actingAs($admin)->put('/account/password', [
++            'current_password' => 'old-pass-123', 'password' => 'brand-new-777', 'password_confirmation' => 'brand-new-777',
++        ]);
++        $this->assertSame(0, ActivityLog::where('detail', 'like', '%brand-new-777%')->count());
++        $this->assertSame(0, ActivityLog::where('detail', 'like', '%old-pass-123%')->count());
++    }
++
++    public function test_activity_page_is_admin_only_and_filters(): void
++    {
++        $admin = $this->user();
++        $teacher = $this->user('teacher', 't@example.test');
++        ActivityLog::record('login', $admin);
++        ActivityLog::record('change', $admin, null, ['route' => 'admin.teachers.update', 'method' => 'PUT', 'path' => '/admin/teachers/1']);
++
++        $this->actingAs($teacher)->get('/admin/activity')->assertForbidden();
++
++        $this->actingAs($admin)->get('/admin/activity')->assertOk()
++            ->assertSee('admin.teachers.update')->assertSee('Login');
++        $this->actingAs($admin)->get('/admin/activity?type=logins')->assertOk()
++            ->assertDontSee('admin.teachers.update');
++    }
++
++    public function test_prune_removes_old_rows(): void
++    {
++        ActivityLog::create(['action' => 'login', 'created_at' => now()->subDays(400)]);
++        ActivityLog::create(['action' => 'login', 'created_at' => now()->subDays(5)]);
++
++        $this->artisan('activity:prune')->assertExitCode(0);
++
++        $this->assertSame(1, ActivityLog::count());
++    }
++}

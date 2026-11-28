@@ -1,0 +1,599 @@
+diff --git a/app/Http/Controllers/AdminComplaintController.php b/app/Http/Controllers/AdminComplaintController.php
+new file mode 100644
+index 0000000..4acdea3
+--- /dev/null
++++ b/app/Http/Controllers/AdminComplaintController.php
+@@ -0,0 +1,55 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Complaint;
++use Illuminate\Http\Request;
++
++class AdminComplaintController extends Controller
++{
++    public function index(Request $r)
++    {
++        $status = (string) $r->query('status', '');
++        $kind = (string) $r->query('kind', '');
++
++        $items = Complaint::query()
++            ->when(array_key_exists($status, Complaint::STATUSES), fn ($q) => $q->where('status', $status))
++            ->when(array_key_exists($kind, Complaint::KINDS), fn ($q) => $q->where('kind', $kind))
++            ->orderByRaw("case status when 'new' then 0 when 'review' then 1 else 2 end")
++            ->orderByDesc('id')->paginate(30)->withQueryString();
++
++        $counts = Complaint::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
++
++        return view('admin.complaints.index', compact('items', 'counts', 'status', 'kind'));
++    }
++
++    public function show(int $id)
++    {
++        return view('admin.complaints.show', ['c' => Complaint::findOrFail($id)]);
++    }
++
++    public function update(Request $r, int $id)
++    {
++        $c = Complaint::findOrFail($id);
++        $d = $r->validate([
++            'status' => ['required', 'in:'.implode(',', array_keys(Complaint::STATUSES))],
++            'reply' => ['nullable', 'string', 'max:1500'],
++            'internal_note' => ['nullable', 'string', 'max:1500'],
++        ]);
++
++        $c->status = $d['status'];
++        $c->reply = filled($d['reply'] ?? null) ? trim($d['reply']) : null;
++        $c->internal_note = filled($d['internal_note'] ?? null) ? trim($d['internal_note']) : null;
++        $c->resolved_at = $d['status'] === 'resolved' ? ($c->resolved_at ?? now()) : null;
++        $c->save();
++
++        return redirect(route('admin.complaints.show', $c->id, false))->with('ok', 'Update ho gaya.');
++    }
++
++    public function destroy(int $id)
++    {
++        Complaint::findOrFail($id)->delete();
++
++        return redirect(route('admin.complaints.index', [], false))->with('ok', 'Delete ho gaya.');
++    }
++}
+diff --git a/app/Http/Controllers/ComplaintController.php b/app/Http/Controllers/ComplaintController.php
+new file mode 100644
+index 0000000..03c06fd
+--- /dev/null
++++ b/app/Http/Controllers/ComplaintController.php
+@@ -0,0 +1,49 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Complaint;
++use Illuminate\Http\Request;
++
++/** Public side: send a complaint/suggestion, get a tracking code, check its status later. */
++class ComplaintController extends Controller
++{
++    public function create()
++    {
++        return view('pages.complaints', ['kinds' => Complaint::KINDS, 'categories' => Complaint::CATEGORIES]);
++    }
++
++    public function store(Request $r)
++    {
++        // Honeypot: real people never fill the hidden "website" field.
++        if ($r->filled('website')) {
++            return redirect(route('public.complaints', [], false));
++        }
++
++        $d = $r->validate([
++            'kind' => ['required', 'in:'.implode(',', array_keys(Complaint::KINDS))],
++            'category' => ['required', 'in:'.implode(',', Complaint::CATEGORIES)],
++            'name' => ['nullable', 'string', 'max:80'],
++            'phone' => ['nullable', 'string', 'max:30'],
++            'message' => ['required', 'string', 'min:10', 'max:2000'],
++        ]);
++
++        $c = Complaint::create([
++            'code' => Complaint::newCode(),
++            'kind' => $d['kind'], 'category' => $d['category'],
++            'name' => filled($d['name'] ?? null) ? trim($d['name']) : null,
++            'phone' => filled($d['phone'] ?? null) ? trim($d['phone']) : null,
++            'message' => trim($d['message']),
++        ]);
++
++        return redirect(route('public.complaints.track', ['code' => $c->code], false))->with('submitted', true);
++    }
++
++    public function track(Request $r)
++    {
++        $raw = trim((string) $r->query('code', ''));
++        $complaint = $raw !== '' ? Complaint::where('code', Complaint::normalizeCode($raw))->first() : null;
++
++        return view('pages.complaint-track', ['complaint' => $complaint, 'searched' => $raw !== '', 'code' => $raw]);
++    }
++}
+diff --git a/app/Models/Complaint.php b/app/Models/Complaint.php
+new file mode 100644
+index 0000000..4d2a235
+--- /dev/null
++++ b/app/Models/Complaint.php
+@@ -0,0 +1,52 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++use Illuminate\Support\Str;
++
++class Complaint extends Model
++{
++    public const KINDS = ['complaint' => 'Shikayat', 'suggestion' => 'Mashwara'];
++
++    public const CATEGORIES = [
++        'Parhai / Teaching', 'Anuzabat / Behaviour', 'Imarat aur sahulaten (paani, washroom)',
++        'Safai', 'Hazri / Chhutti', 'Kitaben / Samaan', 'Dusra',
++    ];
++
++    public const STATUSES = ['new' => 'Naya', 'review' => 'Dekha ja raha hai', 'resolved' => 'Hal ho gaya'];
++
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['resolved_at' => 'datetime'];
++    }
++
++    /** Short tracking code like GB-7K4M2Q (no look-alike characters). */
++    public static function newCode(): string
++    {
++        do {
++            $code = 'GB-'.collect(range(1, 6))->map(fn () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[random_int(0, 31)])->implode('');
++        } while (static::where('code', $code)->exists());
++
++        return $code;
++    }
++
++    public static function normalizeCode(string $raw): string
++    {
++        $c = Str::upper(preg_replace('/\s+/', '', $raw));
++
++        return str_starts_with($c, 'GB-') ? $c : 'GB-'.ltrim($c, '-');
++    }
++
++    public function statusLabel(): string
++    {
++        return self::STATUSES[$this->status] ?? $this->status;
++    }
++
++    public function kindLabel(): string
++    {
++        return self::KINDS[$this->kind] ?? $this->kind;
++    }
++}
+diff --git a/database/migrations/2026_11_29_100000_create_complaints_table.php b/database/migrations/2026_11_29_100000_create_complaints_table.php
+new file mode 100644
+index 0000000..7a9e582
+--- /dev/null
++++ b/database/migrations/2026_11_29_100000_create_complaints_table.php
+@@ -0,0 +1,31 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('complaints', function (Blueprint $t) {
++            $t->id();
++            $t->string('code', 12)->unique();
++            $t->string('kind', 12)->default('complaint'); // complaint | suggestion
++            $t->string('category', 40);
++            $t->string('name', 80)->nullable();
++            $t->string('phone', 30)->nullable();
++            $t->text('message');
++            $t->string('status', 12)->default('new')->index(); // new | review | resolved
++            $t->text('reply')->nullable();         // shown to the person who sent it
++            $t->text('internal_note')->nullable(); // admin only
++            $t->timestamp('resolved_at')->nullable();
++            $t->timestamps();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('complaints');
++    }
++};
+diff --git a/resources/views/admin/complaints/index.blade.php b/resources/views/admin/complaints/index.blade.php
+new file mode 100644
+index 0000000..339c308
+--- /dev/null
++++ b/resources/views/admin/complaints/index.blade.php
+@@ -0,0 +1,37 @@
++@extends('layouts.portal')
++
++@section('title', 'Complaints & Suggestions')
++
++@section('content')
++    <h1>Shikayat / Mashwara</h1>
++    <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++
++    <p>
++        @foreach (\App\Models\Complaint::STATUSES as $k => $label)
++            <a href="{{ route('admin.complaints.index', ['status' => $k], false) }}" style="margin-right:10px;{{ $status === $k ? 'font-weight:bold' : '' }}">{{ $label }} ({{ $counts[$k] ?? 0 }})</a>
++        @endforeach
++        <a href="{{ route('admin.complaints.index', [], false) }}">Sab</a> &middot;
++        <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">Sirf shikayat</a> &middot;
++        <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">Sirf mashwara</a>
++    </p>
++
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>Code</th><th>Qisam</th><th>Mauzoo</th><th>Baat</th><th>Status</th><th>Tareekh</th></tr>
++        @forelse ($items as $c)
++            <tr style="{{ $c->status === 'new' ? 'background:#fff8e1' : '' }}">
++                <td><a href="{{ route('admin.complaints.show', $c->id, false) }}">{{ $c->code }}</a></td>
++                <td>{{ $c->kindLabel() }}</td>
++                <td>{{ $c->category }}</td>
++                <td dir="auto">{{ \Illuminate\Support\Str::limit($c->message, 70) }}</td>
++                <td>{{ $c->statusLabel() }}</td>
++                <td style="white-space:nowrap">{{ $c->created_at->timezone('Asia/Karachi')->format('d M H:i') }}</td>
++            </tr>
++        @empty
++            <tr><td colspan="6">Abhi koi nahi.</td></tr>
++        @endforelse
++    </table>
++    </div>
++    <div style="margin-top:10px">{{ $items->links() }}</div>
++@endsection
+diff --git a/resources/views/admin/complaints/show.blade.php b/resources/views/admin/complaints/show.blade.php
+new file mode 100644
+index 0000000..07fb606
+--- /dev/null
++++ b/resources/views/admin/complaints/show.blade.php
+@@ -0,0 +1,39 @@
++@extends('layouts.portal')
++
++@section('title', $c->code)
++
++@section('content')
++    <h1>{{ $c->kindLabel() }} {{ $c->code }}</h1>
++    <p><a href="{{ route('admin.complaints.index', [], false) }}">&larr; Fehrist</a></p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++
++    <div class="lk-card">
++        <p><b>{{ $c->category }}</b> &middot; {{ $c->created_at->timezone('Asia/Karachi')->format('d M Y H:i') }}</p>
++        <p dir="auto" style="background:#f6f4ec;padding:10px;border-radius:8px">{{ $c->message }}</p>
++        <p>
++            Naam: {{ $c->name ?: 'nahi diya' }} &middot;
++            @if ($c->phone) Phone: <a href="tel:{{ preg_replace('/[^\d+]/', '', $c->phone) }}">{{ $c->phone }}</a>
++            @else Phone: nahi diya (rabta nahi ho sakta, jawab sirf tracking code se dikhega) @endif
++        </p>
++    </div>
++
++    <div class="lk-card">
++        <form method="POST" action="{{ route('admin.complaints.update', $c->id, false) }}">
++            @csrf @method('PUT')
++            <label for="status">STATUS</label>
++            <select id="status" name="status">
++                @foreach (\App\Models\Complaint::STATUSES as $k => $label)<option value="{{ $k }}" @selected(old('status', $c->status) === $k)>{{ $label }}</option>@endforeach
++            </select>
++            <label for="reply">JAWAB (bhejne wale ko tracking page par dikhega)</label>
++            <textarea id="reply" name="reply" rows="4" dir="auto" maxlength="1500">{{ old('reply', $c->reply) }}</textarea>
++            <label for="internal_note">APNA NOTE (sirf admin ko dikhega)</label>
++            <textarea id="internal_note" name="internal_note" rows="3" dir="auto" maxlength="1500">{{ old('internal_note', $c->internal_note) }}</textarea>
++            <div class="btn-row"><button type="submit">Save</button></div>
++        </form>
++        <form method="POST" action="{{ route('admin.complaints.destroy', $c->id, false) }}" onsubmit="return confirm('Ye hamesha ke liye delete ho jayega. Pakka?')" style="margin-top:12px">
++            @csrf @method('DELETE')
++            <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">Delete</button>
++        </form>
++    </div>
++@endsection
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index b3bbdea..6dd1a92 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -269,6 +269,7 @@
+             ['Student Leave', route('admin.student-leave.index', [], false), 'admin/student-leave*'],
+             ['Gallery', route('admin.media.index', [], false), 'admin/media*'],
+             ['Contact Msgs', route('admin.contact.index', [], false), 'admin/contact*'],
++            ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*'],
+@@ -296,6 +297,7 @@
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+             ['Feedback', route('public.feedback', [], false), 'feedback*'],
++            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
+         ];
+     }
+     // Signed-in staff keep their own tabs first, then the public site tabs after a divider.
+@@ -320,6 +322,7 @@
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+             ['Feedback', route('public.feedback', [], false), 'feedback*'],
++            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
+         ] as $item) { $nav[] = $item; }
+     }
+ @endphp
+@@ -342,6 +345,7 @@
+         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
+         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
+         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
++        ['Shikayat / Mashwara', route('public.complaints', [], false), 'complaints*', '📣'],
+     ];
+     if ($role === 'admin') {
+         $bottom = [
+@@ -367,6 +371,7 @@
+             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
+             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
+             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
++            ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
+diff --git a/resources/views/pages/complaint-track.blade.php b/resources/views/pages/complaint-track.blade.php
+new file mode 100644
+index 0000000..1fdfbe9
+--- /dev/null
++++ b/resources/views/pages/complaint-track.blade.php
+@@ -0,0 +1,47 @@
++@extends('layouts.portal')
++
++@section('title', 'Status dekhein')
++
++@section('content')
++    <div class="hero-lk">
++        <h2>Shikayat / Mashwara ka status</h2>
++        <span class="pill">Tracking</span>
++    </div>
++
++    @if (session('submitted') && $complaint)
++        <div class="ok">
++            <b>Shukriya, aap ki baat mil gayi.</b><br>
++            Aap ka tracking code: <b style="font-size:22px;letter-spacing:2px">{{ $complaint->code }}</b><br>
++            Ye code kahin likh lein ya screenshot le lein, isi se aap status dekh sakte hain.
++        </div>
++    @endif
++
++    <div class="lk-card">
++        <form method="GET" action="{{ route('public.complaints.track', [], false) }}">
++            <label for="code">TRACKING CODE</label>
++            <input id="code" name="code" value="{{ $code }}" placeholder="GB-XXXXXX" maxlength="20" autocomplete="off">
++            <div class="btn-row"><button type="submit">Dekhein</button></div>
++        </form>
++    </div>
++
++    @if ($searched && ! $complaint)
++        <div class="err">Ye code nahi mila. Dobara check karein.</div>
++    @endif
++
++    @if ($complaint)
++        @php $cls = ['new' => '#8B6B00', 'review' => '#1F5FA8', 'resolved' => '#0F5132'][$complaint->status] ?? '#333'; @endphp
++        <div class="lk-card">
++            <p><b>{{ $complaint->kindLabel() }}</b> &middot; {{ $complaint->category }} &middot; {{ $complaint->created_at->timezone('Asia/Karachi')->format('d M Y') }}</p>
++            <p>Status: <b style="color:{{ $cls }}">{{ $complaint->statusLabel() }}</b>
++                @if ($complaint->resolved_at) <small>({{ $complaint->resolved_at->timezone('Asia/Karachi')->format('d M Y') }})</small>@endif
++            </p>
++            <p dir="auto" style="background:#f6f4ec;padding:10px;border-radius:8px">{{ $complaint->message }}</p>
++            @if ($complaint->reply)
++                <p><b>School ka jawab:</b></p>
++                <p dir="auto" style="background:#e8f3ec;padding:10px;border-radius:8px">{{ $complaint->reply }}</p>
++            @else
++                <p style="color:#555">Abhi school ka jawab nahi aaya. Thori der baad dobara dekhein.</p>
++            @endif
++        </div>
++    @endif
++@endsection
+diff --git a/resources/views/pages/complaints.blade.php b/resources/views/pages/complaints.blade.php
+new file mode 100644
+index 0000000..237228f
+--- /dev/null
++++ b/resources/views/pages/complaints.blade.php
+@@ -0,0 +1,44 @@
++@extends('layouts.portal')
++
++@section('title', 'Shikayat / Mashwara')
++
++@section('content')
++    <div class="hero-lk">
++        <div class="ring"><img src="{{ file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg')) }}" alt=""></div>
++        <h2>Government Boys Lower Secondary School Garho</h2>
++        <span class="pill">Shikayat &amp; Mashwara</span>
++        <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
++    </div>
++
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++
++    <div class="lk-card">
++        <div class="lk-title sd">پنهنجي شڪايت يا صلاح موڪليو</div>
++        <p style="font-size:14px">Aap ki baat seedhi Head Master tak pahunchti hai. Bhejne par ek <b>tracking code</b> milega jis se aap baad mein dekh sakte hain ke kya hua.</p>
++        <form method="POST" action="{{ route('public.complaints.store', [], false) }}">
++            @csrf
++            <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
++            <label for="kind">KIYA BHEJNA HAI</label>
++            <select id="kind" name="kind" required>
++                @foreach ($kinds as $k => $label)<option value="{{ $k }}" @selected(old('kind', 'complaint') === $k)>{{ $label }}</option>@endforeach
++            </select>
++            <label for="category">MAUZOO</label>
++            <select id="category" name="category" required>
++                <option value="">Select one</option>
++                @foreach ($categories as $c)<option value="{{ $c }}" @selected(old('category') === $c)>{{ $c }}</option>@endforeach
++            </select>
++            <label for="message">AAP KI BAAT</label>
++            <textarea id="message" name="message" rows="5" dir="auto" minlength="10" maxlength="2000" required placeholder="Tafseel se likhein (kam az kam 10 harf)">{{ old('message') }}</textarea>
++            <label for="name">NAAM (OPTIONAL)</label>
++            <input id="name" name="name" maxlength="80" value="{{ old('name') }}" placeholder="Chhor sakte hain">
++            <label for="phone">PHONE (OPTIONAL)</label>
++            <input id="phone" name="phone" maxlength="30" value="{{ old('phone') }}" placeholder="03XX-XXXXXXX">
++            <p style="font-size:12px;color:#555">Naam aur phone dena zaroori nahi. Dene se school aap se rabta kar sakta hai.</p>
++            <div class="btn-row"><button type="submit" class="gold">Bhejein</button></div>
++        </form>
++    </div>
++
++    <div class="lk-card">
++        <a class="btn ghost" href="{{ route('public.complaints.track', [], false) }}">🔎 Pehle se bheji hui baat ka status dekhein</a>
++    </div>
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index 4c71c5b..ddd86d7 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -196,6 +196,9 @@ Route::middleware('auth')->group(function () {
+ });
+ 
+ Route::get('/about', [\App\Http\Controllers\PublicInfoController::class, 'about'])->name('public.about');
++Route::get('/complaints', [\App\Http\Controllers\ComplaintController::class, 'create'])->name('public.complaints');
++Route::post('/complaints', [\App\Http\Controllers\ComplaintController::class, 'store'])->middleware('throttle:5,10')->name('public.complaints.store');
++Route::get('/complaints/track', [\App\Http\Controllers\ComplaintController::class, 'track'])->middleware('throttle:20,1')->name('public.complaints.track');
+ Route::get('/contact', [\App\Http\Controllers\PublicContactController::class, 'show'])->name('public.contact');
+ Route::post('/contact', [\App\Http\Controllers\PublicContactController::class, 'store'])->middleware('throttle:5,10')->name('public.contact.store');
+ Route::get('/calendar', [\App\Http\Controllers\PublicContactController::class, 'calendar'])->name('public.calendar');
+@@ -233,3 +236,10 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::post('/downloads', [\App\Http\Controllers\DownloadsController::class, 'store'])->name('downloads.store');
+     Route::delete('/downloads/{id}', [\App\Http\Controllers\DownloadsController::class, 'destroy'])->name('downloads.destroy');
+ });
++
++Route::middleware(['auth', 'role:admin'])->prefix('admin/complaints')->name('admin.complaints.')->group(function () {
++    Route::get('/', [\App\Http\Controllers\AdminComplaintController::class, 'index'])->name('index');
++    Route::get('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'show'])->whereNumber('id')->name('show');
++    Route::put('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'update'])->whereNumber('id')->name('update');
++    Route::delete('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'destroy'])->whereNumber('id')->name('destroy');
++});
+diff --git a/tests/Feature/ComplaintTest.php b/tests/Feature/ComplaintTest.php
+new file mode 100644
+index 0000000..60acb46
+--- /dev/null
++++ b/tests/Feature/ComplaintTest.php
+@@ -0,0 +1,122 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\Complaint;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class ComplaintTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function admin(): User
++    {
++        return User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++    }
++
++    private function payload(array $over = []): array
++    {
++        return array_merge([
++            'kind' => 'complaint', 'category' => 'Safai',
++            'message' => 'Washroom ki safai theek nahi hoti, please dekhein.',
++        ], $over);
++    }
++
++    public function test_form_page_loads(): void
++    {
++        $this->get('/complaints')->assertOk()->assertSee('Shikayat')->assertSee('Mashwara');
++        $this->get('/complaints/track')->assertOk();
++    }
++
++    public function test_anyone_can_submit_anonymously_and_gets_a_code(): void
++    {
++        $r = $this->post('/complaints', $this->payload());
++
++        $c = Complaint::first();
++        $this->assertNotNull($c);
++        $this->assertMatchesRegularExpression('/^GB-[A-Z2-9]{6}$/', $c->code);
++        $this->assertSame('new', $c->status);
++        $this->assertNull($c->name);
++        $r->assertRedirect('/complaints/track?code='.$c->code);
++
++        $this->get('/complaints/track?code='.$c->code)->assertOk()
++            ->assertSee($c->code)->assertSee('Naya')->assertSee('Shukriya');
++    }
++
++    public function test_validation_and_honeypot(): void
++    {
++        $this->post('/complaints', $this->payload(['message' => 'short']))->assertSessionHasErrors('message');
++        $this->post('/complaints', $this->payload(['category' => 'Made up']))->assertSessionHasErrors('category');
++        $this->post('/complaints', $this->payload(['kind' => 'other']))->assertSessionHasErrors('kind');
++
++        $this->post('/complaints', $this->payload(['website' => 'http://spam']));
++        $this->assertSame(0, Complaint::count());
++    }
++
++    public function test_track_is_case_insensitive_and_hides_contact_details(): void
++    {
++        $this->post('/complaints', $this->payload(['name' => 'Ali Khan', 'phone' => '03001234567']));
++        $c = Complaint::first();
++
++        $r = $this->get('/complaints/track?code='.strtolower($c->code));
++        $r->assertOk()->assertSee('Washroom ki safai')->assertDontSee('Ali Khan')->assertDontSee('03001234567');
++
++        $this->get('/complaints/track?code=GB-ZZZZZZ')->assertOk()->assertSee('Ye code nahi mila');
++    }
++
++    public function test_admin_updates_status_and_reply_shown_publicly_but_not_note(): void
++    {
++        $this->post('/complaints', $this->payload());
++        $c = Complaint::first();
++
++        $this->actingAs($this->admin())->put('/admin/complaints/'.$c->id, [
++            'status' => 'resolved', 'reply' => 'Safai ka intezam kar diya gaya.', 'internal_note' => 'PRIVATE-NOTE-ABC',
++        ])->assertRedirect('/admin/complaints/'.$c->id);
++
++        $c->refresh();
++        $this->assertSame('resolved', $c->status);
++        $this->assertNotNull($c->resolved_at);
++
++        $this->get('/complaints/track?code='.$c->code)->assertOk()
++            ->assertSee('Hal ho gaya')->assertSee('Safai ka intezam kar diya gaya.')->assertDontSee('PRIVATE-NOTE-ABC');
++
++        // Re-opening clears the resolved date.
++        $this->actingAs($this->admin())->put('/admin/complaints/'.$c->id, ['status' => 'review'])->assertSessionHasNoErrors();
++        $this->assertNull($c->fresh()->resolved_at);
++        $this->actingAs($this->admin())->put('/admin/complaints/'.$c->id, ['status' => 'bogus'])->assertSessionHasErrors('status');
++    }
++
++    public function test_admin_list_filters_and_is_admin_only(): void
++    {
++        $this->post('/complaints', $this->payload(['message' => 'Pehli shikayat ka matan yahan hai']));
++        $this->post('/complaints', $this->payload(['kind' => 'suggestion', 'message' => 'Library ke liye naye kitaben mangwayen']));
++        $teacher = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
++
++        $this->get('/admin/complaints')->assertRedirect('/login');
++        $this->actingAs($teacher)->get('/admin/complaints')->assertForbidden();
++
++        $admin = $this->admin();
++        $this->actingAs($admin)->get('/admin/complaints')->assertOk()->assertSee('Pehli shikayat')->assertSee('Library ke liye');
++        $this->actingAs($admin)->get('/admin/complaints?kind=suggestion')->assertOk()
++            ->assertSee('Library ke liye')->assertDontSee('Pehli shikayat');
++        $this->actingAs($admin)->get('/admin/complaints/'.Complaint::first()->id)->assertOk()->assertSee('nahi diya');
++        $this->actingAs($admin)->get('/admin/complaints/99999')->assertNotFound();
++    }
++
++    public function test_admin_can_delete(): void
++    {
++        $this->post('/complaints', $this->payload());
++        $c = Complaint::first();
++
++        $this->actingAs($this->admin())->delete('/admin/complaints/'.$c->id)->assertRedirect('/admin/complaints');
++        $this->assertSame(0, Complaint::count());
++    }
++
++    public function test_menus_link_to_the_pages(): void
++    {
++        $this->get('/')->assertSee('/complaints', false);
++        $this->actingAs($this->admin())->get('/admin/dashboard')->assertSee('/admin/complaints', false);
++    }
++}

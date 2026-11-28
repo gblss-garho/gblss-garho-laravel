@@ -1,0 +1,875 @@
+diff --git a/app/Http/Controllers/AdminDateSheetController.php b/app/Http/Controllers/AdminDateSheetController.php
+new file mode 100644
+index 0000000..eb2c0ed
+--- /dev/null
++++ b/app/Http/Controllers/AdminDateSheetController.php
+@@ -0,0 +1,91 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\DateSheet;
++use App\Models\DateSheetEntry;
++use App\Services\TimetableService;
++use Illuminate\Http\Request;
++
++class AdminDateSheetController extends Controller
++{
++    public function index()
++    {
++        return view('admin.datesheets.index', ['sheets' => DateSheet::withCount('entries')->orderByDesc('id')->get()]);
++    }
++
++    public function store(Request $r)
++    {
++        $d = $r->validate(['title' => ['required', 'string', 'max:120'], 'notes' => ['nullable', 'string', 'max:1000']]);
++        $s = DateSheet::create(['title' => trim($d['title']), 'notes' => filled($d['notes'] ?? null) ? trim($d['notes']) : null]);
++
++        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet ban gayi. Ab papers likhein.');
++    }
++
++    public function show(int $id)
++    {
++        $sheet = DateSheet::with('entries')->findOrFail($id);
++
++        return view('admin.datesheets.show', [
++            'sheet' => $sheet,
++            'byClass' => $sheet->entries->groupBy('class_name'),
++            'classes' => TimetableService::CLASSES,
++            'subjects' => AdminBookBankController::SUBJECTS,
++        ]);
++    }
++
++    public function update(Request $r, int $id)
++    {
++        $s = DateSheet::findOrFail($id);
++        $d = $r->validate([
++            'title' => ['required', 'string', 'max:120'],
++            'notes' => ['nullable', 'string', 'max:1000'],
++            'published' => ['nullable', 'boolean'],
++        ]);
++        $s->update([
++            'title' => trim($d['title']),
++            'notes' => filled($d['notes'] ?? null) ? trim($d['notes']) : null,
++            'published' => $r->boolean('published'),
++        ]);
++
++        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Save ho gaya.');
++    }
++
++    public function addEntry(Request $r, int $id)
++    {
++        $s = DateSheet::findOrFail($id);
++        $classes = TimetableService::CLASSES;
++        $d = $r->validate([
++            'class_name' => ['required', 'in:all,'.implode(',', $classes)],
++            'paper_date' => ['required', 'date'],
++            'subject' => ['required', 'string', 'max:60'],
++            'time_text' => ['nullable', 'string', 'max:30'],
++            'note' => ['nullable', 'string', 'max:120'],
++        ]);
++
++        foreach ($d['class_name'] === 'all' ? $classes : [$d['class_name']] as $c) {
++            DateSheetEntry::create([
++                'date_sheet_id' => $s->id, 'class_name' => $c, 'paper_date' => $d['paper_date'],
++                'subject' => trim($d['subject']),
++                'time_text' => filled($d['time_text'] ?? null) ? trim($d['time_text']) : null,
++                'note' => filled($d['note'] ?? null) ? trim($d['note']) : null,
++            ]);
++        }
++
++        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Paper shamil ho gaya.');
++    }
++
++    public function destroyEntry(int $id, int $entry)
++    {
++        DateSheetEntry::where('date_sheet_id', $id)->where('id', $entry)->firstOrFail()->delete();
++
++        return redirect(route('admin.datesheets.show', $id, false))->with('ok', 'Paper hat gaya.');
++    }
++
++    public function destroy(int $id)
++    {
++        DateSheet::findOrFail($id)->delete();
++
++        return redirect(route('admin.datesheets.index', [], false))->with('ok', 'Date sheet delete ho gayi.');
++    }
++}
+diff --git a/app/Http/Controllers/AdminSyllabusController.php b/app/Http/Controllers/AdminSyllabusController.php
+new file mode 100644
+index 0000000..f7a86ed
+--- /dev/null
++++ b/app/Http/Controllers/AdminSyllabusController.php
+@@ -0,0 +1,76 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Syllabus;
++use App\Services\TimetableService;
++use Illuminate\Http\Request;
++
++class AdminSyllabusController extends Controller
++{
++    private function formData(?Syllabus $s = null): array
++    {
++        return ['s' => $s, 'classes' => TimetableService::CLASSES, 'terms' => Syllabus::TERMS, 'subjects' => AdminBookBankController::SUBJECTS];
++    }
++
++    public function index(Request $r)
++    {
++        $class = (string) $r->query('class', '');
++        $items = Syllabus::query()
++            ->when(in_array($class, TimetableService::CLASSES, true), fn ($q) => $q->where('class_name', $class))
++            ->orderBy('class_name')->orderBy('subject')->orderBy('term')->get();
++
++        return view('admin.syllabus.index', ['items' => $items, 'class' => $class] + $this->formData());
++    }
++
++    private function rules(?Syllabus $s = null): array
++    {
++        return [
++            'class_name' => ['required', 'in:'.implode(',', TimetableService::CLASSES)],
++            'subject' => ['required', 'string', 'max:60'],
++            'term' => ['required', 'in:'.implode(',', Syllabus::TERMS)],
++            'content' => ['required', 'string', 'max:6000'],
++        ];
++    }
++
++    public function store(Request $r)
++    {
++        $d = $r->validate($this->rules());
++        $d['subject'] = trim($d['subject']);
++        $s = Syllabus::updateOrCreate(
++            ['class_name' => $d['class_name'], 'subject' => $d['subject'], 'term' => $d['term']],
++            ['content' => trim($d['content'])]
++        );
++
++        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Syllabus save ho gaya.');
++    }
++
++    public function edit(int $id)
++    {
++        return view('admin.syllabus.edit', $this->formData(Syllabus::findOrFail($id)));
++    }
++
++    public function update(Request $r, int $id)
++    {
++        $s = Syllabus::findOrFail($id);
++        $d = $r->validate($this->rules($s));
++        $d['subject'] = trim($d['subject']);
++
++        $clash = Syllabus::where('class_name', $d['class_name'])->where('subject', $d['subject'])
++            ->where('term', $d['term'])->where('id', '!=', $s->id)->exists();
++        if ($clash) {
++            return back()->withInput()->withErrors(['subject' => 'Is class, mazmoon aur term ka syllabus pehle se mojood hai.']);
++        }
++
++        $s->update($d);
++
++        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Update ho gaya.');
++    }
++
++    public function destroy(int $id)
++    {
++        Syllabus::findOrFail($id)->delete();
++
++        return redirect(route('admin.syllabus.index', [], false))->with('ok', 'Delete ho gaya.');
++    }
++}
+diff --git a/app/Http/Controllers/ExamInfoController.php b/app/Http/Controllers/ExamInfoController.php
+new file mode 100644
+index 0000000..dd194dc
+--- /dev/null
++++ b/app/Http/Controllers/ExamInfoController.php
+@@ -0,0 +1,35 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\DateSheet;
++use App\Models\Syllabus;
++use App\Services\TimetableService;
++use Illuminate\Http\Request;
++
++/** Public pages: published date sheets and class-wise syllabus. */
++class ExamInfoController extends Controller
++{
++    public function dateSheet(Request $r)
++    {
++        $class = TimetableService::validClass((string) $r->query('class'));
++        $sheets = DateSheet::where('published', true)->with('entries')->orderByDesc('id')->get();
++
++        return view('pages.date-sheet', [
++            'sheets' => $sheets, 'class' => $class, 'classes' => TimetableService::CLASSES,
++            'today' => now('Asia/Karachi')->toDateString(),
++        ]);
++    }
++
++    public function syllabus(Request $r)
++    {
++        $class = TimetableService::validClass((string) $r->query('class')) ?? TimetableService::CLASSES[0];
++        $term = in_array((string) $r->query('term'), Syllabus::TERMS, true) ? (string) $r->query('term') : null;
++
++        $items = Syllabus::where('class_name', $class)
++            ->when($term, fn ($q) => $q->where('term', $term))
++            ->orderBy('subject')->orderBy('term')->get();
++
++        return view('pages.syllabus', ['items' => $items, 'class' => $class, 'term' => $term, 'classes' => TimetableService::CLASSES, 'terms' => Syllabus::TERMS]);
++    }
++}
+diff --git a/app/Models/DateSheet.php b/app/Models/DateSheet.php
+new file mode 100644
+index 0000000..433a6a1
+--- /dev/null
++++ b/app/Models/DateSheet.php
+@@ -0,0 +1,20 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class DateSheet extends Model
++{
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['published' => 'boolean'];
++    }
++
++    public function entries()
++    {
++        return $this->hasMany(DateSheetEntry::class)->orderBy('paper_date')->orderBy('id');
++    }
++}
+diff --git a/app/Models/DateSheetEntry.php b/app/Models/DateSheetEntry.php
+new file mode 100644
+index 0000000..04da006
+--- /dev/null
++++ b/app/Models/DateSheetEntry.php
+@@ -0,0 +1,15 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class DateSheetEntry extends Model
++{
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['paper_date' => 'date'];
++    }
++}
+diff --git a/app/Models/Syllabus.php b/app/Models/Syllabus.php
+new file mode 100644
+index 0000000..35a4767
+--- /dev/null
++++ b/app/Models/Syllabus.php
+@@ -0,0 +1,14 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class Syllabus extends Model
++{
++    public const TERMS = ['Mid Term', 'Annual', 'Poora saal'];
++
++    protected $table = 'syllabi';
++
++    protected $guarded = [];
++}
+diff --git a/database/migrations/2026_11_29_200000_create_datesheet_and_syllabus_tables.php b/database/migrations/2026_11_29_200000_create_datesheet_and_syllabus_tables.php
+new file mode 100644
+index 0000000..7c09831
+--- /dev/null
++++ b/database/migrations/2026_11_29_200000_create_datesheet_and_syllabus_tables.php
+@@ -0,0 +1,48 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('date_sheets', function (Blueprint $t) {
++            $t->id();
++            $t->string('title', 120);
++            $t->text('notes')->nullable();
++            $t->boolean('published')->default(false);
++            $t->timestamps();
++        });
++
++        Schema::create('date_sheet_entries', function (Blueprint $t) {
++            $t->id();
++            $t->foreignId('date_sheet_id')->constrained('date_sheets')->cascadeOnDelete();
++            $t->string('class_name', 10);
++            $t->date('paper_date');
++            $t->string('subject', 60);
++            $t->string('time_text', 30)->nullable();
++            $t->string('note', 120)->nullable();
++            $t->timestamps();
++            $t->index(['date_sheet_id', 'class_name', 'paper_date']);
++        });
++
++        Schema::create('syllabi', function (Blueprint $t) {
++            $t->id();
++            $t->string('class_name', 10);
++            $t->string('subject', 60);
++            $t->string('term', 30);
++            $t->text('content');
++            $t->timestamps();
++            $t->unique(['class_name', 'subject', 'term']);
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('date_sheet_entries');
++        Schema::dropIfExists('date_sheets');
++        Schema::dropIfExists('syllabi');
++    }
++};
+diff --git a/resources/views/admin/datesheets/index.blade.php b/resources/views/admin/datesheets/index.blade.php
+new file mode 100644
+index 0000000..8149e3c
+--- /dev/null
++++ b/resources/views/admin/datesheets/index.blade.php
+@@ -0,0 +1,38 @@
++@extends('layouts.portal')
++
++@section('title', 'Date Sheets')
++
++@section('content')
++    <h1>Date Sheets</h1>
++    <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a> &middot; <a href="{{ route('admin.syllabus.index', [], false) }}">Syllabus</a></p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++
++    <div class="lk-card">
++        <h3>Nayi date sheet</h3>
++        <form method="POST" action="{{ route('admin.datesheets.store', [], false) }}">
++            @csrf
++            <label for="title">NAAM (jaise: Annual Exam 2027)</label>
++            <input id="title" name="title" maxlength="120" required value="{{ old('title') }}">
++            <label for="notes">HIDAYAT (optional)</label>
++            <textarea id="notes" name="notes" rows="2" dir="auto" maxlength="1000">{{ old('notes') }}</textarea>
++            <div class="btn-row"><button type="submit">Banayein</button></div>
++        </form>
++    </div>
++
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>Naam</th><th>Papers</th><th>Status</th><th></th></tr>
++        @forelse ($sheets as $s)
++            <tr>
++                <td>{{ $s->title }}</td>
++                <td>{{ $s->entries_count }}</td>
++                <td>{{ $s->published ? '✅ Public' : 'Chhupi hui (draft)' }}</td>
++                <td><a href="{{ route('admin.datesheets.show', $s->id, false) }}">Kholein</a></td>
++            </tr>
++        @empty
++            <tr><td colspan="4">Abhi koi date sheet nahi.</td></tr>
++        @endforelse
++    </table>
++    </div>
++@endsection
+diff --git a/resources/views/admin/datesheets/show.blade.php b/resources/views/admin/datesheets/show.blade.php
+new file mode 100644
+index 0000000..b8fa022
+--- /dev/null
++++ b/resources/views/admin/datesheets/show.blade.php
+@@ -0,0 +1,72 @@
++@extends('layouts.portal')
++
++@section('title', $sheet->title)
++
++@section('content')
++    <h1>{{ $sheet->title }}</h1>
++    <p><a href="{{ route('admin.datesheets.index', [], false) }}">&larr; Saari date sheets</a>
++        @if ($sheet->published) &middot; <a href="{{ route('public.datesheet', [], false) }}">Public page dekhein</a>@endif</p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++
++    <div class="lk-card">
++        <form method="POST" action="{{ route('admin.datesheets.update', $sheet->id, false) }}">
++            @csrf @method('PUT')
++            <label for="title">NAAM</label>
++            <input id="title" name="title" maxlength="120" required value="{{ old('title', $sheet->title) }}">
++            <label for="notes">HIDAYAT</label>
++            <textarea id="notes" name="notes" rows="2" dir="auto" maxlength="1000">{{ old('notes', $sheet->notes) }}</textarea>
++            <label><input type="checkbox" name="published" value="1" @checked(old('published', $sheet->published))> Website par dikhayein (public)</label>
++            <div class="btn-row"><button type="submit">Save</button></div>
++        </form>
++    </div>
++
++    <div class="lk-card">
++        <h3>Paper shamil karein</h3>
++        <form method="POST" action="{{ route('admin.datesheets.entry.add', $sheet->id, false) }}">
++            @csrf
++            <label for="class_name">CLASS</label>
++            <select id="class_name" name="class_name" required>
++                <option value="all">Sab classes (VI, VII, VIII)</option>
++                @foreach ($classes as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach
++            </select>
++            <label for="paper_date">TAREEKH</label>
++            <input id="paper_date" type="date" name="paper_date" required value="{{ old('paper_date') }}">
++            <label for="subject">MAZMOON</label>
++            <input id="subject" name="subject" list="subj" maxlength="60" required value="{{ old('subject') }}">
++            <datalist id="subj">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
++            <label for="time_text">WAQT (optional, jaise 9:00 AM)</label>
++            <input id="time_text" name="time_text" maxlength="30" value="{{ old('time_text') }}">
++            <label for="note">NOTE (optional)</label>
++            <input id="note" name="note" maxlength="120" value="{{ old('note') }}">
++            <div class="btn-row"><button type="submit">Shamil karein</button></div>
++        </form>
++    </div>
++
++    @foreach ($classes as $c)
++        <h3>Class {{ $c }}</h3>
++        <div style="overflow-x:auto">
++        <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++            <tr><th>Tareekh</th><th>Din</th><th>Mazmoon</th><th>Waqt</th><th>Note</th><th></th></tr>
++            @forelse ($byClass[$c] ?? [] as $e)
++                <tr>
++                    <td>{{ $e->paper_date->format('d M Y') }}</td><td>{{ $e->paper_date->format('l') }}</td>
++                    <td>{{ $e->subject }}</td><td>{{ $e->time_text }}</td><td>{{ $e->note }}</td>
++                    <td>
++                        <form method="POST" action="{{ route('admin.datesheets.entry.destroy', [$sheet->id, $e->id], false) }}" onsubmit="return confirm('Ye paper hatayein?')">
++                            @csrf @method('DELETE')<button type="submit" class="ghost">Hatayein</button>
++                        </form>
++                    </td>
++                </tr>
++            @empty
++                <tr><td colspan="6">Abhi koi paper nahi.</td></tr>
++            @endforelse
++        </table>
++        </div>
++    @endforeach
++
++    <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('Poori date sheet hamesha ke liye delete hogi. Pakka?')" style="margin-top:16px">
++        @csrf @method('DELETE')
++        <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">Date sheet delete karein</button>
++    </form>
++@endsection
+diff --git a/resources/views/admin/syllabus/_form.blade.php b/resources/views/admin/syllabus/_form.blade.php
+new file mode 100644
+index 0000000..89de86b
+--- /dev/null
++++ b/resources/views/admin/syllabus/_form.blade.php
+@@ -0,0 +1,18 @@
++<form method="POST" action="{{ $action }}">
++    @csrf
++    @if ($method !== 'POST') @method($method) @endif
++    <label for="class_name">CLASS</label>
++    <select id="class_name" name="class_name" required>
++        @foreach ($classes as $c)<option value="{{ $c }}" @selected(old('class_name', $s?->class_name) === $c)>{{ $c }}</option>@endforeach
++    </select>
++    <label for="subject">MAZMOON</label>
++    <input id="subject" name="subject" list="subj" maxlength="60" required value="{{ old('subject', $s?->subject) }}">
++    <datalist id="subj">@foreach ($subjects as $x)<option value="{{ $x }}">@endforeach</datalist>
++    <label for="term">TERM</label>
++    <select id="term" name="term" required>
++        @foreach ($terms as $t)<option value="{{ $t }}" @selected(old('term', $s?->term) === $t)>{{ $t }}</option>@endforeach
++    </select>
++    <label for="content">SYLLABUS (har chapter / unit nayi line par)</label>
++    <textarea id="content" name="content" rows="7" dir="auto" maxlength="6000" required>{{ old('content', $s?->content) }}</textarea>
++    <div class="btn-row"><button type="submit">Save</button></div>
++</form>
+diff --git a/resources/views/admin/syllabus/edit.blade.php b/resources/views/admin/syllabus/edit.blade.php
+new file mode 100644
+index 0000000..ee81405
+--- /dev/null
++++ b/resources/views/admin/syllabus/edit.blade.php
+@@ -0,0 +1,12 @@
++@extends('layouts.portal')
++
++@section('title', 'Syllabus edit')
++
++@section('content')
++    <h1>Syllabus edit</h1>
++    <p><a href="{{ route('admin.syllabus.index', ['class' => $s->class_name], false) }}">&larr; Wapas</a></p>
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++    <div class="lk-card">
++        @include('admin.syllabus._form', ['action' => route('admin.syllabus.update', $s->id, false), 'method' => 'PUT'])
++    </div>
++@endsection
+diff --git a/resources/views/admin/syllabus/index.blade.php b/resources/views/admin/syllabus/index.blade.php
+new file mode 100644
+index 0000000..8aa1f17
+--- /dev/null
++++ b/resources/views/admin/syllabus/index.blade.php
+@@ -0,0 +1,41 @@
++@extends('layouts.portal')
++
++@section('title', 'Syllabus')
++
++@section('content')
++    <h1>Syllabus</h1>
++    <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a> &middot; <a href="{{ route('admin.datesheets.index', [], false) }}">Date Sheets</a></p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++
++    <div class="lk-card">
++        <h3>Syllabus likhein</h3>
++        <p style="font-size:13px;color:#555">Same class, mazmoon aur term dobara likhenge to purana syllabus badal jayega.</p>
++        @include('admin.syllabus._form', ['s' => null, 'action' => route('admin.syllabus.store', [], false), 'method' => 'POST'])
++    </div>
++
++    <p>
++        <a href="{{ route('admin.syllabus.index', [], false) }}" style="{{ $class === '' ? 'font-weight:bold' : '' }}">Sab</a>
++        @foreach ($classes as $c) &middot; <a href="{{ route('admin.syllabus.index', ['class' => $c], false) }}" style="{{ $class === $c ? 'font-weight:bold' : '' }}">{{ $c }}</a>@endforeach
++    </p>
++
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>Class</th><th>Mazmoon</th><th>Term</th><th>Syllabus</th><th></th></tr>
++        @forelse ($items as $i)
++            <tr>
++                <td>{{ $i->class_name }}</td><td>{{ $i->subject }}</td><td>{{ $i->term }}</td>
++                <td dir="auto" style="font-size:13px">{{ \Illuminate\Support\Str::limit($i->content, 90) }}</td>
++                <td style="white-space:nowrap">
++                    <a href="{{ route('admin.syllabus.edit', $i->id, false) }}">Edit</a>
++                    <form method="POST" action="{{ route('admin.syllabus.destroy', $i->id, false) }}" style="display:inline" onsubmit="return confirm('Ye syllabus hatayein?')">
++                        @csrf @method('DELETE')<button type="submit" class="ghost">Hatayein</button>
++                    </form>
++                </td>
++            </tr>
++        @empty
++            <tr><td colspan="5">Abhi koi syllabus nahi.</td></tr>
++        @endforelse
++    </table>
++    </div>
++@endsection
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 6dd1a92..15c9642 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -270,6 +270,8 @@
+             ['Gallery', route('admin.media.index', [], false), 'admin/media*'],
+             ['Contact Msgs', route('admin.contact.index', [], false), 'admin/contact*'],
+             ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
++            ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*'],
++            ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*'],
+@@ -293,6 +295,8 @@
+             ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
+             ['Notices', route('public.notices', [], false), 'notices*'],
+             ['Calendar', route('public.calendar', [], false), 'calendar*'],
++            ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
++            ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+@@ -319,6 +323,8 @@
+             ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
+             ['Notices', route('public.notices', [], false), 'notices*'],
+             ['Calendar', route('public.calendar', [], false), 'calendar*'],
++            ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
++            ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+             ['Feedback', route('public.feedback', [], false), 'feedback*'],
+@@ -342,6 +348,8 @@
+         ['Text Books', route('public.textbooks', [], false), 'textbooks*', '📚'],
+         ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+         ['Calendar', route('public.calendar', [], false), 'calendar*', '📅'],
++        ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
++        ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
+         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
+         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
+         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
+@@ -372,6 +380,8 @@
+             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
+             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
+             ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
++            ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
++            ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
+diff --git a/resources/views/pages/date-sheet.blade.php b/resources/views/pages/date-sheet.blade.php
+new file mode 100644
+index 0000000..fe7f285
+--- /dev/null
++++ b/resources/views/pages/date-sheet.blade.php
+@@ -0,0 +1,50 @@
++@extends('layouts.portal')
++
++@section('title', 'Date Sheet')
++
++@section('content')
++    <div class="hero-lk">
++        <div class="ring"><img src="{{ file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg')) }}" alt=""></div>
++        <h2>Government Boys Lower Secondary School Garho</h2>
++        <span class="pill">Date Sheet &mdash; Imtihan ka schedule</span>
++        <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
++    </div>
++
++    <p style="text-align:center">
++        <a href="{{ route('public.datesheet', [], false) }}" style="{{ $class === null ? 'font-weight:bold' : '' }}">Sab classes</a>
++        @foreach ($classes as $c) &middot; <a href="{{ route('public.datesheet', ['class' => $c], false) }}" style="{{ $class === $c ? 'font-weight:bold' : '' }}">Class {{ $c }}</a>@endforeach
++        &middot; <a href="#" onclick="window.print();return false">🖨️ Print</a>
++    </p>
++
++    @forelse ($sheets as $sheet)
++        <div class="lk-card">
++            <div class="lk-title">{{ $sheet->title }}</div>
++            @if ($sheet->notes)<p dir="auto" style="font-size:14px">{{ $sheet->notes }}</p>@endif
++            @php $by = $sheet->entries->groupBy('class_name'); @endphp
++            @foreach ($classes as $c)
++                @continue($class !== null && $class !== $c)
++                <h3>Class {{ $c }}</h3>
++                @if (($by[$c] ?? collect())->isEmpty())
++                    <p style="color:#666">Is class ke papers abhi shamil nahi hue.</p>
++                @else
++                    <div style="overflow-x:auto">
++                    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++                        <tr><th>Tareekh</th><th>Din</th><th>Mazmoon</th><th>Waqt</th></tr>
++                        @foreach ($by[$c] as $e)
++                            @php $past = $e->paper_date->toDateString() < $today; @endphp
++                            <tr style="{{ $past ? 'opacity:.55' : '' }}">
++                                <td style="white-space:nowrap">{{ $e->paper_date->format('d M Y') }}</td>
++                                <td>{{ $e->paper_date->format('l') }}</td>
++                                <td>{{ $e->subject }}@if ($e->note) <small>({{ $e->note }})</small>@endif</td>
++                                <td>{{ $e->time_text }}</td>
++                            </tr>
++                        @endforeach
++                    </table>
++                    </div>
++                @endif
++            @endforeach
++        </div>
++    @empty
++        <div class="lk-card">Abhi koi date sheet jari nahi hui.</div>
++    @endforelse
++@endsection
+diff --git a/resources/views/pages/syllabus.blade.php b/resources/views/pages/syllabus.blade.php
+new file mode 100644
+index 0000000..c8792b5
+--- /dev/null
++++ b/resources/views/pages/syllabus.blade.php
+@@ -0,0 +1,33 @@
++@extends('layouts.portal')
++
++@section('title', 'Syllabus')
++
++@section('content')
++    <div class="hero-lk">
++        <div class="ring"><img src="{{ file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg')) }}" alt=""></div>
++        <h2>Government Boys Lower Secondary School Garho</h2>
++        <span class="pill">Syllabus &mdash; Class {{ $class }}</span>
++        <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
++    </div>
++
++    <p style="text-align:center">
++        @foreach ($classes as $c)
++            <a href="{{ route('public.syllabus', ['class' => $c, 'term' => $term], false) }}" style="margin:0 6px;{{ $class === $c ? 'font-weight:bold' : '' }}">Class {{ $c }}</a>
++        @endforeach
++    </p>
++    <p style="text-align:center">
++        <a href="{{ route('public.syllabus', ['class' => $class], false) }}" style="margin:0 6px;{{ $term === null ? 'font-weight:bold' : '' }}">Sab</a>
++        @foreach ($terms as $t)
++            <a href="{{ route('public.syllabus', ['class' => $class, 'term' => $t], false) }}" style="margin:0 6px;{{ $term === $t ? 'font-weight:bold' : '' }}">{{ $t }}</a>
++        @endforeach
++    </p>
++
++    @forelse ($items as $i)
++        <div class="lk-card">
++            <div class="lk-title">{{ $i->subject }} <small>&middot; {{ $i->term }}</small></div>
++            <div dir="auto" style="white-space:pre-line;line-height:1.7">{{ $i->content }}</div>
++        </div>
++    @empty
++        <div class="lk-card">Class {{ $class }} ka syllabus abhi shamil nahi hua.</div>
++    @endforelse
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index ddd86d7..f52c90e 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -202,6 +202,8 @@ Route::get('/complaints/track', [\App\Http\Controllers\ComplaintController::clas
+ Route::get('/contact', [\App\Http\Controllers\PublicContactController::class, 'show'])->name('public.contact');
+ Route::post('/contact', [\App\Http\Controllers\PublicContactController::class, 'store'])->middleware('throttle:5,10')->name('public.contact.store');
+ Route::get('/calendar', [\App\Http\Controllers\PublicContactController::class, 'calendar'])->name('public.calendar');
++Route::get('/date-sheet', [\App\Http\Controllers\ExamInfoController::class, 'dateSheet'])->name('public.datesheet');
++Route::get('/syllabus', [\App\Http\Controllers\ExamInfoController::class, 'syllabus'])->name('public.syllabus');
+ Route::get('/notices', [\App\Http\Controllers\NoticeBoardController::class, 'index'])->name('public.notices');
+ Route::get('/timetable', [\App\Http\Controllers\TimetableController::class, 'show'])->middleware('throttle:60,1')->name('public.timetable');
+ Route::middleware(['auth', 'role:admin'])->prefix('admin/contact')->name('admin.contact.')->group(function () {
+@@ -243,3 +245,24 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/complaints')->name('adm
+     Route::put('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'update'])->whereNumber('id')->name('update');
+     Route::delete('/{id}', [\App\Http\Controllers\AdminComplaintController::class, 'destroy'])->whereNumber('id')->name('destroy');
+ });
++
++Route::middleware(['auth', 'role:admin'])->group(function () {
++    Route::prefix('admin/date-sheets')->name('admin.datesheets.')->group(function () {
++        $c = \App\Http\Controllers\AdminDateSheetController::class;
++        Route::get('/', [$c, 'index'])->name('index');
++        Route::post('/', [$c, 'store'])->name('store');
++        Route::get('/{id}', [$c, 'show'])->whereNumber('id')->name('show');
++        Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
++        Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
++        Route::post('/{id}/entries', [$c, 'addEntry'])->whereNumber('id')->name('entry.add');
++        Route::delete('/{id}/entries/{entry}', [$c, 'destroyEntry'])->whereNumber(['id', 'entry'])->name('entry.destroy');
++    });
++    Route::prefix('admin/syllabus')->name('admin.syllabus.')->group(function () {
++        $c = \App\Http\Controllers\AdminSyllabusController::class;
++        Route::get('/', [$c, 'index'])->name('index');
++        Route::post('/', [$c, 'store'])->name('store');
++        Route::get('/{id}/edit', [$c, 'edit'])->whereNumber('id')->name('edit');
++        Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
++        Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
++    });
++});
+diff --git a/tests/Feature/DateSheetSyllabusTest.php b/tests/Feature/DateSheetSyllabusTest.php
+new file mode 100644
+index 0000000..7685929
+--- /dev/null
++++ b/tests/Feature/DateSheetSyllabusTest.php
+@@ -0,0 +1,135 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\DateSheet;
++use App\Models\Syllabus;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class DateSheetSyllabusTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function admin(): User
++    {
++        return User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++    }
++
++    public function test_admin_builds_and_publishes_a_date_sheet(): void
++    {
++        $a = $this->admin();
++
++        $this->actingAs($a)->post('/admin/date-sheets', ['title' => 'Annual Exam 2027', 'notes' => 'Waqt par aayen'])
++            ->assertRedirect();
++        $sheet = DateSheet::first();
++        $this->assertFalse($sheet->published);
++
++        // "Sab classes" expands to VI, VII and VIII.
++        $this->actingAs($a)->post("/admin/date-sheets/{$sheet->id}/entries", [
++            'class_name' => 'all', 'paper_date' => '2027-03-10', 'subject' => 'English', 'time_text' => '9:00 AM',
++        ])->assertRedirect("/admin/date-sheets/{$sheet->id}");
++        $this->actingAs($a)->post("/admin/date-sheets/{$sheet->id}/entries", [
++            'class_name' => 'VII', 'paper_date' => '2027-03-11', 'subject' => 'Mathematics',
++        ]);
++        $this->assertSame(4, $sheet->entries()->count());
++
++        // Draft is not public.
++        $this->get('/date-sheet')->assertOk()->assertDontSee('Annual Exam 2027')->assertSee('Abhi koi date sheet');
++
++        $this->actingAs($a)->put("/admin/date-sheets/{$sheet->id}", ['title' => 'Annual Exam 2027', 'published' => '1'])
++            ->assertRedirect();
++        $this->assertTrue($sheet->fresh()->published);
++
++        $this->get('/date-sheet')->assertOk()->assertSee('Annual Exam 2027')->assertSee('English')->assertSee('Mathematics')
++            ->assertSee('Wednesday'); // 10 Mar 2027 is a Wednesday
++        $this->get('/date-sheet?class=VII')->assertOk()->assertSee('Mathematics');
++        $this->get('/date-sheet?class=VI')->assertOk()->assertDontSee('Mathematics');
++    }
++
++    public function test_entry_validation_delete_and_cascade(): void
++    {
++        $a = $this->admin();
++        $sheet = DateSheet::create(['title' => 'Mid Term']);
++
++        $this->actingAs($a)->post("/admin/date-sheets/{$sheet->id}/entries", ['class_name' => 'IX', 'paper_date' => '2027-03-10', 'subject' => 'X'])
++            ->assertSessionHasErrors('class_name');
++        $this->actingAs($a)->post("/admin/date-sheets/{$sheet->id}/entries", ['class_name' => 'VI', 'paper_date' => 'not-a-date', 'subject' => 'X'])
++            ->assertSessionHasErrors('paper_date');
++
++        $this->actingAs($a)->post("/admin/date-sheets/{$sheet->id}/entries", ['class_name' => 'VI', 'paper_date' => '2027-03-10', 'subject' => 'Urdu']);
++        $e = $sheet->entries()->first();
++        $this->actingAs($a)->delete("/admin/date-sheets/{$sheet->id}/entries/{$e->id}")->assertRedirect();
++        $this->assertSame(0, $sheet->entries()->count());
++
++        // An entry id of another sheet cannot be deleted through this sheet.
++        $other = DateSheet::create(['title' => 'Other']);
++        $this->actingAs($a)->post("/admin/date-sheets/{$other->id}/entries", ['class_name' => 'VI', 'paper_date' => '2027-03-10', 'subject' => 'Urdu']);
++        $oe = $other->entries()->first();
++        $this->actingAs($a)->delete("/admin/date-sheets/{$sheet->id}/entries/{$oe->id}")->assertNotFound();
++
++        $this->actingAs($a)->delete("/admin/date-sheets/{$other->id}")->assertRedirect('/admin/date-sheets');
++        $this->assertDatabaseMissing('date_sheet_entries', ['id' => $oe->id]);
++    }
++
++    public function test_admin_pages_are_admin_only(): void
++    {
++        $t = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
++
++        foreach (['/admin/date-sheets', '/admin/syllabus'] as $url) {
++            $this->get($url)->assertRedirect('/login');
++            $this->actingAs($t)->get($url)->assertForbidden();
++            $this->actingAs($this->admin())->get($url)->assertOk();
++        }
++    }
++
++    public function test_syllabus_crud_and_public_view(): void
++    {
++        $a = $this->admin();
++
++        $this->actingAs($a)->post('/admin/syllabus', [
++            'class_name' => 'VII', 'subject' => 'General Science', 'term' => 'Annual', 'content' => "Chapter 1: Cells\nChapter 2: Energy",
++        ])->assertRedirect();
++        $this->assertSame(1, Syllabus::count());
++
++        // Same class+subject+term replaces instead of duplicating.
++        $this->actingAs($a)->post('/admin/syllabus', [
++            'class_name' => 'VII', 'subject' => 'General Science', 'term' => 'Annual', 'content' => 'Naya syllabus yahan hai',
++        ]);
++        $this->assertSame(1, Syllabus::count());
++
++        $this->actingAs($a)->post('/admin/syllabus', ['class_name' => 'IX', 'subject' => 'X', 'term' => 'Annual', 'content' => 'x'])
++            ->assertSessionHasErrors('class_name');
++        $this->actingAs($a)->post('/admin/syllabus', ['class_name' => 'VI', 'subject' => 'Urdu', 'term' => 'Bogus', 'content' => 'x'])
++            ->assertSessionHasErrors('term');
++
++        $s = Syllabus::first();
++        $this->actingAs($a)->get("/admin/syllabus/{$s->id}/edit")->assertOk()->assertSee('Naya syllabus yahan hai');
++
++        $this->get('/syllabus?class=VII')->assertOk()->assertSee('General Science')->assertSee('Naya syllabus yahan hai');
++        $this->get('/syllabus?class=VII&term=Mid+Term')->assertOk()->assertDontSee('Naya syllabus yahan hai');
++        $this->get('/syllabus?class=VI')->assertOk()->assertDontSee('General Science');
++        $this->get('/syllabus?class=ZZ')->assertOk(); // falls back to the first class
++
++        $this->actingAs($a)->delete("/admin/syllabus/{$s->id}")->assertRedirect('/admin/syllabus');
++        $this->assertSame(0, Syllabus::count());
++    }
++
++    public function test_edit_cannot_collide_with_another_syllabus(): void
++    {
++        $a = $this->admin();
++        Syllabus::create(['class_name' => 'VI', 'subject' => 'Urdu', 'term' => 'Annual', 'content' => 'a']);
++        $b = Syllabus::create(['class_name' => 'VI', 'subject' => 'Sindhi', 'term' => 'Annual', 'content' => 'b']);
++
++        $this->actingAs($a)->put("/admin/syllabus/{$b->id}", ['class_name' => 'VI', 'subject' => 'Urdu', 'term' => 'Annual', 'content' => 'c'])
++            ->assertSessionHasErrors('subject');
++        $this->assertSame('Sindhi', $b->fresh()->subject);
++    }
++
++    public function test_menus_link_to_the_pages(): void
++    {
++        $this->get('/')->assertSee('/date-sheet', false)->assertSee('/syllabus', false);
++        $this->actingAs($this->admin())->get('/admin/dashboard')->assertSee('/admin/date-sheets', false)->assertSee('/admin/syllabus', false);
++    }
++}

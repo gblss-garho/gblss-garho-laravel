@@ -1,0 +1,433 @@
+diff --git a/app/Console/Commands/BackupDatabase.php b/app/Console/Commands/BackupDatabase.php
+index 796806f..498b4fd 100644
+--- a/app/Console/Commands/BackupDatabase.php
++++ b/app/Console/Commands/BackupDatabase.php
+@@ -3,7 +3,8 @@
+ namespace App\Console\Commands;
+ 
+ use Illuminate\Console\Command;
+-use Illuminate\Support\Facades\DB;
++use App\Support\BackupCheck;
++use Illuminate\Support\Facades\Mail;
+ use Symfony\Component\Process\Process;
+ 
+ class BackupDatabase extends Command
+@@ -67,8 +68,17 @@ class BackupDatabase extends Command
+             return self::FAILURE;
+         }
+ 
++        $check = BackupCheck::inspect($file);
++        if (! $check['ok']) {
++            @unlink($file);
++            $this->error('Backup bana magar jaanch mein fail: '.$check['message']);
++
++            return self::FAILURE;
++        }
++
+         chmod($file, 0640);
+-        $this->info('Backup saved: '.basename($file).' ('.round(filesize($file) / 1024).' KB)');
++        $this->info('Backup saved: '.basename($file).' ('.round(filesize($file) / 1024).' KB, '.$check['tables'].' tables, verified)');
++        $this->emailOffsite($file);
+ 
+         $cutoff = now()->subDays(max(1, (int) $this->option('keep')))->getTimestamp();
+         foreach (glob($dir.'/db-*.sql.gz') ?: [] as $old) {
+@@ -80,4 +90,31 @@ class BackupDatabase extends Command
+ 
+         return self::SUCCESS;
+     }
++
++    private function emailOffsite(string $file): void
++    {
++        $to = config('backup.email_to');
++        if (! $to) {
++            return;
++        }
++        if (in_array(config('mail.default'), ['log', 'array'], true)) {
++            $this->warn('BACKUP_EMAIL_TO set hai magar MAIL_MAILER abhi "log" hai, email nahi gayi.');
++
++            return;
++        }
++        if (filesize($file) > config('backup.max_mb') * 1048576) {
++            $this->warn('Backup email ke liye bohat bara hai ('.round(filesize($file) / 1048576, 1).' MB), email nahi gayi.');
++
++            return;
++        }
++
++        try {
++            Mail::raw('GBLSS Garho database backup (attached). '.basename($file), function ($m) use ($to, $file) {
++                $m->to($to)->subject('GBLSS backup '.basename($file))->attach($file);
++            });
++            $this->info('Backup email kar diya gaya: '.$to);
++        } catch (\Throwable $e) {
++            $this->warn('Email nahi ja saki: '.$e->getMessage());
++        }
++    }
+ }
+diff --git a/app/Console/Commands/VerifyBackup.php b/app/Console/Commands/VerifyBackup.php
+new file mode 100644
+index 0000000..ed8adb9
+--- /dev/null
++++ b/app/Console/Commands/VerifyBackup.php
+@@ -0,0 +1,30 @@
++<?php
++
++namespace App\Console\Commands;
++
++use App\Support\BackupCheck;
++use Illuminate\Console\Command;
++
++class VerifyBackup extends Command
++{
++    protected $signature = 'db:backup-verify {--file= : Backup file name (newest if omitted)}';
++
++    protected $description = 'Check that the newest (or given) backup is a complete, readable dump';
++
++    public function handle(): int
++    {
++        $name = $this->option('file');
++        $path = $name ? storage_path('app/backups/'.basename($name)) : (BackupCheck::files()[0] ?? null);
++        if (! $path) {
++            $this->error('Koi backup file nahi mili.');
++
++            return self::FAILURE;
++        }
++
++        $r = BackupCheck::inspect($path);
++        $line = basename($path).' ('.round($r['bytes'] / 1024).' KB): '.$r['message'];
++        $r['ok'] ? $this->info($line) : $this->error($line);
++
++        return $r['ok'] ? self::SUCCESS : self::FAILURE;
++    }
++}
+diff --git a/app/Http/Controllers/AdminBackupController.php b/app/Http/Controllers/AdminBackupController.php
+index 8c9a55f..0681e97 100644
+--- a/app/Http/Controllers/AdminBackupController.php
++++ b/app/Http/Controllers/AdminBackupController.php
+@@ -2,20 +2,49 @@
+ 
+ namespace App\Http\Controllers;
+ 
++use App\Support\BackupCheck;
+ use Illuminate\Support\Facades\Artisan;
+ 
+-/** One-tap database backup: runs db:backup and hands the newest file to the admin. */
++/** Database backups: make one, list them, check them, download any. */
+ class AdminBackupController extends Controller
+ {
++    public function index()
++    {
++        $rows = collect(BackupCheck::files())->map(fn ($f) => [
++            'name' => basename($f),
++            'kb' => round(filesize($f) / 1024),
++            'at' => \Carbon\Carbon::createFromTimestamp(filemtime($f), 'Asia/Karachi'),
++            'check' => BackupCheck::inspect($f),
++        ]);
++        $newest = $rows->first();
++        $stale = ! $newest || $newest['at']->lt(now('Asia/Karachi')->subHours((int) config('backup.stale_hours')));
++
++        return view('admin.backups', [
++            'rows' => $rows,
++            'stale' => $stale,
++            'emailTo' => config('backup.email_to'),
++            'mailReady' => ! in_array(config('mail.default'), ['log', 'array'], true),
++        ]);
++    }
++
++    /** Make a fresh backup and hand it over. */
+     public function download()
+     {
+         $code = Artisan::call('db:backup');
+-        $files = glob(storage_path('app/backups/db-*.sql.gz')) ?: [];
+-        rsort($files);
++        $files = BackupCheck::files();
+         if ($code !== 0 || ! $files) {
+             return back()->with('err', 'Backup nahi ban saka: '.trim(Artisan::output()));
+         }
+ 
+         return response()->download($files[0]);
+     }
++
++    /** Download an existing backup by name (strict file-name pattern, no paths). */
++    public function file(string $name)
++    {
++        $path = storage_path('app/backups/'.$name);
++        abort_unless(preg_match('/^db-[0-9_-]+\.sql\.gz$/', $name) && is_file($path), 404);
++
++        return response()->download($path);
++    }
+ }
+diff --git a/app/Support/BackupCheck.php b/app/Support/BackupCheck.php
+new file mode 100644
+index 0000000..a1b00bf
+--- /dev/null
++++ b/app/Support/BackupCheck.php
+@@ -0,0 +1,57 @@
++<?php
++
++namespace App\Support;
++
++/** Opens a db-*.sql.gz file and checks it really is a complete mysqldump. */
++class BackupCheck
++{
++    /** @return array{ok:bool,tables:int,bytes:int,message:string} */
++    public static function inspect(string $path): array
++    {
++        $bytes = is_file($path) ? (int) filesize($path) : 0;
++        $fail = fn (string $m, int $t = 0) => ['ok' => false, 'tables' => $t, 'bytes' => $bytes, 'message' => $m];
++
++        if (! is_file($path) || $bytes < 200) {
++            return $fail('File nahi mili ya bohat chhoti hai.');
++        }
++        $gz = @gzopen($path, 'rb');
++        if (! $gz) {
++            return $fail('gzip file khul nahi saki.');
++        }
++
++        $tables = 0;
++        $completed = false;
++        $any = false;
++        while (($line = gzgets($gz, 65536)) !== false) {
++            $any = true;
++            if (str_starts_with($line, 'CREATE TABLE')) {
++                $tables++;
++            } elseif (str_starts_with($line, '-- Dump completed')) {
++                $completed = true;
++            }
++        }
++        $clean = gzeof($gz);
++        gzclose($gz);
++
++        if (! $any || ! $clean) {
++            return $fail('File adhoori ya kharab hai (gzip error).', $tables);
++        }
++        if ($tables === 0) {
++            return $fail('Is mein koi table nahi mili.');
++        }
++        if (! $completed) {
++            return $fail('Dump mukammal nahi hua (aakhri line "Dump completed" nahi mili).', $tables);
++        }
++
++        return ['ok' => true, 'tables' => $tables, 'bytes' => $bytes, 'message' => "Theek hai: {$tables} tables."];
++    }
++
++    /** Newest-first list of backup files in storage. */
++    public static function files(): array
++    {
++        $files = glob(storage_path('app/backups/db-*.sql.gz')) ?: [];
++        rsort($files);
++
++        return $files;
++    }
++}
+diff --git a/config/backup.php b/config/backup.php
+new file mode 100644
+index 0000000..ee2c9e5
+--- /dev/null
++++ b/config/backup.php
+@@ -0,0 +1,9 @@
++<?php
++
++return [
++    // If set, every successful db:backup also e-mails the file here (needs working MAIL_* settings). Skipped above max_mb.
++    'email_to' => env('BACKUP_EMAIL_TO'),
++    'max_mb' => (int) env('BACKUP_EMAIL_MAX_MB', 20),
++    // The admin Backups page warns when the newest backup is older than this many hours.
++    'stale_hours' => 36,
++];
+diff --git a/resources/views/admin/backups.blade.php b/resources/views/admin/backups.blade.php
+new file mode 100644
+index 0000000..9214070
+--- /dev/null
++++ b/resources/views/admin/backups.blade.php
+@@ -0,0 +1,54 @@
++@extends('layouts.portal')
++
++@section('title', 'Backups')
++
++@section('content')
++    <h1>Database Backups</h1>
++    <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
++    @if (session('err'))<div class="err">{{ session('err') }}</div>@endif
++
++    @if ($stale)
++        <div class="err"><b>⚠️ Naya backup nahi hai.</b> Aakhri backup {{ $rows->isEmpty() ? 'koi nahi' : '36 ghante se purana' }} hai. Server ka roz ka cron check karein ya neeche se abhi banayein.</div>
++    @else
++        <div class="ok">✅ Aakhri backup: {{ $rows->first()['at']->format('d M Y H:i') }}</div>
++    @endif
++
++    <form method="POST" action="{{ route('admin.backup', [], false) }}" style="margin:10px 0">@csrf
++        <button type="submit">⬇ Abhi naya backup banayein aur download karein</button>
++    </form>
++
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>File</th><th>Waqt</th><th>Size</th><th>Jaanch</th><th></th></tr>
++        @forelse ($rows as $r)
++            <tr>
++                <td style="font-size:12px">{{ $r['name'] }}</td>
++                <td style="white-space:nowrap">{{ $r['at']->format('d M H:i') }}</td>
++                <td>{{ $r['kb'] }} KB</td>
++                <td>{{ $r['check']['ok'] ? '✅' : '❌' }} {{ $r['check']['message'] }}</td>
++                <td><a href="{{ route('admin.backups.file', $r['name'], false) }}">Download</a></td>
++            </tr>
++        @empty
++            <tr><td colspan="5">Abhi koi backup nahi.</td></tr>
++        @endforelse
++    </table>
++    </div>
++
++    <div class="lk-card" style="margin-top:14px">
++        <h3>Backup mehfooz rakhein</h3>
++        <p>Backup isi server ke andar rehte hain. Server kharab ho gaya to ye bhi chale jayenge, is liye <b>har hafte ek backup apne phone ya Google Drive mein download karke rakhein</b>.</p>
++        <p>Email par khud bhejna:
++            @if ($emailTo && $mailReady) ✅ chalu hai ({{ $emailTo }})
++            @elseif ($emailTo) ⚠️ <code>BACKUP_EMAIL_TO</code> set hai magar <code>MAIL_MAILER</code> abhi theek nahi
++            @else band hai. Chalu karne ke liye server <code>.env</code> mein <code>BACKUP_EMAIL_TO=aap@gmail.com</code> aur MAIL_* settings daalein.
++            @endif
++        </p>
++        <h3>Restore kaise karein</h3>
++        <ol>
++            <li>Upar se sahi (✅) backup download karein.</li>
++            <li>Hosting panel mein <b>phpMyAdmin</b> kholein, apna database chunein.</li>
++            <li><b>Import</b> par jayein, file chunein (<code>.sql.gz</code> seedha chal jati hai) aur Go dabayein.</li>
++            <li>Restore se pehle maujooda database ka ek naya backup zaroor le lein.</li>
++        </ol>
++    </div>
++@endsection
+diff --git a/resources/views/admin/settings.blade.php b/resources/views/admin/settings.blade.php
+index 9bda382..b0325fc 100644
+--- a/resources/views/admin/settings.blade.php
++++ b/resources/views/admin/settings.blade.php
+@@ -4,7 +4,7 @@
+ 
+ @section('content')
+     @if (session('err'))<p style="color:red">{{ session('err') }}</p>@endif
+-    <form method="POST" action="{{ route('admin.backup') }}" style="margin:8px 0">@csrf <button type="submit">⬇ Database Backup download</button> <small class="sd-note">(restore ke liye hosting panel / phpMyAdmin istemal karein)</small></form>
++    <form method="POST" action="{{ route('admin.backup') }}" style="margin:8px 0">@csrf <button type="submit">⬇ Database Backup download</button> <small class="sd-note"><a href="{{ route('admin.backups', [], false) }}">Saare backups dekhein</a></small></form>
+ 
+     @php
+         $v = fn ($k) => old($k, $s->$k ?? '');
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index ba0f903..b3bbdea 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -271,6 +271,7 @@
+             ['Contact Msgs', route('admin.contact.index', [], false), 'admin/contact*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
++            ['Backups', route('admin.backups', [], false), 'admin/backups*'],
+             ['Password', route('account.password', [], false), 'account/password*'],
+             ['Settings', route('admin.settings.edit', [], false), 'admin/settings*'],
+         ];
+@@ -368,6 +369,7 @@
+             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
++            ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
+             ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
+         ];
+     } else {
+diff --git a/routes/web.php b/routes/web.php
+index 6dd2203..4c71c5b 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -91,6 +91,8 @@ Route::middleware(['auth', 'role:admin'])->get('/admin/results/archive', [\App\H
+ Route::middleware(['auth', 'role:admin'])->post('/admin/results/relabel', [\App\Http\Controllers\AdminResultArchiveController::class, 'relabel'])->name('admin.results.relabel');
+ Route::middleware(['auth', 'role:admin'])->post('/admin/results/reset', [\App\Http\Controllers\AdminResultArchiveController::class, 'reset'])->name('admin.results.reset');
+ Route::middleware(['auth', 'role:admin'])->post('/admin/backup', [\App\Http\Controllers\AdminBackupController::class, 'download'])->name('admin.backup');
++Route::middleware(['auth', 'role:admin'])->get('/admin/backups', [\App\Http\Controllers\AdminBackupController::class, 'index'])->name('admin.backups');
++Route::middleware(['auth', 'role:admin'])->get('/admin/backups/{name}', [\App\Http\Controllers\AdminBackupController::class, 'file'])->where('name', 'db-[0-9_-]+\.sql\.gz')->name('admin.backups.file');
+ Route::middleware(['auth', 'role:admin'])->post('/admin/results/toggle', [\App\Http\Controllers\AdminResultPublishController::class, 'toggle'])->name('admin.results.toggle');
+ 
+ Route::get('/parent-lookup', [\App\Http\Controllers\PublicLookupController::class, 'show'])->name('public.lookup');
+diff --git a/tests/Feature/BackupCommandTest.php b/tests/Feature/BackupCommandTest.php
+index 1c4d23e..de2eb3f 100644
+--- a/tests/Feature/BackupCommandTest.php
++++ b/tests/Feature/BackupCommandTest.php
+@@ -2,10 +2,15 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Models\User;
++use App\Support\BackupCheck;
++use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Tests\TestCase;
+ 
+ class BackupCommandTest extends TestCase
+ {
++    use RefreshDatabase;
++
+     public function test_backup_refuses_non_mysql_connection(): void
+     {
+         config(['database.default' => 'sqlite']);
+@@ -14,4 +19,70 @@ class BackupCommandTest extends TestCase
+             ->expectsOutputToContain('MySQL only')
+             ->assertExitCode(1);
+     }
++
++    private function dump(string $name, string $sql): string
++    {
++        $dir = storage_path('app/backups');
++        @mkdir($dir, 0750, true);
++        $path = $dir.'/'.$name;
++        file_put_contents($path, gzencode($sql));
++
++        return $path;
++    }
++
++    private function goodSql(): string
++    {
++        return "-- MySQL dump\nCREATE TABLE `a` (id int);\nINSERT INTO a VALUES (1);\nCREATE TABLE `b` (id int);\n".str_repeat("-- pad\n", 60)."-- Dump completed on 2026-11-29\n";
++    }
++
++    public function test_inspect_accepts_complete_dump_and_rejects_bad_ones(): void
++    {
++        $good = $this->dump('db-2099-01-01_0000.sql.gz', $this->goodSql());
++        $cut = $this->dump('db-2099-01-01_0001.sql.gz', str_replace('-- Dump completed on 2026-11-29', '', $this->goodSql()));
++        $none = $this->dump('db-2099-01-01_0002.sql.gz', str_repeat("-- nothing here\n", 40));
++        $junk = storage_path('app/backups/db-2099-01-01_0003.sql.gz');
++        file_put_contents($junk, str_repeat('not gzip data ', 40));
++
++        try {
++            $r = BackupCheck::inspect($good);
++            $this->assertTrue($r['ok']);
++            $this->assertSame(2, $r['tables']);
++            $this->assertFalse(BackupCheck::inspect($cut)['ok']);
++            $this->assertFalse(BackupCheck::inspect($none)['ok']);
++            $this->assertFalse(BackupCheck::inspect($junk)['ok']);
++            $this->assertFalse(BackupCheck::inspect('/no/such/file')['ok']);
++        } finally {
++            @unlink($good); @unlink($cut); @unlink($none); @unlink($junk);
++        }
++    }
++
++    public function test_verify_command_reports_result(): void
++    {
++        $good = $this->dump('db-2099-02-01_0000.sql.gz', $this->goodSql());
++        try {
++            $this->artisan('db:backup-verify', ['--file' => 'db-2099-02-01_0000.sql.gz'])
++                ->expectsOutputToContain('Theek hai')->assertExitCode(0);
++            $this->artisan('db:backup-verify', ['--file' => 'db-2099-02-01_9999.sql.gz'])->assertExitCode(1);
++        } finally {
++            @unlink($good);
++        }
++    }
++
++    public function test_backups_page_lists_files_and_is_admin_only(): void
++    {
++        $good = $this->dump('db-2099-03-01_0000.sql.gz', $this->goodSql());
++        $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++        $teacher = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
++        try {
++            $this->get('/admin/backups')->assertRedirect('/login');
++            $this->actingAs($teacher)->get('/admin/backups')->assertForbidden();
++            $this->actingAs($admin)->get('/admin/backups')->assertOk()
++                ->assertSee('db-2099-03-01_0000.sql.gz')->assertSee('2 tables')->assertSee('Restore kaise karein');
++            $this->actingAs($admin)->get('/admin/backups/db-2099-03-01_0000.sql.gz')->assertOk();
++            $this->actingAs($admin)->get('/admin/backups/db-2099-03-01_9999.sql.gz')->assertNotFound();
++            $this->actingAs($admin)->get('/admin/backups/..%2F.env')->assertNotFound();
++        } finally {
++            @unlink($good);
++        }
++    }
+ }

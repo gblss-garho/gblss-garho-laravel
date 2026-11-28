@@ -1,0 +1,561 @@
+diff --git a/app/Http/Controllers/AdminContentController.php b/app/Http/Controllers/AdminContentController.php
+index abe323d..20255ab 100644
+--- a/app/Http/Controllers/AdminContentController.php
++++ b/app/Http/Controllers/AdminContentController.php
+@@ -22,6 +22,8 @@ class AdminContentController extends Controller
+             'text' => ['required', 'string', 'max:2000'],
+             'type' => ['nullable', 'string', 'max:30'],
+             'date' => ['nullable', 'date'],
++            'expires_on' => ['nullable', 'date'],
++            'pinned' => ['nullable', 'boolean'],
+         ]);
+         $now = now()->toDateTimeString();
+         DB::table('notices')->insert([
+@@ -29,12 +31,52 @@ class AdminContentController extends Controller
+             'date' => ! empty($d['date']) ? $d['date'].' 00:00:00' : $now,
+             'text' => $d['text'],
+             'type' => $d['type'] ?: 'info',
++            'pinned' => $request->boolean('pinned'),
++            'expires_on' => $d['expires_on'] ?? null,
+             'created_at' => $now, 'updated_at' => $now,
+         ]);
+ 
+         return redirect()->route('admin.content.index')->with('ok', 'Notice add ho gaya.');
+     }
+ 
++    public function editNotice(string $id)
++    {
++        $notice = DB::table('notices')->where('id', $id)->first();
++        abort_if(! $notice, 404);
++
++        return view('admin.content.notice-edit', compact('notice'));
++    }
++
++    public function updateNotice(Request $request, string $id)
++    {
++        abort_if(! DB::table('notices')->where('id', $id)->exists(), 404);
++        $d = $request->validate([
++            'text' => ['required', 'string', 'max:2000'],
++            'type' => ['nullable', 'string', 'max:30'],
++            'date' => ['required', 'date'],
++            'expires_on' => ['nullable', 'date', 'after_or_equal:date'],
++        ]);
++        DB::table('notices')->where('id', $id)->update([
++            'text' => $d['text'],
++            'type' => $d['type'] ?: 'info',
++            'date' => $d['date'].' 00:00:00',
++            'pinned' => $request->boolean('pinned'),
++            'expires_on' => $d['expires_on'] ?? null,
++            'updated_at' => now()->toDateTimeString(),
++        ]);
++
++        return redirect()->route('admin.content.index')->with('ok', 'Notice update ho gaya.');
++    }
++
++    public function togglePin(string $id)
++    {
++        $n = DB::table('notices')->where('id', $id)->first();
++        abort_if(! $n, 404);
++        DB::table('notices')->where('id', $id)->update(['pinned' => ! $n->pinned, 'updated_at' => now()->toDateTimeString()]);
++
++        return redirect()->route('admin.content.index')->with('ok', $n->pinned ? 'Notice unpin ho gaya.' : 'Notice pin ho gaya (sab se upar rahega).');
++    }
++
+     public function deleteNotice(string $id)
+     {
+         DB::table('notices')->where('id', $id)->delete();
+@@ -61,6 +103,30 @@ class AdminContentController extends Controller
+         return redirect()->route('admin.content.index')->with('ok', 'Event add ho gaya.');
+     }
+ 
++    public function editEvent(string $id)
++    {
++        $event = DB::table('calendar_events')->where('id', $id)->first();
++        abort_if(! $event, 404);
++
++        return view('admin.content.event-edit', compact('event'));
++    }
++
++    public function updateEvent(Request $request, string $id)
++    {
++        abort_if(! DB::table('calendar_events')->where('id', $id)->exists(), 404);
++        $d = $request->validate([
++            'title' => ['required', 'string', 'max:200'],
++            'date' => ['required', 'date'],
++            'type' => ['nullable', 'string', 'max:30'],
++        ]);
++        DB::table('calendar_events')->where('id', $id)->update([
++            'title' => $d['title'], 'date' => $d['date'], 'type' => $d['type'] ?: 'event',
++            'updated_at' => now()->toDateTimeString(),
++        ]);
++
++        return redirect()->route('admin.content.index')->with('ok', 'Event update ho gaya.');
++    }
++
+     public function deleteEvent(string $id)
+     {
+         DB::table('calendar_events')->where('id', $id)->delete();
+diff --git a/app/Http/Controllers/NoticeBoardController.php b/app/Http/Controllers/NoticeBoardController.php
+new file mode 100644
+index 0000000..d815dd3
+--- /dev/null
++++ b/app/Http/Controllers/NoticeBoardController.php
+@@ -0,0 +1,19 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Notice;
++
++class NoticeBoardController extends Controller
++{
++    public function index()
++    {
++        $active = Notice::active()->orderByDesc('pinned')->orderByDesc('date')->get();
++
++        return view('pages.notices', [
++            'pinned' => $active->where('pinned', true)->values(),
++            'recent' => $active->where('pinned', false)->values(),
++            'archive' => Notice::expired()->orderByDesc('date')->paginate(15),
++        ]);
++    }
++}
+diff --git a/app/Http/Controllers/PublicHomeController.php b/app/Http/Controllers/PublicHomeController.php
+index adc3a85..9c463db 100644
+--- a/app/Http/Controllers/PublicHomeController.php
++++ b/app/Http/Controllers/PublicHomeController.php
+@@ -19,7 +19,7 @@ class PublicHomeController extends Controller
+             'teachers' => DB::table('teachers')->count(),
+             'team' => DB::table('teachers')->select('name', 'designation', 'subject', 'photo_url', 'intro_line')->orderBy('name')->limit(6)->get(),
+             'classCounts' => collect($classes)->mapWithKeys(fn ($c) => [$c => (int) ($counts[$c] ?? 0)]),
+-            'notices' => DB::table('notices')->orderByDesc('date')->limit(4)->get(),
++            'notices' => \App\Models\Notice::active()->orderByDesc('pinned')->orderByDesc('date')->limit(4)->get(),
+             'events' => DB::table('calendar_events')->whereDate('date', '>=', now()->toDateString())->orderBy('date')->limit(4)->get(),
+             'photos' => DB::table('gallery')->orderByDesc('created_at')->limit(8)->get(),
+         ]);
+diff --git a/app/Models/Notice.php b/app/Models/Notice.php
+index f75dddd..f0a2e4f 100644
+--- a/app/Models/Notice.php
++++ b/app/Models/Notice.php
+@@ -2,17 +2,44 @@
+ 
+ namespace App\Models;
+ 
++use Illuminate\Database\Eloquent\Builder;
+ use Illuminate\Database\Eloquent\Model;
+ 
+ class Notice extends Model
+ {
+     protected $keyType = 'string';
++
+     public $incrementing = false;
+ 
+-    protected $fillable = ['id', 'date', 'text', 'type'];
++    protected $fillable = ['id', 'date', 'text', 'type', 'pinned', 'expires_on'];
+ 
+     protected function casts(): array
+     {
+-        return ['date' => 'datetime'];
++        return ['date' => 'datetime', 'pinned' => 'boolean', 'expires_on' => 'date'];
++    }
++
++    /** Today in school time, as Y-m-d. */
++    public static function today(): string
++    {
++        return now('Asia/Karachi')->toDateString();
++    }
++
++    /** Notices that have not expired (no expiry date, or expiry is today or later). */
++    public function scopeActive(Builder $q): Builder
++    {
++        return $q->where(function ($w) {
++            $w->whereNull('expires_on')->orWhereDate('expires_on', '>=', self::today());
++        });
++    }
++
++    /** Notices whose expiry date has passed. */
++    public function scopeExpired(Builder $q): Builder
++    {
++        return $q->whereNotNull('expires_on')->whereDate('expires_on', '<', self::today());
++    }
++
++    public function isExpired(): bool
++    {
++        return $this->expires_on !== null && $this->expires_on->toDateString() < self::today();
+     }
+ }
+diff --git a/database/migrations/2026_11_28_000000_add_pin_and_expiry_to_notices.php b/database/migrations/2026_11_28_000000_add_pin_and_expiry_to_notices.php
+new file mode 100644
+index 0000000..a7d4aa7
+--- /dev/null
++++ b/database/migrations/2026_11_28_000000_add_pin_and_expiry_to_notices.php
+@@ -0,0 +1,23 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('notices', function (Blueprint $table) {
++            $table->boolean('pinned')->default(false)->after('type');
++            $table->date('expires_on')->nullable()->after('pinned');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('notices', function (Blueprint $table) {
++            $table->dropColumn(['pinned', 'expires_on']);
++        });
++    }
++};
+diff --git a/resources/views/admin/content/event-edit.blade.php b/resources/views/admin/content/event-edit.blade.php
+new file mode 100644
+index 0000000..7e956c9
+--- /dev/null
++++ b/resources/views/admin/content/event-edit.blade.php
+@@ -0,0 +1,19 @@
++@extends('layouts.portal')
++
++@section('title', 'Event edit')
++
++@section('content')
++    <p><a href="{{ route('admin.content.index') }}">&larr; Notices &amp; Calendar</a></p>
++    <h1>Event edit</h1>
++    @if ($errors->any())
++        <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
++    @endif
++    <form method="POST" action="{{ route('admin.content.event.update', $event->id) }}">
++        @csrf @method('PUT')
++        <p>Naam: <input name="title" value="{{ old('title', $event->title) }}" style="width:80%" required></p>
++        <p>Date: <input type="date" name="date" value="{{ old('date', substr($event->date, 0, 10)) }}" required></p>
++        <p>Type: <input name="type" list="etypes" value="{{ old('type', $event->type) }}">
++            <datalist id="etypes"><option value="event"><option value="holiday"><option value="celebration"><option value="exam"></datalist></p>
++        <button type="submit">Save karein</button>
++    </form>
++@endsection
+diff --git a/resources/views/admin/content/index.blade.php b/resources/views/admin/content/index.blade.php
+index 5929791..e1b4fbd 100644
+--- a/resources/views/admin/content/index.blade.php
++++ b/resources/views/admin/content/index.blade.php
+@@ -17,17 +17,28 @@
+         <p><textarea name="text" rows="3" style="width:90%" placeholder="مثال: سڀاڻي اسڪول بند رهندو" required></textarea></p>
+         <input name="type" list="ntypes" placeholder="Type (info)" value="info">
+         <datalist id="ntypes"><option value="info"><option value="urgent"><option value="holiday"></datalist>
+-        <input type="date" name="date">
++        <label>Date <input type="date" name="date"></label>
++        <label>Khatam hone ki tareekh <input type="date" name="expires_on"></label>
++        <label><input type="checkbox" name="pinned" value="1"> Pin (sab se upar)</label>
+         <button type="submit">Notice add karein</button>
+     </form>
++    <p style="font-size:13px;color:#666">Khatam hone ki tareekh ke baad notice home ke ticker aur Notice Board se hat kar &ldquo;Purane notices&rdquo; mein chala jata hai.</p>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:10px">
+-        <tr><th>Date</th><th>Type</th><th>Notice</th><th></th></tr>
++        <tr><th>Date</th><th>Type</th><th>Status</th><th>Notice</th><th></th></tr>
+         @forelse ($notices as $n)
+             <tr>
+                 <td>{{ substr($n->date, 0, 10) }}</td>
+                 <td>{{ $n->type }}</td>
++                <td>
++                    @if ($n->pinned) &#128204; Pinned<br>@endif
++                    @if ($n->expires_on && substr($n->expires_on, 0, 10) < now('Asia/Karachi')->toDateString())<span style="color:#9B1C1C">Expired ({{ substr($n->expires_on, 0, 10) }})</span>
++                    @elseif ($n->expires_on)Tak {{ substr($n->expires_on, 0, 10) }}
++                    @else Chalu @endif
++                </td>
+                 <td>{{ $n->text }}</td>
+                 <td>
++                    <a href="{{ route('admin.content.notice.edit', $n->id) }}">Edit</a>
++                    <form method="POST" action="{{ route('admin.content.notice.pin', $n->id) }}" style="display:inline">@csrf<button type="submit">{{ $n->pinned ? 'Unpin' : 'Pin' }}</button></form>
+                     <form method="POST" action="{{ route('admin.content.notice.delete', $n->id) }}" onsubmit="return confirm('Ye notice delete karna hai?')">
+                         @csrf @method('DELETE')
+                         <button type="submit">Delete</button>
+@@ -35,7 +46,7 @@
+                 </td>
+             </tr>
+         @empty
+-            <tr><td colspan="4">Koi notice nahi.</td></tr>
++            <tr><td colspan="5">Koi notice nahi.</td></tr>
+         @endforelse
+     </table>
+ 
+@@ -56,6 +67,7 @@
+                 <td>{{ $e->type }}</td>
+                 <td>{{ $e->title }}</td>
+                 <td>
++                    <a href="{{ route('admin.content.event.edit', $e->id) }}">Edit</a>
+                     <form method="POST" action="{{ route('admin.content.event.delete', $e->id) }}" onsubmit="return confirm('Ye event delete karna hai?')">
+                         @csrf @method('DELETE')
+                         <button type="submit">Delete</button>
+diff --git a/resources/views/admin/content/notice-edit.blade.php b/resources/views/admin/content/notice-edit.blade.php
+new file mode 100644
+index 0000000..74073b1
+--- /dev/null
++++ b/resources/views/admin/content/notice-edit.blade.php
+@@ -0,0 +1,21 @@
++@extends('layouts.portal')
++
++@section('title', 'Notice edit')
++
++@section('content')
++    <p><a href="{{ route('admin.content.index') }}">&larr; Notices &amp; Calendar</a></p>
++    <h1>Notice edit</h1>
++    @if ($errors->any())
++        <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
++    @endif
++    <form method="POST" action="{{ route('admin.content.notice.update', $notice->id) }}">
++        @csrf @method('PUT')
++        <p><textarea name="text" rows="5" style="width:90%" required>{{ old('text', $notice->text) }}</textarea></p>
++        <p>Type: <input name="type" list="ntypes" value="{{ old('type', $notice->type) }}">
++            <datalist id="ntypes"><option value="info"><option value="urgent"><option value="holiday"></datalist></p>
++        <p>Date: <input type="date" name="date" value="{{ old('date', substr($notice->date, 0, 10)) }}" required></p>
++        <p>Khatam hone ki tareekh (khali = hamesha): <input type="date" name="expires_on" value="{{ old('expires_on', $notice->expires_on ? substr($notice->expires_on, 0, 10) : '') }}"></p>
++        <p><label><input type="checkbox" name="pinned" value="1" @checked(old('pinned', $notice->pinned))> Pin (sab se upar)</label></p>
++        <button type="submit">Save karein</button>
++    </form>
++@endsection
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 3797034..e9c99a0 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -286,6 +286,7 @@
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+             ['Gallery', route('public.gallery', [], false), 'gallery*'],
+             ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
++            ['Notices', route('public.notices', [], false), 'notices*'],
+             ['Calendar', route('public.calendar', [], false), 'calendar*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+             ['About', route('public.about', [], false), 'about*'],
+@@ -310,6 +311,7 @@
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+             ['Gallery', route('public.gallery', [], false), 'gallery*'],
+             ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
++            ['Notices', route('public.notices', [], false), 'notices*'],
+             ['Calendar', route('public.calendar', [], false), 'calendar*'],
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+@@ -331,6 +333,7 @@
+         ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+         ['Gallery', route('public.gallery', [], false), 'gallery*', '🖼️'],
+         ['Text Books', route('public.textbooks', [], false), 'textbooks*', '📚'],
++        ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+         ['Calendar', route('public.calendar', [], false), 'calendar*', '📅'],
+         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
+         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
+diff --git a/resources/views/pages/home.blade.php b/resources/views/pages/home.blade.php
+index da62a45..0eb7878 100644
+--- a/resources/views/pages/home.blade.php
++++ b/resources/views/pages/home.blade.php
+@@ -86,7 +86,7 @@
+ </style>
+ 
+ @if (count($notices))
+-    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n)&#8505;&#65039; {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach</div></div></div>
++    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n){{ $n->pinned ? '📌' : ($n->type === 'urgent' ? '🔴' : 'ℹ️') }} {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach<a href="{{ route('public.notices') }}" style="color:#FFD66B">&nbsp;Sab notices &rarr;</a></div></div></div>
+ @endif
+ 
+ @if (($festive ?? null) === 'sindhi')
+diff --git a/resources/views/pages/notices.blade.php b/resources/views/pages/notices.blade.php
+new file mode 100644
+index 0000000..2d88799
+--- /dev/null
++++ b/resources/views/pages/notices.blade.php
+@@ -0,0 +1,64 @@
++@extends('layouts.portal')
++
++@section('title', 'Notice Board')
++
++@section('content')
++    @php
++        $logo = file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg'));
++        $badge = fn ($t) => $t === 'urgent' ? ['🔴 Urgent', '#FCE4E4', '#9B1C1C'] : ($t === 'holiday' ? ['🏖️ Holiday', '#FCEBE6', '#8B2E2E'] : ['ℹ️ Notice', '#E8F1EA', '#0F5132']);
++    @endphp
++    <div class="hero-lk">
++        <div class="ring"><img src="{{ $logo }}" alt=""></div>
++        <h2>Government Boys Lower Secondary School Garho</h2>
++        <span class="pill">Notice Board</span>
++        <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
++    </div>
++
++    @if ($pinned->isEmpty() && $recent->isEmpty() && $archive->isEmpty())
++        <div class="lk-card sd">اڃا ڪو نوٽيس شامل نه ڪيو ويو آهي.</div>
++    @endif
++
++    @foreach ([['📌 Zaroori notices', $pinned, true], ['Naye notices', $recent, false]] as [$heading, $rows, $isPin])
++        @if ($rows->isNotEmpty())
++            <h2>{{ $heading }}</h2>
++            <div class="nb-list">
++                @foreach ($rows as $n)
++                    @php [$lbl, $bg, $fg] = $badge($n->type); @endphp
++                    <article class="nb-card{{ $isPin ? ' nb-pin' : '' }}">
++                        <div class="nb-top">
++                            <span class="nb-date">{{ $n->date->format('d M Y') }}</span>
++                            <span class="nb-badge" style="background:{{ $bg }};color:{{ $fg }}">{{ $lbl }}</span>
++                            @if ($n->expires_on)<span class="nb-exp">Tak: {{ $n->expires_on->format('d M Y') }}</span>@endif
++                        </div>
++                        <p class="nb-text" dir="auto">{{ $n->text }}</p>
++                    </article>
++                @endforeach
++            </div>
++        @endif
++    @endforeach
++
++    @if ($archive->isNotEmpty())
++        <h2>Purane notices</h2>
++        <div class="nb-list nb-old">
++            @foreach ($archive as $n)
++                <article class="nb-card">
++                    <div class="nb-top"><span class="nb-date">{{ $n->date->format('d M Y') }}</span><span class="nb-exp">Khatam: {{ $n->expires_on->format('d M Y') }}</span></div>
++                    <p class="nb-text" dir="auto">{{ $n->text }}</p>
++                </article>
++            @endforeach
++        </div>
++        <div style="margin-top:12px">{{ $archive->links() }}</div>
++    @endif
++
++    <style>
++        .nb-list { display:grid; gap:12px; }
++        .nb-card { background:#fff; border:1px solid #EDE6D6; border-radius:16px; padding:14px 16px; box-shadow:0 4px 14px rgba(15,81,50,.06); }
++        .nb-pin { border-color:#D9A91A; background:linear-gradient(180deg,#FFFBEF,#fff); box-shadow:0 6px 18px rgba(217,169,26,.18); }
++        .nb-old .nb-card { opacity:.75; }
++        .nb-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
++        .nb-date { font-family:'JetBrains Mono',ui-monospace,monospace; font-size:12px; font-weight:600; background:#F5F1E6; color:#0F5132; padding:4px 10px; border-radius:999px; }
++        .nb-badge { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; }
++        .nb-exp { font-size:12px; color:#7a6a4f; }
++        .nb-text { margin:10px 0 0; font-size:15px; line-height:1.8; color:#1F2A24; white-space:pre-line; }
++    </style>
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index 80b0b88..68e323a 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -103,8 +103,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
+ Route::middleware(['auth', 'role:admin'])->prefix('admin/content')->name('admin.content.')->group(function () {
+     Route::get('/', [\App\Http\Controllers\AdminContentController::class, 'index'])->name('index');
+     Route::post('/notice', [\App\Http\Controllers\AdminContentController::class, 'addNotice'])->name('notice.add');
++    Route::get('/notice/{id}/edit', [\App\Http\Controllers\AdminContentController::class, 'editNotice'])->name('notice.edit');
++    Route::put('/notice/{id}', [\App\Http\Controllers\AdminContentController::class, 'updateNotice'])->name('notice.update');
++    Route::post('/notice/{id}/pin', [\App\Http\Controllers\AdminContentController::class, 'togglePin'])->name('notice.pin');
+     Route::delete('/notice/{id}', [\App\Http\Controllers\AdminContentController::class, 'deleteNotice'])->name('notice.delete');
+     Route::post('/event', [\App\Http\Controllers\AdminContentController::class, 'addEvent'])->name('event.add');
++    Route::get('/event/{id}/edit', [\App\Http\Controllers\AdminContentController::class, 'editEvent'])->name('event.edit');
++    Route::put('/event/{id}', [\App\Http\Controllers\AdminContentController::class, 'updateEvent'])->name('event.update');
+     Route::delete('/event/{id}', [\App\Http\Controllers\AdminContentController::class, 'deleteEvent'])->name('event.delete');
+ });
+ 
+@@ -185,6 +190,7 @@ Route::get('/about', [\App\Http\Controllers\PublicInfoController::class, 'about'
+ Route::get('/contact', [\App\Http\Controllers\PublicContactController::class, 'show'])->name('public.contact');
+ Route::post('/contact', [\App\Http\Controllers\PublicContactController::class, 'store'])->middleware('throttle:5,10')->name('public.contact.store');
+ Route::get('/calendar', [\App\Http\Controllers\PublicContactController::class, 'calendar'])->name('public.calendar');
++Route::get('/notices', [\App\Http\Controllers\NoticeBoardController::class, 'index'])->name('public.notices');
+ Route::get('/timetable', [\App\Http\Controllers\TimetableController::class, 'show'])->middleware('throttle:60,1')->name('public.timetable');
+ Route::middleware(['auth', 'role:admin'])->prefix('admin/contact')->name('admin.contact.')->group(function () {
+     Route::get('/', [\App\Http\Controllers\AdminContactController::class, 'index'])->name('index');
+diff --git a/tests/Feature/NoticeBoardTest.php b/tests/Feature/NoticeBoardTest.php
+new file mode 100644
+index 0000000..0031055
+--- /dev/null
++++ b/tests/Feature/NoticeBoardTest.php
+@@ -0,0 +1,99 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\TestCase;
++
++class NoticeBoardTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function admin(): User
++    {
++        return User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x-pass-1'), 'role' => 'admin', 'is_active' => 1]);
++    }
++
++    private function notice(string $id, string $text, array $extra = []): void
++    {
++        DB::table('notices')->insert(array_merge([
++            'id' => $id, 'date' => now()->subDay(), 'text' => $text, 'type' => 'info', 'pinned' => false, 'expires_on' => null,
++            'created_at' => now(), 'updated_at' => now(),
++        ], $extra));
++    }
++
++    public function test_public_board_separates_pinned_recent_and_expired(): void
++    {
++        $this->notice('n1', 'Normal active notice');
++        $this->notice('n2', 'Pinned important notice', ['pinned' => true]);
++        $this->notice('n3', 'Old finished notice', ['expires_on' => now()->subDays(3)->toDateString()]);
++        $this->notice('n4', 'Ends today notice', ['expires_on' => now('Asia/Karachi')->toDateString()]);
++
++        $html = $this->get('/notices')->assertOk()->getContent();
++        $this->assertStringContainsString('Normal active notice', $html);
++        $this->assertStringContainsString('Ends today notice', $html);
++        $this->assertStringContainsString('Old finished notice', $html);
++        $this->assertLessThan(strpos($html, 'Normal active notice'), strpos($html, 'Pinned important notice'));
++        $this->assertLessThan(strpos($html, 'Old finished notice'), strpos($html, 'Purane notices'));
++        $this->assertStringContainsString('Zaroori notices', $html);
++    }
++
++    public function test_home_ticker_shows_only_active_notices_pinned_first(): void
++    {
++        $this->notice('a', 'Active ticker text');
++        $this->notice('b', 'Expired ticker text', ['expires_on' => now()->subDays(2)->toDateString()]);
++        $this->notice('c', 'Pinned ticker text', ['pinned' => true]);
++
++        $html = $this->get('/')->assertOk()->assertSee('Active ticker text')->assertDontSee('Expired ticker text')->getContent();
++        $this->assertLessThan(strpos($html, 'Active ticker text'), strpos($html, 'Pinned ticker text'));
++    }
++
++    public function test_notices_link_is_in_the_menu(): void
++    {
++        $this->get('/')->assertSee('/notices', false);
++    }
++
++    public function test_admin_adds_pinned_notice_with_expiry_and_it_is_admin_only(): void
++    {
++        $this->post('/admin/content/notice', ['text' => 'X'])->assertRedirect();
++        $this->actingAs($this->admin());
++        $exp = now()->addDays(5)->toDateString();
++        $this->post('/admin/content/notice', ['text' => 'Sports day', 'type' => 'info', 'pinned' => 1, 'expires_on' => $exp])->assertRedirect();
++        $row = DB::table('notices')->where('text', 'Sports day')->first();
++        $this->assertTrue((bool) $row->pinned);
++        $this->assertSame($exp, substr($row->expires_on, 0, 10));
++        $this->get('/admin/content')->assertOk()->assertSee('Pinned')->assertSee('Sports day');
++    }
++
++    public function test_admin_edits_notice_and_toggles_pin(): void
++    {
++        $this->actingAs($this->admin());
++        $this->notice('e1', 'Old wording');
++        $this->get('/admin/content/notice/e1/edit')->assertOk()->assertSee('Old wording');
++        $this->put('/admin/content/notice/e1', ['text' => 'New wording', 'type' => 'urgent', 'date' => now()->toDateString(), 'pinned' => 1, 'expires_on' => now()->addDay()->toDateString()])
++            ->assertRedirect('/admin/content');
++        $this->assertDatabaseHas('notices', ['id' => 'e1', 'text' => 'New wording', 'type' => 'urgent', 'pinned' => 1]);
++        $this->post('/admin/content/notice/e1/pin')->assertRedirect();
++        $this->assertDatabaseHas('notices', ['id' => 'e1', 'pinned' => 0]);
++        $this->put('/admin/content/notice/e1', ['text' => 'Bad dates', 'date' => '2026-12-10', 'expires_on' => '2026-12-01'])->assertSessionHasErrors('expires_on');
++        $this->get('/admin/content/notice/nope/edit')->assertNotFound();
++    }
++
++    public function test_admin_edits_event(): void
++    {
++        $this->actingAs($this->admin());
++        DB::table('calendar_events')->insert(['id' => 'v1', 'date' => '2026-12-06', 'type' => 'event', 'title' => 'Culture Dy', 'created_at' => now(), 'updated_at' => now()]);
++        $this->get('/admin/content/event/v1/edit')->assertOk()->assertSee('Culture Dy');
++        $this->put('/admin/content/event/v1', ['title' => 'Sindhi Culture Day', 'date' => '2026-12-06', 'type' => 'celebration'])->assertRedirect('/admin/content');
++        $this->assertDatabaseHas('calendar_events', ['id' => 'v1', 'title' => 'Sindhi Culture Day', 'type' => 'celebration']);
++    }
++
++    public function test_teacher_cannot_manage_notices(): void
++    {
++        $t = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x-pass-1'), 'role' => 'teacher', 'is_active' => 1]);
++        $this->actingAs($t)->get('/admin/content')->assertForbidden();
++        $this->post('/admin/content/notice/zz/pin')->assertForbidden();
++    }
++}
