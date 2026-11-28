@@ -1,0 +1,131 @@
+diff --git a/app/Http/Controllers/AdminDateSheetController.php b/app/Http/Controllers/AdminDateSheetController.php
+index eb2c0ed..ae565f0 100644
+--- a/app/Http/Controllers/AdminDateSheetController.php
++++ b/app/Http/Controllers/AdminDateSheetController.php
+@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
+ 
+ use App\Models\DateSheet;
+ use App\Models\DateSheetEntry;
+-use App\Services\TimetableService;
++use App\Support\ExamClasses;
+ use Illuminate\Http\Request;
+ 
+ class AdminDateSheetController extends Controller
+@@ -29,7 +29,7 @@ class AdminDateSheetController extends Controller
+         return view('admin.datesheets.show', [
+             'sheet' => $sheet,
+             'byClass' => $sheet->entries->groupBy('class_name'),
+-            'classes' => TimetableService::CLASSES,
++            'classes' => ExamClasses::ALL,
+             'subjects' => AdminBookBankController::SUBJECTS,
+         ]);
+     }
+@@ -54,7 +54,7 @@ class AdminDateSheetController extends Controller
+     public function addEntry(Request $r, int $id)
+     {
+         $s = DateSheet::findOrFail($id);
+-        $classes = TimetableService::CLASSES;
++        $classes = ExamClasses::ALL;
+         $d = $r->validate([
+             'class_name' => ['required', 'in:all,'.implode(',', $classes)],
+             'paper_date' => ['required', 'date'],
+diff --git a/app/Http/Controllers/AdminSyllabusController.php b/app/Http/Controllers/AdminSyllabusController.php
+index f7a86ed..f58358e 100644
+--- a/app/Http/Controllers/AdminSyllabusController.php
++++ b/app/Http/Controllers/AdminSyllabusController.php
+@@ -3,21 +3,21 @@
+ namespace App\Http\Controllers;
+ 
+ use App\Models\Syllabus;
+-use App\Services\TimetableService;
++use App\Support\ExamClasses;
+ use Illuminate\Http\Request;
+ 
+ class AdminSyllabusController extends Controller
+ {
+     private function formData(?Syllabus $s = null): array
+     {
+-        return ['s' => $s, 'classes' => TimetableService::CLASSES, 'terms' => Syllabus::TERMS, 'subjects' => AdminBookBankController::SUBJECTS];
++        return ['s' => $s, 'classes' => ExamClasses::ALL, 'terms' => Syllabus::TERMS, 'subjects' => AdminBookBankController::SUBJECTS];
+     }
+ 
+     public function index(Request $r)
+     {
+         $class = (string) $r->query('class', '');
+         $items = Syllabus::query()
+-            ->when(in_array($class, TimetableService::CLASSES, true), fn ($q) => $q->where('class_name', $class))
++            ->when(in_array($class, ExamClasses::ALL, true), fn ($q) => $q->where('class_name', $class))
+             ->orderBy('class_name')->orderBy('subject')->orderBy('term')->get();
+ 
+         return view('admin.syllabus.index', ['items' => $items, 'class' => $class] + $this->formData());
+@@ -26,7 +26,7 @@ class AdminSyllabusController extends Controller
+     private function rules(?Syllabus $s = null): array
+     {
+         return [
+-            'class_name' => ['required', 'in:'.implode(',', TimetableService::CLASSES)],
++            'class_name' => ['required', 'in:'.implode(',', ExamClasses::ALL)],
+             'subject' => ['required', 'string', 'max:60'],
+             'term' => ['required', 'in:'.implode(',', Syllabus::TERMS)],
+             'content' => ['required', 'string', 'max:6000'],
+diff --git a/app/Http/Controllers/ExamInfoController.php b/app/Http/Controllers/ExamInfoController.php
+index dd194dc..79f82fc 100644
+--- a/app/Http/Controllers/ExamInfoController.php
++++ b/app/Http/Controllers/ExamInfoController.php
+@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
+ 
+ use App\Models\DateSheet;
+ use App\Models\Syllabus;
+-use App\Services\TimetableService;
++use App\Support\ExamClasses;
+ use Illuminate\Http\Request;
+ 
+ /** Public pages: published date sheets and class-wise syllabus. */
+@@ -12,24 +12,24 @@ class ExamInfoController extends Controller
+ {
+     public function dateSheet(Request $r)
+     {
+-        $class = TimetableService::validClass((string) $r->query('class'));
++        $class = ExamClasses::valid((string) $r->query('class'));
+         $sheets = DateSheet::where('published', true)->with('entries')->orderByDesc('id')->get();
+ 
+         return view('pages.date-sheet', [
+-            'sheets' => $sheets, 'class' => $class, 'classes' => TimetableService::CLASSES,
++            'sheets' => $sheets, 'class' => $class, 'classes' => ExamClasses::ALL,
+             'today' => now('Asia/Karachi')->toDateString(),
+         ]);
+     }
+ 
+     public function syllabus(Request $r)
+     {
+-        $class = TimetableService::validClass((string) $r->query('class')) ?? TimetableService::CLASSES[0];
++        $class = ExamClasses::valid((string) $r->query('class')) ?? ExamClasses::ALL[0];
+         $term = in_array((string) $r->query('term'), Syllabus::TERMS, true) ? (string) $r->query('term') : null;
+ 
+         $items = Syllabus::where('class_name', $class)
+             ->when($term, fn ($q) => $q->where('term', $term))
+             ->orderBy('subject')->orderBy('term')->get();
+ 
+-        return view('pages.syllabus', ['items' => $items, 'class' => $class, 'term' => $term, 'classes' => TimetableService::CLASSES, 'terms' => Syllabus::TERMS]);
++        return view('pages.syllabus', ['items' => $items, 'class' => $class, 'term' => $term, 'classes' => ExamClasses::ALL, 'terms' => Syllabus::TERMS]);
+     }
+ }
+diff --git a/app/Support/ExamClasses.php b/app/Support/ExamClasses.php
+new file mode 100644
+index 0000000..448ea0e
+--- /dev/null
++++ b/app/Support/ExamClasses.php
+@@ -0,0 +1,14 @@
++<?php
++
++namespace App\Support;
++
++/** The classes this school runs (used by date sheets and syllabus). */
++class ExamClasses
++{
++    public const ALL = ['VI', 'VII', 'VIII'];
++
++    public static function valid(?string $class): ?string
++    {
++        return $class !== null && in_array($class, self::ALL, true) ? $class : null;
++    }
++}
