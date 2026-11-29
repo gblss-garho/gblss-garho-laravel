@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" dir="{{ $paper->direction }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ $paper->exam_title }} - {{ $paper->subject }} ({{ $paper->version_label }})</title>
+    <style>
+        body {
+            font-family: 'CustomSindhi', 'Noto Naskh Arabic', system-ui, serif;
+            margin: 20px;
+            color: #111;
+            direction: {{ $paper->direction }};
+            text-align: {{ $paper->direction === 'rtl' ? 'right' : 'left' }};
+        }
+        .no-print { margin-bottom: 16px; display: flex; gap: 10px; flex-wrap: wrap; direction: ltr; text-align: left; font-family: system-ui, sans-serif; }
+        .btn { padding: 8px 14px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; font-size: 14px; border-radius: 6px; }
+        .paper-header { border: 2px solid #075C42; padding: 12px 16px; margin-bottom: 16px; }
+        .school-title { font-size: 20px; font-weight: bold; text-align: center; color: #075C42; }
+        .school-sub { font-size: 13px; text-align: center; margin-bottom: 8px; }
+        .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; border-top: 1px solid #999; padding-top: 8px; }
+        .q-item { margin-bottom: 12px; page-break-inside: avoid; }
+        .q-text { font-weight: 600; font-size: 16px; line-height: 1.7; }
+        .opts { margin-top: 4px; padding-{{ $paper->direction === 'rtl' ? 'right' : 'left' }}: 18px; line-height: 1.6; }
+        .ans-key { margin-top: 4px; font-size: 14px; color: #0b5ed7; font-weight: 600; }
+        @media print {
+            .no-print { display: none !important; }
+            body { margin: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+        <a href="{{ route('papers.print', ['paper' => $paper->id, 'key' => $showKey ? 0 : 1]) }}" class="btn">
+            {{ $showKey ? 'Hide Answer Key' : 'Show Answer Key' }}
+        </a>
+        <a href="{{ route('papers.index') }}" class="btn">Back to Paper Generator</a>
+        <a href="{{ url('/') }}" class="btn">Home</a>
+    </div>
+
+    <div class="paper-header">
+        <div class="school-title">Government Boys Lower Secondary School Garho</div>
+        <div class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</div>
+        <div class="meta-grid">
+            <div><strong>Class:</strong> {{ $paper->class_name }}</div>
+            <div><strong>Subject:</strong> {{ $paper->subject }}</div>
+            <div><strong>Time:</strong> {{ $paper->duration }}</div>
+            <div><strong>Total Marks:</strong> {{ rtrim(rtrim((string)$paper->total_marks, '0'), '.') }}</div>
+            @if($paper->exam_date)
+                <div><strong>Date:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
+            @endif
+        </div>
+        @if($paper->instructions)
+            <div style="margin-top:8px; font-size:14px;"><strong>Instructions:</strong> {{ $paper->instructions }}</div>
+        @endif
+    </div>
+
+    @foreach($paper->items as $item)
+        @php $q = $item->question; @endphp
+        @if($q)
+            <div class="q-item">
+                <div class="q-text">
+                    {{ $item->sort_order }}. {{ $q->question_text }}
+                    <span style="font-size:13px;">({{ rtrim(rtrim((string)$item->marks, '0'), '.') }})</span>
+                </div>
+                @if($q->type === 'mcq' && is_array($q->options))
+                    <div class="opts">
+                        @foreach($q->options as $key => $val)
+                            <div>({{ strtoupper($key) }}) {{ $val }}</div>
+                        @endforeach
+                    </div>
+                @endif
+                @if($showKey && $q->correct_answer)
+                    <div class="ans-key">Answer: {{ $q->correct_answer }}</div>
+                @endif
+            </div>
+        @endif
+    @endforeach
+</body>
+</html>

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto Paper Generator - GBLSS Garho</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+        .container { max-width: 960px; margin: auto; }
+        .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+        h1, h2 { margin-top: 0; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+        input, select, textarea { width: 100%; padding: 8px; border: 1px solid #94a3b8; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        button { background: #0f766e; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+        .alert-ok { background: #dcfce7; border: 1px solid #16a34a; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+        .alert-err { background: #fee2e2; border: 1px solid #dc2626; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+        th { background: #f1f5f9; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>GBLSS Garho — Auto Paper Generator (Classes VI–VIII)</h1>
+
+    @if(session('success'))
+        <div class="alert-ok">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="alert-err">{{ $errors->first() }}</div>
+    @endif
+
+    <!-- 1. Auto Generate Paper -->
+    <div class="card">
+        <h2>1. Generate Auto Paper</h2>
+        <form method="POST" action="{{ route('papers.generate') }}">
+            @csrf
+            <div class="grid">
+                <div>
+                    <label>Class</label>
+                    <select name="class_name" required>
+                        @foreach($classes as $c)
+                            <option value="{{ $c }}">{{ $c }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>Subject (Sindhi default; Urdu/English auto)</label>
+                    <input type="text" name="subject" list="subjects-list" placeholder="e.g. Science, Mathematics, English, Urdu" required>
+                </div>
+                <div>
+                    <label>Exam Title</label>
+                    <input type="text" name="exam_title" value="Monthly Test" required>
+                </div>
+                <div>
+                    <label>Version / Set</label>
+                    <input type="text" name="version_label" value="Set A" required>
+                </div>
+                <div>
+                    <label>Total Marks</label>
+                    <input type="number" step="0.5" name="total_marks" value="25" required>
+                </div>
+                <div>
+                    <label>Duration</label>
+                    <input type="text" name="duration" value="1 Hour" required>
+                </div>
+                <div>
+                    <label>Exam Date</label>
+                    <input type="date" name="exam_date">
+                </div>
+                <div>
+                    <label>Difficulty Filter (Optional)</label>
+                    <select name="difficulty">
+                        <option value="">All Levels</option>
+                        <option value="easy">Easy</option>
+                        <option value="medium">Medium</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Source Filter (Optional)</label>
+                    <select name="source">
+                        <option value="">All Sources</option>
+                        <option value="exercise">Exercise</option>
+                        <option value="past_paper">Past Paper</option>
+                        <option value="additional">Additional</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top:10px;">
+                <label>Instructions (Optional)</label>
+                <input type="text" name="instructions" placeholder="All questions are compulsory.">
+            </div>
+            <button type="submit">Generate & Preview Paper</button>
+        </form>
+    </div>
+
+    <!-- 2. Add Question to Bank -->
+    <div class="card">
+        <h2>2. Add Question to Question Bank</h2>
+        <form method="POST" action="{{ route('papers.questions.store') }}">
+            @csrf
+            <div class="grid">
+                <div>
+                    <label>Class</label>
+                    <select name="class_name" required>
+                        @foreach($classes as $c)
+                            <option value="{{ $c }}">{{ $c }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>Subject</label>
+                    <input type="text" name="subject" id="q_subject" list="subjects-list" placeholder="e.g. Science, English, Urdu" required oninput="updateDir()">
+                </div>
+                <div>
+                    <label>Chapter (Optional)</label>
+                    <select name="paper_chapter_id">
+                        <option value="">-- None --</option>
+                        @foreach($chapters as $ch)
+                            <option value="{{ $ch->id }}">{{ $ch->class_name }} - {{ $ch->subject }} (Ch {{ $ch->chapter_number }}: {{ $ch->title }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>Question Type</label>
+                    <select name="type" id="q_type" onchange="toggleMcq()" required>
+                        <option value="mcq">MCQ</option>
+                        <option value="short">Short Question</option>
+                        <option value="long">Long Question</option>
+                        <option value="fill_blank">Fill in the Blank</option>
+                        <option value="true_false">True / False</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Difficulty</label>
+                    <select name="difficulty" required>
+                        <option value="easy">Easy</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Source</label>
+                    <select name="source" required>
+                        <option value="exercise">Exercise</option>
+                        <option value="past_paper">Past Paper</option>
+                        <option value="additional">Additional</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Marks</label>
+                    <input type="number" step="0.5" name="default_marks" value="1" required>
+                </div>
+            </div>
+
+            <div style="margin-top:10px;">
+                <label>Question Text</label>
+                <textarea name="question_text" id="q_text" rows="3" dir="rtl" required></textarea>
+            </div>
+
+            <div id="mcq_box" class="grid" style="margin-top:10px;">
+                <div><label>Option A</label><input type="text" name="option_a" class="rtl-input" dir="rtl"></div>
+                <div><label>Option B</label><input type="text" name="option_b" class="rtl-input" dir="rtl"></div>
+                <div><label>Option C</label><input type="text" name="option_c" class="rtl-input" dir="rtl"></div>
+                <div><label>Option D</label><input type="text" name="option_d" class="rtl-input" dir="rtl"></div>
+            </div>
+
+            <div style="margin-top:10px;">
+                <label>Correct Answer / Key</label>
+                <input type="text" name="correct_answer" class="rtl-input" dir="rtl">
+            </div>
+
+            <button type="submit">Save Question</button>
+        </form>
+    </div>
+
+    <!-- 3. Add Chapter -->
+    <div class="card">
+        <h2>3. Add Chapter</h2>
+        <form method="POST" action="{{ route('papers.chapters.store') }}">
+            @csrf
+            <div class="grid">
+                <div>
+                    <label>Class</label>
+                    <select name="class_name" required>
+                        @foreach($classes as $c)
+                            <option value="{{ $c }}">{{ $c }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>Subject</label>
+                    <input type="text" name="subject" list="subjects-list" required>
+                </div>
+                <div>
+                    <label>Chapter No.</label>
+                    <input type="number" name="chapter_number" value="1" min="1" required>
+                </div>
+                <div>
+                    <label>Chapter Title</label>
+                    <input type="text" name="title" required>
+                </div>
+            </div>
+            <button type="submit">Add Chapter</button>
+        </form>
+    </div>
+
+    <!-- 4. Recent Generated Papers -->
+    <div class="card">
+        <h2>Recent Generated Papers</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Class</th>
+                    <th>Subject</th>
+                    <th>Exam</th>
+                    <th>Set</th>
+                    <th>Marks</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($papers as $p)
+                    <tr>
+                        <td>{{ $p->class_name }}</td>
+                        <td>{{ $p->subject }}</td>
+                        <td>{{ $p->exam_title }}</td>
+                        <td>{{ $p->version_label }}</td>
+                        <td>{{ $p->total_marks }}</td>
+                        <td>
+                            <a href="{{ route('papers.print', $p->id) }}">Print Paper</a> |
+                            <a href="{{ route('papers.print', ['paper' => $p->id, 'key' => 1]) }}">Answer Key</a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6">No papers generated yet.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<datalist id="subjects-list">
+    <option value="سائنس (Science)">
+    <option value="رياضي (Mathematics)">
+    <option value="سماجي اڀياس (Social Studies)">
+    <option value="اسلاميات (Islamiat)">
+    <option value="سنڌي (Sindhi)">
+    <option value="اردو (Urdu)">
+    <option value="English">
+    @foreach($textbooks as $tb)
+        <option value="{{ $tb->subject }}">
+    @endforeach
+</datalist>
+
+<script>
+function toggleMcq() {
+    const type = document.getElementById('q_type').value;
+    document.getElementById('mcq_box').style.display = (type === 'mcq') ? 'grid' : 'none';
+}
+function updateDir() {
+    const sub = document.getElementById('q_subject').value.toLowerCase();
+    const dir = sub.includes('english') ? 'ltr' : 'rtl';
+    document.getElementById('q_text').setAttribute('dir', dir);
+    document.querySelectorAll('.rtl-input').forEach(el => el.setAttribute('dir', dir));
+}
+</script>
+</body>
+</html>

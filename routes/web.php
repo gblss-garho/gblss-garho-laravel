@@ -275,3 +275,38 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
     });
 });
+
+// Paper Bank & Auto Paper Generator
+Route::get('/papers', [\App\Http\Controllers\PaperGeneratorController::class, 'index'])->name('papers.index');
+Route::post('/papers/chapters', [\App\Http\Controllers\PaperGeneratorController::class, 'storeChapter'])->name('papers.chapters.store');
+Route::post('/papers/questions', [\App\Http\Controllers\PaperGeneratorController::class, 'storeQuestion'])->name('papers.questions.store');
+Route::post('/papers/generate', [\App\Http\Controllers\PaperGeneratorController::class, 'generate'])->name('papers.generate');
+Route::get('/papers/{paper}/print', [\App\Http\Controllers\PaperGeneratorController::class, 'printView'])->name('papers.print');
+
+// Results & Class Gazette
+Route::get('/results', [\App\Http\Controllers\ResultsController::class, 'index'])->name('results.index');
+Route::post('/results/marks', [\App\Http\Controllers\ResultsController::class, 'saveMarks'])->name('results.marks.save');
+Route::get('/results/gazette', [\App\Http\Controllers\ResultsController::class, 'printGazette'])->name('results.gazette');
+
+// Public Result Lookup Route (for home/portal links)
+Route::get('/result-check', function (\Illuminate\Http\Request $request) {
+    $gr = trim((string) $request->get('gr_number', ''));
+    $student = null;
+    $results = collect();
+
+    if ($gr !== '') {
+        $student = \Illuminate\Support\Facades\DB::table('students')
+            ->where('gr_number', $gr)
+            ->first();
+
+        if ($student) {
+            $results = \Illuminate\Support\Facades\DB::table('student_results')
+                ->where('student_id', $student->id)
+                ->orderByDesc('academic_year')
+                ->orderBy('subject')
+                ->get();
+        }
+    }
+
+    return view('results.public', compact('gr', 'student', 'results'));
+})->name('public.results');

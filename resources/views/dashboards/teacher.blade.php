@@ -34,7 +34,9 @@
         <div class="pane-h"><span class="ico">⏱️</span><div><b>Time Clock</b><small>Daily attendance &middot; face verified</small></div></div>
         <div class="pane-b">
             <div class="tiles">
-                <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (face se)</span></a>
+                <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (face se)</span></a>
                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Chehra Enroll Karen</b><span>Apna chehra register karein</span></a>
                 <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>Mera Timetable</b><span>Hafte ke periods</span></a>
                 <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave hath se</span></a>

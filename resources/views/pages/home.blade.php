@@ -160,7 +160,11 @@
     <div class="hm-label">DIGITAL SCHOOL</div>
     <h2 style="font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif;font-size:28px;font-weight:800;color:#075C42;margin:4px 0 0">A School Powered by Technology</h2>
     <p style="color:#66736D;font-size:14px;max-width:650px">A complete digital school experience — connecting teachers, students and parents through practical tools.</p>
-    <div class="hm-mod">
+    <div class="hm-mod" style="margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;">
+  <a class="hm-m" href="{{ route('papers.index') }}"><i>📝</i><span>Auto Paper</span></a>
+  <a class="hm-m" href="{{ route('results.index') }}"><i>📊</i><span>Marks & Gazette</span></a>
+</div>
+<div class="hm-mod">
         <a class="hm-m" href="{{ route('go', 'attendance', false) }}"><i class="g">✓</i>Smart Attendance</a>
         <a class="hm-m" href="{{ route('go', 'register', false) }}"><i>👥</i>Student Register</a>
         <a class="hm-m" href="{{ route('go', 'homework', false) }}"><i>📚</i>E-Homework</a>
