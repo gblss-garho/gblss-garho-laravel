@@ -12,4 +12,9 @@ class DateSheetEntry extends Model
     {
         return ['paper_date' => 'date'];
     }
+
+    public function sheet()
+    {
+        return $this->belongsTo(DateSheet::class, 'date_sheet_id');
+    }
 }

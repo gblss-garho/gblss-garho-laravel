@@ -118,6 +118,13 @@
     <div class="hm-stat" style="--c:#075C42"><div class="ic">🏛️</div><b>{{ $info->established_year ?? '—' }}</b><span>Established</span></div>
 </div>
 
+@if (($papers ?? collect())->isNotEmpty())
+<div class="hm-sec">
+    <div class="hm-head"><small>EXAMS</small><h2>Aane wale papers</h2></div>
+    <div class="hm-lead">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => true])</div>
+</div>
+@endif
+
 <div class="hm-sec">
     <div class="hm-head"><small>SNAPSHOT</small><h2>Student Strength &amp; Toppers</h2></div>
     <div class="hm-two">

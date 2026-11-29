@@ -12,6 +12,7 @@
 
     <div class="lk-card">
         <div class="lk-title sd">Admin يا Teacher اڪائونٽ سان لاگ ان ڪريو.</div>
+        @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
         @if ($errors->any())
             <div class="err">
                 @foreach ($errors->all() as $error)
@@ -32,5 +33,9 @@
 
             <div class="btn-row"><button type="submit">Login</button></div>
         </form>
+        <p style="margin-top:14px;font-size:15px">
+            <a href="{{ route('password.change', [], false) }}">🔑 Password badlein</a><br>
+            <a href="{{ route('password.forgot', [], false) }}">Password bhool gaye?</a>
+        </p>
     </div>
 @endsection

@@ -26,7 +26,9 @@ class DateSheetSyllabusTest extends TestCase
         $this->actingAs($a)->post('/admin/date-sheets', ['title' => 'Annual Exam 2027', 'notes' => 'Waqt par aayen'])
             ->assertRedirect();
         $sheet = DateSheet::first();
-        $this->assertFalse($sheet->published);
+        $this->assertTrue($sheet->published); // new sheets are public by default
+        $this->actingAs($a)->put("/admin/date-sheets/{$sheet->id}/publish", ['publish' => 0]);
+        $this->assertFalse($sheet->fresh()->published);
 
         // "Sab classes" expands to VI, VII and VIII.
         $this->actingAs($a)->post("/admin/date-sheets/{$sheet->id}/entries", [

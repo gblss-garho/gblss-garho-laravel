@@ -9,6 +9,19 @@
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
 
+    <div class="{{ $sheet->published ? 'ok' : 'err' }}">
+        @if ($sheet->published)
+            ✅ Ye date sheet <b>public hai</b>: website, parents ke page aur teachers ke dashboard par dikh rahi hai.
+        @else
+            ⚠️ Ye date sheet <b>chhupi hui hai</b>. Teachers, parents aur public ko nahi dikh rahi.
+        @endif
+        <form method="POST" action="{{ route('admin.datesheets.publish', $sheet->id, false) }}" style="margin-top:8px">
+            @csrf @method('PUT')
+            <input type="hidden" name="publish" value="{{ $sheet->published ? 0 : 1 }}">
+            <button type="submit">{{ $sheet->published ? 'Chhupayein' : 'Abhi public karein' }}</button>
+        </form>
+    </div>
+
     <div class="lk-card">
         <form method="POST" action="{{ route('admin.datesheets.update', $sheet->id, false) }}">
             @csrf @method('PUT')

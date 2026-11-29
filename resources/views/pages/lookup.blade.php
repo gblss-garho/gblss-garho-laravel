@@ -149,6 +149,15 @@
         </div>
 
         <div class="card">
+            <h3>&#128221; Aane wale papers &mdash; Class {{ $student->class }}</h3>
+            @if (($papers ?? collect())->isNotEmpty())
+                @include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => false])
+            @else
+                <p>Abhi is class ka koi paper jari nahi hua. <a href="{{ route('public.datesheet', [], false) }}">Date sheet dekhein</a></p>
+            @endif
+        </div>
+
+        <div class="card">
             <h3>Taaza notices</h3>
             @forelse ($notices as $n)
                 <p><b>{{ substr($n->date, 0, 10) }}</b> &mdash; {{ $n->text }}</p>

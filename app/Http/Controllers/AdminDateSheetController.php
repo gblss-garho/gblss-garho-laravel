@@ -17,9 +17,9 @@ class AdminDateSheetController extends Controller
     public function store(Request $r)
     {
         $d = $r->validate(['title' => ['required', 'string', 'max:120'], 'notes' => ['nullable', 'string', 'max:1000']]);
-        $s = DateSheet::create(['title' => trim($d['title']), 'notes' => filled($d['notes'] ?? null) ? trim($d['notes']) : null]);
+        $s = DateSheet::create(['title' => trim($d['title']), 'notes' => filled($d['notes'] ?? null) ? trim($d['notes']) : null, 'published' => true]);
 
-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet ban gayi. Ab papers likhein.');
+        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet ban gayi aur website par chalu hai. Ab papers likhein.');
     }
 
     public function show(int $id)
@@ -49,6 +49,16 @@ class AdminDateSheetController extends Controller
         ]);
 
         return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Save ho gaya.');
+    }
+
+    /** One-click show/hide on the website, teacher portal and parent page. */
+    public function publish(Request $r, int $id)
+    {
+        $s = DateSheet::findOrFail($id);
+        $s->update(['published' => $r->boolean('publish')]);
+
+        return redirect(route('admin.datesheets.show', $s->id, false))
+            ->with('ok', $s->published ? 'Date sheet ab sab ko dikh rahi hai.' : 'Date sheet chhupa di gayi.');
     }
 
     public function addEntry(Request $r, int $id)

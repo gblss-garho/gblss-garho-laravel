@@ -21,6 +21,7 @@ class PublicHomeController extends Controller
             'classCounts' => collect($classes)->mapWithKeys(fn ($c) => [$c => (int) ($counts[$c] ?? 0)]),
             'notices' => \App\Models\Notice::active()->orderByDesc('pinned')->orderByDesc('date')->limit(4)->get(),
             'events' => DB::table('calendar_events')->whereDate('date', '>=', now()->toDateString())->orderBy('date')->limit(4)->get(),
+            'papers' => \App\Models\DateSheet::upcoming(null, 6),
             'photos' => DB::table('gallery')->orderByDesc('created_at')->limit(8)->get(),
         ]);
     }

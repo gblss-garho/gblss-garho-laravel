@@ -248,8 +248,11 @@
             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
             ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*'],
             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+            ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
+            ['Notices', route('public.notices', [], false), 'notices*'],
+            ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
+            ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
-            ['Password', route('account.password', [], false), 'account/password*'],
         ];
     } elseif ($role === 'admin') {
         $nav = [
@@ -275,7 +278,6 @@
             ['Security', route('admin.security.index', [], false), 'admin/security*'],
             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
             ['Backups', route('admin.backups', [], false), 'admin/backups*'],
-            ['Password', route('account.password', [], false), 'account/password*'],
             ['Settings', route('admin.settings.edit', [], false), 'admin/settings*'],
         ];
     } else {
@@ -304,32 +306,10 @@
             ['Shikayat', route('public.complaints', [], false), 'complaints*'],
         ];
     }
-    // Signed-in staff keep their own tabs first, then the public site tabs after a divider.
+    // Signed-in staff see only their own tabs (plus one link back to the public website).
     if (in_array($role, ['admin', 'teacher'], true)) {
         $nav[] = ['|', null, '__sep__'];
-        foreach ([
-            ['Website', route('home', [], false), '/'],
-            ['Parents Corner', route('public.lookup', [], false), 'parent-lookup*'],
-            ['Staff', route('public.staff', [], false), 'staff*'],
-            ['Results', route('public.results', [], false), 'results*'],
-            ['Toppers', route('public.toppers', [], false), 'toppers*'],
-            ['ID Card', route('public.id-cards', [], false), 'id-cards*'],
-            ['Admit Card', route('public.admit-card', [], false), 'admit-card*'],
-            ['Leaving Cert.', route('public.leaving-certificate', [], false), 'leaving-certificate*'],
-            ['Alumni', route('public.alumni', [], false), 'alumni*'],
-            ['E-Library', route('public.elibrary', [], false), 'e-library*'],
-            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
-            ['Gallery', route('public.gallery', [], false), 'gallery*'],
-            ['Textbooks', route('public.textbooks', [], false), 'textbooks*'],
-            ['Notices', route('public.notices', [], false), 'notices*'],
-            ['Calendar', route('public.calendar', [], false), 'calendar*'],
-            ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
-            ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
-            ['About', route('public.about', [], false), 'about*'],
-            ['Contact Us', route('public.contact', [], false), 'contact*'],
-            ['Feedback', route('public.feedback', [], false), 'feedback*'],
-            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
-        ] as $item) { $nav[] = $item; }
+        $nav[] = ['Website', route('home', [], false), '/'];
     }
 @endphp
 @php
@@ -385,15 +365,24 @@
             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
             ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
-            ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
         ];
     } else {
-        $bottom = [
-            ['Home', route('home', [], false), '/', '⌂'],
-            ['Dashboard', $dash, 'teacher/dashboard*', '▦'],
-            ['Homework', $role === 'teacher' ? route('teacher.homework.index', [], false) : route('login', [], false), 'teacher/homework*', '▤'],
-            ['Parents', route('public.lookup', [], false), 'parent-lookup*', '♧'],
-        ];
+        if ($role === 'teacher') {
+            $bottom = [
+                ['Home', route('home', [], false), '/', '⌂'],
+                ['Dashboard', $dash, 'teacher/dashboard*', '▦'],
+                ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱'],
+                ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*', '▤'],
+            ];
+        } else {
+            // Visitors / parents: only public tabs (no staff-only shortcuts).
+            $bottom = [
+                ['Home', route('home', [], false), '/', '⌂'],
+                ['Parents', route('public.lookup', [], false), 'parent-lookup*', '♧'],
+                ['Results', route('public.results', [], false), 'results*', '🏆'],
+                ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+            ];
+        }
         $more = [];
         if ($role === 'teacher') {
             $more = [
@@ -406,11 +395,14 @@
                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
                 ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
-                ['Password badlein', route('account.password', [], false), 'account/password*', '🔑'],
-            ];
+                ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*', '🕒'],
+                ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+                ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
+                ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
+                ];
         }
     }
-    $more = array_merge($more, $pub);
+    if (! in_array($role, ['admin', 'teacher'], true)) { $more = array_merge($more, $pub); }
     if (! $u) { $more[] = ['Staff Login', route('login', [], false), 'login', '🔑']; }
     $moreActive = collect($more)->contains(fn ($m) => request()->is($m[2]));
 @endphp

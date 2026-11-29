@@ -19,6 +19,14 @@ Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login']);
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
+// Logged-out password tools (rate-limited; the e-mail code expires in 15 minutes).
+Route::get('/password/forgot', [\App\Http\Controllers\Auth\PasswordController::class, 'forgotForm'])->name('password.forgot');
+Route::post('/password/forgot', [\App\Http\Controllers\Auth\PasswordController::class, 'sendCode'])->middleware('throttle:5,10')->name('password.forgot.send');
+Route::get('/password/reset', [\App\Http\Controllers\Auth\PasswordController::class, 'resetForm'])->name('password.reset');
+Route::post('/password/reset', [\App\Http\Controllers\Auth\PasswordController::class, 'reset'])->middleware('throttle:10,10')->name('password.reset.save');
+Route::get('/password/change', [\App\Http\Controllers\Auth\PasswordController::class, 'changeForm'])->name('password.change');
+Route::post('/password/change', [\App\Http\Controllers\Auth\PasswordController::class, 'change'])->middleware('throttle:10,10')->name('password.change.save');
+
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/dashboard', fn (\App\Services\AttendanceOverview $o) => view('dashboards.admin', ['att' => $o->today(now())]))->name('admin.dashboard');
     Route::get('/admin/attendance-overview', [\App\Http\Controllers\AttendanceOverviewController::class, 'index'])->name('admin.attendance-overview');
@@ -254,6 +262,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         Route::get('/{id}', [$c, 'show'])->whereNumber('id')->name('show');
         Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
         Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::put('/{id}/publish', [$c, 'publish'])->whereNumber('id')->name('publish');
         Route::post('/{id}/entries', [$c, 'addEntry'])->whereNumber('id')->name('entry.add');
         Route::delete('/{id}/entries/{entry}', [$c, 'destroyEntry'])->whereNumber(['id', 'entry'])->name('entry.destroy');
     });

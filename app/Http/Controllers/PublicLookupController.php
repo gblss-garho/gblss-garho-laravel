@@ -102,6 +102,7 @@ class PublicLookupController extends Controller
         return view('pages.lookup', [
             'student' => $student, 'exams' => $exams, 'homework' => $homework, 'error' => null,
             'dob' => $dob, 'ok' => $ok, 'leaveError' => $leaveError,
+            'papers' => ($c = \App\Support\ExamClasses::from($student->class)) ? \App\Models\DateSheet::upcoming([$c], 8) : collect(),
             'att' => $this->attendanceSummary($student), 'progress' => $this->progress($exams),
             'leaves' => DB::table('student_leave_applications')->where('student_id', $student->id)->orderByDesc('leave_date')->limit(10)->get(),
         ] + $this->extras($student));

@@ -18,6 +18,16 @@
         </div>
         <div class="r"><b>{{ now()->format('l') }}</b><span>{{ now()->format('M j, Y') }}</span></div>
     </div>
+    @php
+        $myC = collect($tm?->assigned_classes_list ?? [])->map(fn ($c) => \App\Support\ExamClasses::from($c))->filter()->unique()->values()->all();
+        $papers = \App\Models\DateSheet::upcoming($myC ?: null, 8);
+    @endphp
+    @if ($papers->isNotEmpty())
+        <div class="pane">
+            <div class="pane-h"><span class="ico">📝</span><div><b>Aane wale papers</b><small>{{ $myC ? 'Class '.implode(', ', $myC) : 'Sab classes' }}</small></div></div>
+            <div class="pane-b">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => count($myC) !== 1])</div>
+        </div>
+    @endif
     <p class="sd sd-note">پنهنجي ڪلاس جي حاضري، Homework ۽ موڪل جون درخواستون هتان سنڀاليو.</p>
 
     <div class="pane">
