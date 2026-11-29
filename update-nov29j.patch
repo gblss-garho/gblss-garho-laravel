@@ -1,0 +1,1516 @@
+diff --git a/app/Http/Controllers/PaperController.php b/app/Http/Controllers/PaperController.php
+new file mode 100644
+index 0000000..72b3729
+--- /dev/null
++++ b/app/Http/Controllers/PaperController.php
+@@ -0,0 +1,228 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Paper;
++use App\Models\PaperItem;
++use App\Models\Question;
++use App\Models\SchoolInfo;
++use App\Services\PaperGenerator;
++use App\Services\PaperRenderer;
++use App\Support\ExamClasses;
++use App\Support\PaperTemplates;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++
++/** Auto paper generator for teachers and admin. A teacher sees only their own papers; admin sees all. */
++class PaperController extends Controller
++{
++    private function own(Paper $paper): void
++    {
++        $u = auth()->user();
++        abort_unless($u->role === 'admin' || $paper->user_id === $u->id, 403, 'Ye paper kisi aur ka hai.');
++    }
++
++    private function ownItem(Paper $paper, PaperItem $item): void
++    {
++        $this->own($paper);
++        abort_unless($item->section && $item->section->paper_id === $paper->id, 404);
++    }
++
++    private function schoolName(): string
++    {
++        return SchoolInfo::first()?->name ?: 'Government Boys Lower Secondary School Garho';
++    }
++
++    public function index()
++    {
++        $u = auth()->user();
++        $papers = Paper::with('sections.items', 'owner')
++            ->when($u->role !== 'admin', fn ($q) => $q->where('user_id', $u->id))
++            ->orderByDesc('id')->limit(100)->get();
++
++        return view('papers.index', ['papers' => $papers, 'isAdmin' => $u->role === 'admin']);
++    }
++
++    public function create(Request $r)
++    {
++        $key = in_array($r->query('template'), array_keys(PaperTemplates::ALL), true) ? $r->query('template') : 'class_test';
++
++        return view('papers.create', [
++            'tpl' => PaperTemplates::get($key), 'tplKey' => $key, 'templates' => PaperTemplates::ALL,
++            'classes' => ExamClasses::ALL, 'subjects' => AdminBookBankController::SUBJECTS,
++            'chapters' => Question::whereNotNull('chapter')->distinct()->orderBy('chapter')->pluck('chapter'),
++            'school' => $this->schoolName(),
++        ]);
++    }
++
++    public function store(Request $r)
++    {
++        $d = $r->validate([
++            'title' => ['required', 'string', 'max:120'],
++            'class_name' => ['required', 'in:'.implode(',', ExamClasses::ALL)],
++            'subject' => ['required', 'string', 'max:60'],
++            'chapters' => ['nullable', 'string', 'max:300'],
++            'sources' => ['nullable', 'array'],
++            'sources.*' => ['in:'.implode(',', array_keys(Question::SOURCES))],
++            'exam_date' => ['nullable', 'date'],
++            'time_minutes' => ['required', 'integer', 'min:5', 'max:480'],
++            'passing_percent' => ['required', 'integer', 'min:0', 'max:100'],
++            'medium' => ['required', 'in:'.implode(',', array_keys(Paper::MEDIUMS))],
++            'institute' => ['nullable', 'string', 'max:120'],
++            'instructions' => ['nullable', 'string', 'max:1000'],
++            'versions' => ['required', 'integer', 'min:1', 'max:4'],
++            'sections' => ['required', 'array', 'max:6'],
++            'sections.*.title' => ['nullable', 'string', 'max:80'],
++            'sections.*.type' => ['required', 'in:mcq,short,long'],
++            'sections.*.remarks' => ['nullable', 'string', 'max:160'],
++            'sections.*.marks' => ['required', 'integer', 'min:1', 'max:50'],
++            'sections.*.attempt' => ['nullable', 'integer', 'min:1', 'max:50'],
++            'sections.*.easy' => ['required', 'integer', 'min:0', 'max:50'],
++            'sections.*.medium' => ['required', 'integer', 'min:0', 'max:50'],
++            'sections.*.hard' => ['required', 'integer', 'min:0', 'max:50'],
++        ]);
++
++        $specs = collect($d['sections'])->values()
++            ->filter(fn ($s) => ($s['easy'] + $s['medium'] + $s['hard']) > 0)
++            ->map(fn ($s, $i) => [
++                'title' => filled($s['title'] ?? null) ? trim($s['title']) : 'Section '.chr(65 + $i),
++                'type' => $s['type'], 'remarks' => filled($s['remarks'] ?? null) ? trim($s['remarks']) : null,
++                'marks' => (int) $s['marks'], 'attempt' => ! empty($s['attempt']) ? (int) $s['attempt'] : null,
++                'easy' => (int) $s['easy'], 'medium' => (int) $s['medium'], 'hard' => (int) $s['hard'],
++            ])->values()->all();
++
++        if (! $specs) {
++            return back()->withInput()->withErrors(['sections' => 'Kam az kam ek section mein sawalon ki ginti likhein.']);
++        }
++
++        $chapters = array_values(array_filter(array_map('trim', explode(',', (string) ($d['chapters'] ?? '')))));
++        $result = app(PaperGenerator::class)->generate($d['class_name'], trim($d['subject']), $chapters, $d['sources'] ?? [], $specs);
++
++        if (collect($result['sections'])->sum(fn ($s) => count($s['questions'])) === 0) {
++            return back()->withInput()->withErrors(['bank' => 'Is class, mazmoon aur chapter ke liye bank mein koi sawal nahi mila. Pehle "Sawal Bank" mein sawal daalein.']);
++        }
++
++        $paper = DB::transaction(function () use ($d, $result, $r) {
++            $paper = Paper::create([
++                'user_id' => $r->user()->id, 'title' => trim($d['title']), 'class_name' => $d['class_name'], 'subject' => trim($d['subject']),
++                'exam_date' => $d['exam_date'] ?? null, 'time_minutes' => $d['time_minutes'], 'passing_percent' => $d['passing_percent'],
++                'medium' => $d['medium'], 'institute' => filled($d['institute'] ?? null) ? trim($d['institute']) : null,
++                'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null,
++                'seed' => random_int(1, 2147483646), 'versions' => $d['versions'],
++            ]);
++
++            foreach ($result['sections'] as $pos => $sec) {
++                if (! $sec['questions']) {
++                    continue;
++                }
++                $spec = $sec['spec'];
++                $count = count($sec['questions']);
++                $section = $paper->sections()->create([
++                    'position' => $pos + 1, 'title' => $spec['title'], 'type' => $spec['type'], 'remarks' => $spec['remarks'],
++                    'marks_per_q' => $spec['marks'], 'attempt' => ($spec['attempt'] && $spec['attempt'] < $count) ? $spec['attempt'] : null,
++                ]);
++                foreach ($sec['questions'] as $i => $q) {
++                    $section->items()->create($this->snapshot($q) + ['position' => $i + 1]);
++                }
++            }
++
++            return $paper;
++        });
++
++        $back = redirect(route('papers.show', $paper->id, false))->with('ok', 'Paper ban gaya.');
++
++        return $result['warnings'] ? $back->with('warn', $result['warnings']) : $back;
++    }
++
++    public function show(Request $r, Paper $paper)
++    {
++        $this->own($paper);
++        $paper->load('sections.items');
++
++        $version = min(max(1, (int) $r->query('v', 1)), (int) $paper->versions);
++
++        return view('papers.print', [
++            'paper' => $paper, 'version' => $version,
++            'sections' => PaperRenderer::version($paper, $version),
++            'showMarks' => $r->query('marks', '1') !== '0', 'showKey' => $r->query('key') === '1',
++            'school' => $paper->institute ?: $this->schoolName(),
++            'rtl' => in_array($paper->medium, ['sindhi', 'urdu'], true),
++            'mediums' => Paper::MEDIUMS,
++        ]);
++    }
++
++    public function update(Request $r, Paper $paper)
++    {
++        $this->own($paper);
++        $d = $r->validate([
++            'title' => ['required', 'string', 'max:120'],
++            'exam_date' => ['nullable', 'date'],
++            'time_minutes' => ['required', 'integer', 'min:5', 'max:480'],
++            'passing_percent' => ['required', 'integer', 'min:0', 'max:100'],
++            'medium' => ['required', 'in:'.implode(',', array_keys(Paper::MEDIUMS))],
++            'institute' => ['nullable', 'string', 'max:120'],
++            'instructions' => ['nullable', 'string', 'max:1000'],
++            'versions' => ['required', 'integer', 'min:1', 'max:4'],
++        ]);
++        $paper->update($d);
++
++        return redirect(route('papers.show', $paper->id, false))->with('ok', 'Paper ki settings save ho gayin.');
++    }
++
++    /** Swap one question for a different one from the bank (same type, same difficulty if possible). */
++    public function replaceItem(Paper $paper, PaperItem $item)
++    {
++        $this->ownItem($paper, $item);
++        $section = $item->section;
++
++        $usedIds = PaperItem::whereIn('paper_section_id', $paper->sections()->pluck('id'))
++            ->whereNotNull('question_id')->pluck('question_id');
++
++        $base = Question::where('class_name', $paper->class_name)->where('subject', $paper->subject)
++            ->where('type', $section->type)->whereNotIn('id', $usedIds);
++        $new = (clone $base)->where('difficulty', $item->difficulty)->inRandomOrder()->first() ?: $base->inRandomOrder()->first();
++
++        if (! $new) {
++            return redirect(route('papers.show', $paper->id, false))->with('err', 'Bank mein is qisam ka aur koi sawal nahi bacha.');
++        }
++
++        $item->update($this->snapshot($new));
++
++        return redirect(route('papers.show', $paper->id, false))->with('ok', 'Sawal badal diya gaya.');
++    }
++
++    public function removeItem(Paper $paper, PaperItem $item)
++    {
++        $this->ownItem($paper, $item);
++        $section = $item->section;
++        $item->delete();
++
++        // Keep "attempt any N" sensible if fewer questions are left than N.
++        $left = $section->items()->count();
++        if ($section->attempt && $section->attempt >= $left) {
++            $section->update(['attempt' => null]);
++        }
++        if ($left === 0) {
++            $section->delete();
++        }
++
++        return redirect(route('papers.show', $paper->id, false))->with('ok', 'Sawal hata diya gaya.');
++    }
++
++    public function destroy(Paper $paper)
++    {
++        $this->own($paper);
++        $paper->delete();
++
++        return redirect(route('papers.index', [], false))->with('ok', 'Paper delete ho gaya.');
++    }
++
++    /** @return array<string, mixed> */
++    private function snapshot(Question $q): array
++    {
++        return [
++            'question_id' => $q->id, 'text' => $q->text, 'options' => $q->options, 'correct' => $q->correct,
++            'answer' => $q->answer, 'difficulty' => $q->difficulty,
++        ];
++    }
++}
+diff --git a/app/Http/Controllers/QuestionBankController.php b/app/Http/Controllers/QuestionBankController.php
+new file mode 100644
+index 0000000..434783a
+--- /dev/null
++++ b/app/Http/Controllers/QuestionBankController.php
+@@ -0,0 +1,174 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Question;
++use App\Support\ExamClasses;
++use App\Support\QuestionImporter;
++use Illuminate\Http\Request;
++
++/** School-wide question bank. Every teacher can use all questions; only the author (or an admin) can edit one. */
++class QuestionBankController extends Controller
++{
++    private function canEdit(Question $q): bool
++    {
++        $u = auth()->user();
++
++        return $u->role === 'admin' || $q->user_id === $u->id;
++    }
++
++    private function formData(?Question $q = null): array
++    {
++        return ['q' => $q, 'classes' => ExamClasses::ALL, 'subjects' => AdminBookBankController::SUBJECTS];
++    }
++
++    public function index(Request $r)
++    {
++        $f = [
++            'class' => (string) $r->query('class', ''), 'subject' => (string) $r->query('subject', ''),
++            'type' => (string) $r->query('type', ''), 'difficulty' => (string) $r->query('difficulty', ''),
++            'chapter' => trim((string) $r->query('chapter', '')), 'q' => trim((string) $r->query('q', '')),
++        ];
++
++        $like = fn (string $s) => '%'.str_replace(['%', '_'], ['\\%', '\\_'], $s).'%';
++        $items = Question::query()
++            ->when(in_array($f['class'], ExamClasses::ALL, true), fn ($b) => $b->where('class_name', $f['class']))
++            ->when($f['subject'] !== '', fn ($b) => $b->where('subject', $f['subject']))
++            ->when(array_key_exists($f['type'], Question::TYPES), fn ($b) => $b->where('type', $f['type']))
++            ->when(array_key_exists($f['difficulty'], Question::DIFFICULTIES), fn ($b) => $b->where('difficulty', $f['difficulty']))
++            ->when($f['chapter'] !== '', fn ($b) => $b->where('chapter', 'like', $like($f['chapter'])))
++            ->when($f['q'] !== '', fn ($b) => $b->where('text', 'like', $like($f['q'])))
++            ->orderByDesc('id')->paginate(20)->withQueryString();
++
++        return view('questions.index', ['items' => $items, 'f' => $f, 'total' => Question::count()]
++            + $this->formData());
++    }
++
++    public function create()
++    {
++        return view('questions.form', $this->formData());
++    }
++
++    public function store(Request $r)
++    {
++        $data = $this->validated($r);
++        $q = Question::create($data + ['user_id' => $r->user()->id]);
++
++        return redirect(route('questions.index', ['class' => $q->class_name, 'subject' => $q->subject], false))
++            ->with('ok', 'Sawal save ho gaya.');
++    }
++
++    public function edit(Question $question)
++    {
++        abort_unless($this->canEdit($question), 403, 'Ye sawal kisi aur ka hai.');
++
++        return view('questions.form', $this->formData($question));
++    }
++
++    public function update(Request $r, Question $question)
++    {
++        abort_unless($this->canEdit($question), 403, 'Ye sawal kisi aur ka hai.');
++        $question->update($this->validated($r));
++
++        return redirect(route('questions.index', [], false))->with('ok', 'Update ho gaya.');
++    }
++
++    public function destroy(Question $question)
++    {
++        abort_unless($this->canEdit($question), 403, 'Ye sawal kisi aur ka hai.');
++        $question->delete();
++
++        return redirect(route('questions.index', [], false))->with('ok', 'Sawal hat gaya.');
++    }
++
++    public function importForm()
++    {
++        return view('questions.import', $this->formData());
++    }
++
++    public function import(Request $r)
++    {
++        $meta = $r->validate([
++            'class_name' => ['required', 'in:'.implode(',', ExamClasses::ALL)],
++            'subject' => ['required', 'string', 'max:60'],
++            'chapter' => ['nullable', 'string', 'max:80'],
++            'difficulty' => ['required', 'in:easy,medium,hard'],
++            'written_type' => ['required', 'in:short,long'],
++            'marks' => ['required', 'integer', 'min:1', 'max:20'],
++            'source' => ['required', 'in:'.implode(',', array_keys(Question::SOURCES))],
++            'text' => ['required', 'string', 'max:60000'],
++        ]);
++
++        $parsed = QuestionImporter::parse($meta['text']);
++        if (count($parsed['items']) > 200) {
++            return back()->withInput()->withErrors(['text' => 'Ek baar mein 200 se zyada sawal nahi. Do hisson mein daalein.']);
++        }
++
++        foreach ($parsed['items'] as $it) {
++            $isMcq = $it['options'] !== null;
++            Question::create([
++                'user_id' => $r->user()->id, 'class_name' => $meta['class_name'], 'subject' => trim($meta['subject']),
++                'chapter' => filled($meta['chapter'] ?? null) ? trim($meta['chapter']) : null,
++                'type' => $isMcq ? 'mcq' : $meta['written_type'], 'difficulty' => $meta['difficulty'],
++                'marks' => $isMcq ? 1 : $meta['marks'], 'text' => $it['text'], 'options' => $it['options'],
++                'correct' => $it['correct'], 'answer' => $it['answer'], 'source' => $meta['source'],
++            ]);
++        }
++
++        $back = redirect(route('questions.import', [], false))
++            ->with('ok', count($parsed['items']).' sawal save hue.');
++
++        return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
++    }
++
++    /** @return array<string, mixed> */
++    private function validated(Request $r): array
++    {
++        $isMcq = $r->input('type') === 'mcq';
++        $d = $r->validate([
++            'class_name' => ['required', 'in:'.implode(',', ExamClasses::ALL)],
++            'subject' => ['required', 'string', 'max:60'],
++            'chapter' => ['nullable', 'string', 'max:80'],
++            'type' => ['required', 'in:mcq,short,long'],
++            'difficulty' => ['required', 'in:easy,medium,hard'],
++            'marks' => ['required', 'integer', 'min:1', 'max:20'],
++            'source' => ['required', 'in:'.implode(',', array_keys(Question::SOURCES))],
++            'text' => ['required', 'string', 'max:2000'],
++            'options' => [$isMcq ? 'required' : 'nullable', 'array'],
++            'options.*' => ['nullable', 'string', 'max:300'],
++            'correct' => [$isMcq ? 'required' : 'nullable', 'integer', 'between:0,3'],
++            'answer' => ['nullable', 'string', 'max:2000'],
++        ]);
++
++        $d['subject'] = trim($d['subject']);
++        $d['chapter'] = filled($d['chapter'] ?? null) ? trim($d['chapter']) : null;
++        $d['answer'] = filled($d['answer'] ?? null) ? trim($d['answer']) : null;
++
++        if (! $isMcq) {
++            $d['options'] = null;
++            $d['correct'] = null;
++
++            return $d;
++        }
++
++        // Options a, b, c, d: fill from the top, no gaps; at least two; the right answer must be one of them.
++        $opts = [];
++        foreach (array_values($d['options']) as $o) {
++            $o = trim((string) $o);
++            if ($o === '') {
++                break;
++            }
++            $opts[] = $o;
++        }
++        $filled = collect($d['options'])->filter(fn ($o) => trim((string) $o) !== '')->count();
++        if (count($opts) < 2 || count($opts) !== $filled || (int) $d['correct'] >= count($opts)) {
++            throw \Illuminate\Validation\ValidationException::withMessages([
++                'options' => 'MCQ mein kam az kam 2 options (a se shuru, beech mein khali nahi) aur ek sahi jawab zaroori hai.',
++            ]);
++        }
++        $d['options'] = $opts;
++        $d['correct'] = (int) $d['correct'];
++
++        return $d;
++    }
++}
+diff --git a/app/Models/Paper.php b/app/Models/Paper.php
+new file mode 100644
+index 0000000..a4161cb
+--- /dev/null
++++ b/app/Models/Paper.php
+@@ -0,0 +1,33 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class Paper extends Model
++{
++    public const MEDIUMS = ['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'];
++
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['exam_date' => 'date'];
++    }
++
++    public function sections()
++    {
++        return $this->hasMany(PaperSection::class)->orderBy('position');
++    }
++
++    public function owner()
++    {
++        return $this->belongsTo(User::class, 'user_id');
++    }
++
++    /** Sum over sections of marks per question x questions to attempt. */
++    public function totalMarks(): int
++    {
++        return (int) $this->sections->sum(fn ($s) => $s->marks_per_q * ($s->attempt ?: $s->items->count()));
++    }
++}
+diff --git a/app/Models/PaperItem.php b/app/Models/PaperItem.php
+new file mode 100644
+index 0000000..d3a5464
+--- /dev/null
++++ b/app/Models/PaperItem.php
+@@ -0,0 +1,20 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class PaperItem extends Model
++{
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['options' => 'array', 'correct' => 'integer'];
++    }
++
++    public function section()
++    {
++        return $this->belongsTo(PaperSection::class, 'paper_section_id');
++    }
++}
+diff --git a/app/Models/PaperSection.php b/app/Models/PaperSection.php
+new file mode 100644
+index 0000000..7e48593
+--- /dev/null
++++ b/app/Models/PaperSection.php
+@@ -0,0 +1,25 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class PaperSection extends Model
++{
++    protected $guarded = [];
++
++    public function paper()
++    {
++        return $this->belongsTo(Paper::class);
++    }
++
++    public function items()
++    {
++        return $this->hasMany(PaperItem::class)->orderBy('position');
++    }
++
++    public function sectionMarks(): int
++    {
++        return $this->marks_per_q * ($this->attempt ?: $this->items->count());
++    }
++}
+diff --git a/app/Models/Question.php b/app/Models/Question.php
+new file mode 100644
+index 0000000..68f47f4
+--- /dev/null
++++ b/app/Models/Question.php
+@@ -0,0 +1,26 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class Question extends Model
++{
++    public const TYPES = ['mcq' => 'MCQ', 'short' => 'Short', 'long' => 'Long'];
++
++    public const DIFFICULTIES = ['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'];
++
++    public const SOURCES = ['exercise' => 'Exercise', 'past_paper' => 'Past Paper', 'misc' => 'Miscellaneous', 'entry_test' => 'Entry Test'];
++
++    protected $guarded = [];
++
++    protected function casts(): array
++    {
++        return ['options' => 'array', 'correct' => 'integer'];
++    }
++
++    public function creator()
++    {
++        return $this->belongsTo(User::class, 'user_id');
++    }
++}
+diff --git a/app/Services/PaperGenerator.php b/app/Services/PaperGenerator.php
+new file mode 100644
+index 0000000..9abb1b7
+--- /dev/null
++++ b/app/Services/PaperGenerator.php
+@@ -0,0 +1,85 @@
++<?php
++
++namespace App\Services;
++
++use App\Models\Question;
++use Illuminate\Support\Facades\DB;
++
++/** Picks random questions from the bank for each section, balancing Easy / Medium / Hard. */
++class PaperGenerator
++{
++    private const LEVELS = ['easy', 'medium', 'hard'];
++
++    /**
++     * @param  array<int, array<string, mixed>>  $specs  each: title,type,remarks,marks,attempt,easy,medium,hard
++     * @return array{sections: array<int, array<string, mixed>>, warnings: array<int, string>}
++     */
++    public function generate(string $class, string $subject, array $chapters, array $sources, array $specs): array
++    {
++        $q = Question::query()->where('class_name', $class)->where('subject', $subject);
++        if ($chapters) {
++            $q->whereIn(DB::raw('lower(chapter)'), array_map('mb_strtolower', $chapters));
++        }
++        if ($sources) {
++            $q->whereIn('source', $sources);
++        }
++
++        $by = [];
++        foreach ($q->get()->shuffle() as $question) {
++            $by[$question->type][$question->difficulty][] = $question;
++        }
++
++        $used = [];
++        $sections = [];
++        $warnings = [];
++
++        foreach ($specs as $spec) {
++            $picked = [];
++            $wanted = 0;
++            foreach (self::LEVELS as $level) {
++                $need = (int) $spec[$level];
++                $wanted += $need;
++                $take = $this->take($by[$spec['type']][$level] ?? [], $need, $used);
++                foreach ($take as $t) {
++                    $picked[] = $t;
++                    $used[$t->id] = true;
++                }
++                if (count($take) < $need) {
++                    $warnings[] = $spec['title'].': '.strtoupper($level).' ke '.($need - count($take)).' sawal bank mein kam the.';
++                }
++            }
++
++            // Fill any gap from the other levels of the same type (closest level first).
++            $gap = $wanted - count($picked);
++            foreach (['medium', 'easy', 'hard'] as $level) {
++                if ($gap <= 0) {
++                    break;
++                }
++                $take = $this->take($by[$spec['type']][$level] ?? [], $gap, $used);
++                foreach ($take as $t) {
++                    $picked[] = $t;
++                    $used[$t->id] = true;
++                }
++                $gap -= count($take);
++            }
++            if ($gap > 0) {
++                $warnings[] = $spec['title'].': '.$wanted.' chahiye the, sirf '.count($picked).' mile. Bank mein aur sawal daalein.';
++            }
++
++            // Easy first, then medium, then hard.
++            usort($picked, fn ($a, $b) => array_search($a->difficulty, self::LEVELS) <=> array_search($b->difficulty, self::LEVELS));
++            $sections[] = ['spec' => $spec, 'questions' => $picked];
++        }
++
++        return ['sections' => $sections, 'warnings' => $warnings];
++    }
++
++    private function take(array $pool, int $n, array $used): array
++    {
++        if ($n <= 0) {
++            return [];
++        }
++
++        return array_slice(array_values(array_filter($pool, fn ($x) => ! isset($used[$x->id]))), 0, $n);
++    }
++}
+diff --git a/app/Services/PaperRenderer.php b/app/Services/PaperRenderer.php
+new file mode 100644
+index 0000000..b9ff243
+--- /dev/null
++++ b/app/Services/PaperRenderer.php
+@@ -0,0 +1,62 @@
++<?php
++
++namespace App\Services;
++
++use Random\Engine\Mt19937;
++use Random\Randomizer;
++
++/**
++ * Builds Version 1..4 of a saved paper: same questions, different order and (for MCQs) different option order.
++ * Version 1 is the paper as generated. A version is always reproducible from the paper's seed.
++ */
++class PaperRenderer
++{
++    /** @return array<int, array<string, mixed>> sections with items [number, text, options, correct, answer] */
++    public static function version(object $paper, int $version): array
++    {
++        $version = max(1, $version);
++        $out = [];
++
++        foreach (self::list($paper->sections) as $s) {
++            $items = self::list($s->items);
++            $rand = $version > 1
++                ? new Randomizer(new Mt19937((($paper->seed + $s->id * 131 + $version * 7919) & 0x7fffffff) ?: 1))
++                : null;
++            if ($rand) {
++                $items = $rand->shuffleArray($items);
++            }
++
++            $rows = [];
++            foreach (array_values($items) as $n => $it) {
++                $opts = $it->options ? array_values($it->options) : null;
++                $correct = $it->correct;
++                if ($opts && $rand) {
++                    $order = $rand->shuffleArray(array_keys($opts));
++                    $shuffled = [];
++                    $newCorrect = null;
++                    foreach ($order as $pos => $orig) {
++                        $shuffled[] = $opts[$orig];
++                        if ($orig === $correct) {
++                            $newCorrect = $pos;
++                        }
++                    }
++                    $opts = $shuffled;
++                    $correct = $newCorrect;
++                }
++                $rows[] = [
++                    'id' => $it->id, 'number' => $n + 1, 'text' => $it->text,
++                    'options' => $opts, 'correct' => $correct, 'answer' => $it->answer,
++                ];
++            }
++
++            $out[] = ['section' => $s, 'items' => $rows];
++        }
++
++        return $out;
++    }
++
++    private static function list(mixed $c): array
++    {
++        return is_array($c) ? $c : $c->all();
++    }
++}
+diff --git a/app/Support/PaperTemplates.php b/app/Support/PaperTemplates.php
+new file mode 100644
+index 0000000..165857f
+--- /dev/null
++++ b/app/Support/PaperTemplates.php
+@@ -0,0 +1,31 @@
++<?php
++
++namespace App\Support;
++
++/** Starting points for the paper generator; every number can be edited before generating. */
++class PaperTemplates
++{
++    public const ALL = [
++        'class_test' => [
++            'label' => 'Class Test', 'title' => 'Class Test', 'time' => 40, 'passing' => 33,
++            'sections' => [
++                ['title' => 'Section A (MCQs)', 'type' => 'mcq', 'remarks' => 'Choose the correct answer.', 'marks' => 1, 'attempt' => null, 'easy' => 4, 'medium' => 4, 'hard' => 2],
++                ['title' => 'Section B (Short Questions)', 'type' => 'short', 'remarks' => 'Attempt any FIVE (5) questions.', 'marks' => 2, 'attempt' => 5, 'easy' => 3, 'medium' => 3, 'hard' => 1],
++                ['title' => 'Section C (Long Question)', 'type' => 'long', 'remarks' => 'Attempt any ONE (1) question.', 'marks' => 5, 'attempt' => 1, 'easy' => 0, 'medium' => 1, 'hard' => 1],
++            ],
++        ],
++        'annual' => [
++            'label' => 'Annual / Model Paper', 'title' => 'Annual Examination', 'time' => 120, 'passing' => 33,
++            'sections' => [
++                ['title' => 'Section A (MCQs)', 'type' => 'mcq', 'remarks' => 'Choose the correct answer.', 'marks' => 1, 'attempt' => null, 'easy' => 6, 'medium' => 6, 'hard' => 3],
++                ['title' => 'Section B (Short Questions)', 'type' => 'short', 'remarks' => 'Attempt any NINE (9) questions.', 'marks' => 2, 'attempt' => 9, 'easy' => 4, 'medium' => 5, 'hard' => 3],
++                ['title' => 'Section C (Long Questions)', 'type' => 'long', 'remarks' => 'Attempt any THREE (3) questions.', 'marks' => 8, 'attempt' => 3, 'easy' => 1, 'medium' => 2, 'hard' => 2],
++            ],
++        ],
++    ];
++
++    public static function get(?string $key): array
++    {
++        return self::ALL[$key] ?? self::ALL['class_test'];
++    }
++}
+diff --git a/app/Support/QuestionImporter.php b/app/Support/QuestionImporter.php
+new file mode 100644
+index 0000000..ed44bb8
+--- /dev/null
++++ b/app/Support/QuestionImporter.php
+@@ -0,0 +1,75 @@
++<?php
++
++namespace App\Support;
++
++/**
++ * Turns pasted text into questions. Blocks are separated by a blank line:
++ *
++ *   Q1. What is the formula of water?
++ *   a) H2O
++ *   b) CO2
++ *   c) O2
++ *   d) NaCl
++ *   Ans: a
++ *
++ * A block with no options is a written (short/long) question; an optional "Ans:" line is its model answer.
++ */
++class QuestionImporter
++{
++    /** @return array{items: array<int, array<string, mixed>>, errors: array<int, string>} */
++    public static function parse(string $raw): array
++    {
++        $items = [];
++        $errors = [];
++        $raw = trim($raw);
++        $blocks = $raw === '' ? [] : (preg_split('/\R\s*\R/', $raw) ?: []);
++
++        foreach ($blocks as $i => $block) {
++            $n = $i + 1;
++            $text = [];
++            $options = [];
++            $ans = null;
++
++            foreach (preg_split('/\R/', trim($block)) as $line) {
++                $line = trim($line);
++                if ($line === '') {
++                    continue;
++                }
++                if (preg_match('/^(?:ans(?:wer)?)\s*[:\-]\s*(.+)$/iu', $line, $m)) {
++                    $ans = trim($m[1]);
++                } elseif (preg_match('/^\(?([a-dA-D])[\)\.\:]\s*(.+)$/u', $line, $m) && ($text || $options)) {
++                    $options[strtolower($m[1])] = trim($m[2]);
++                } elseif ($options) {
++                    $errors[] = "Sawal {$n}: option ke baad ye line samajh nahi aayi: ".mb_substr($line, 0, 40);
++                    continue 2;
++                } else {
++                    $text[] = preg_replace('/^(?:Q\s*\d*\s*[:.\)\-]|\d+\s*[.\)])\s*/iu', '', $line);
++                }
++            }
++
++            $q = trim(implode(' ', $text));
++            if ($q === '') {
++                $errors[] = "Sawal {$n}: sawal ka matan nahi mila.";
++                continue;
++            }
++
++            if ($options) {
++                $letters = array_keys($options);
++                if (count($options) < 2 || $letters !== array_slice(['a', 'b', 'c', 'd'], 0, count($options))) {
++                    $errors[] = "Sawal {$n}: options a, b, c, d ki tarteeb mein hon (kam az kam 2).";
++                    continue;
++                }
++                $correct = $ans !== null ? array_search(strtolower(mb_substr($ans, 0, 1)), $letters, true) : false;
++                if ($correct === false) {
++                    $errors[] = "Sawal {$n}: MCQ ka sahi jawab 'Ans: a' ki tarah likhein.";
++                    continue;
++                }
++                $items[] = ['text' => $q, 'options' => array_values($options), 'correct' => (int) $correct, 'answer' => null];
++            } else {
++                $items[] = ['text' => $q, 'options' => null, 'correct' => null, 'answer' => $ans];
++            }
++        }
++
++        return ['items' => $items, 'errors' => $errors];
++    }
++}
+diff --git a/database/migrations/2026_11_29_400000_create_question_bank_and_papers_tables.php b/database/migrations/2026_11_29_400000_create_question_bank_and_papers_tables.php
+new file mode 100644
+index 0000000..3d40439
+--- /dev/null
++++ b/database/migrations/2026_11_29_400000_create_question_bank_and_papers_tables.php
+@@ -0,0 +1,79 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('questions', function (Blueprint $t) {
++            $t->id();
++            $t->unsignedBigInteger('user_id')->nullable()->index();
++            $t->string('class_name', 10);
++            $t->string('subject', 60);
++            $t->string('chapter', 80)->nullable();
++            $t->string('type', 10);                   // mcq | short | long
++            $t->string('difficulty', 8)->default('medium'); // easy | medium | hard
++            $t->unsignedTinyInteger('marks')->default(1);
++            $t->text('text');
++            $t->json('options')->nullable();          // MCQ: 2-4 option texts
++            $t->unsignedTinyInteger('correct')->nullable(); // MCQ: index of the right option
++            $t->text('answer')->nullable();           // model answer for short/long
++            $t->string('source', 12)->default('exercise');
++            $t->timestamps();
++            $t->index(['class_name', 'subject', 'type', 'difficulty']);
++        });
++
++        Schema::create('papers', function (Blueprint $t) {
++            $t->id();
++            $t->unsignedBigInteger('user_id')->nullable()->index();
++            $t->string('title', 120);
++            $t->string('class_name', 10);
++            $t->string('subject', 60);
++            $t->date('exam_date')->nullable();
++            $t->unsignedSmallInteger('time_minutes')->default(60);
++            $t->unsignedTinyInteger('passing_percent')->default(33);
++            $t->string('medium', 10)->default('english'); // english | sindhi | urdu
++            $t->string('institute', 120)->nullable();
++            $t->text('instructions')->nullable();
++            $t->unsignedInteger('seed');
++            $t->unsignedTinyInteger('versions')->default(1);
++            $t->timestamps();
++        });
++
++        Schema::create('paper_sections', function (Blueprint $t) {
++            $t->id();
++            $t->foreignId('paper_id')->constrained('papers')->cascadeOnDelete();
++            $t->unsignedTinyInteger('position');
++            $t->string('title', 80);
++            $t->string('type', 10);
++            $t->string('remarks', 160)->nullable();
++            $t->unsignedSmallInteger('marks_per_q')->default(1);
++            $t->unsignedSmallInteger('attempt')->nullable(); // "attempt any N" (null = all)
++            $t->timestamps();
++        });
++
++        Schema::create('paper_items', function (Blueprint $t) {
++            $t->id();
++            $t->foreignId('paper_section_id')->constrained('paper_sections')->cascadeOnDelete();
++            $t->unsignedSmallInteger('position');
++            $t->unsignedBigInteger('question_id')->nullable();
++            $t->text('text');                      // snapshot: later bank edits do not change a saved paper
++            $t->json('options')->nullable();
++            $t->unsignedTinyInteger('correct')->nullable();
++            $t->text('answer')->nullable();
++            $t->string('difficulty', 8)->nullable();
++            $t->timestamps();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('paper_items');
++        Schema::dropIfExists('paper_sections');
++        Schema::dropIfExists('papers');
++        Schema::dropIfExists('questions');
++    }
++};
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index 379448a..746f88e 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -47,6 +47,8 @@
+         <div class="pane-b">
+             <div class="tiles">
+                 <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>Kitab issue, wapsi, register</span></a>
++                <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Paper Banayen</b><span>Sawal bank se auto paper, print</span></a>
++                <a class="tile" href="{{ route('questions.index', [], false) }}"><b>Sawal Bank</b><span>MCQ, short, long sawal jama karen</span></a>
+                 <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>Students ka Record</b><span>Weekly / monthly, status, search</span></a>
+                 <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>Ghair haazir students (WhatsApp)</span></a>
+                 <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>Daily diary / homework</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index daf5249..28a2759 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -245,6 +245,8 @@
+             ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*'],
+             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
+             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
++            ['Sawal Bank', route('questions.index', [], false), 'questions*'],
++            ['Paper', route('papers.index', [], false), 'papers*'],
+             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
+             ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*'],
+             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+@@ -275,6 +277,8 @@
+             ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
++            ['Sawal Bank', route('questions.index', [], false), 'questions*'],
++            ['Paper', route('papers.index', [], false), 'papers*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*'],
+@@ -362,6 +366,8 @@
+             ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
++            ['Sawal Bank', route('questions.index', [], false), 'questions*', '❓'],
++            ['Paper Banayen', route('papers.index', [], false), 'papers*', '📝'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
+@@ -392,6 +398,8 @@
+                 ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*', '📋'],
+                 ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*', '📊'],
+                 ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*', '📖'],
++                ['Sawal Bank', route('questions.index', [], false), 'questions*', '❓'],
++                ['Paper Banayen', route('papers.index', [], false), 'papers*', '📝'],
+                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
+                 ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
+diff --git a/resources/views/papers/create.blade.php b/resources/views/papers/create.blade.php
+new file mode 100644
+index 0000000..f83c746
+--- /dev/null
++++ b/resources/views/papers/create.blade.php
+@@ -0,0 +1,63 @@
++@extends('layouts.portal')
++
++@section('title', 'Naya paper')
++
++@section('content')
++    <h1>Naya paper banayen</h1>
++    <p><a href="{{ route('papers.index', [], false) }}">&larr; Papers</a></p>
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++
++    <p>Dhancha:
++        @foreach ($templates as $k => $t)
++            <a href="{{ route('papers.create', ['template' => $k], false) }}" style="margin-right:10px;{{ $tplKey === $k ? 'font-weight:bold' : '' }}">{{ $t['label'] }}</a>
++        @endforeach
++    </p>
++
++    <form method="post" action="{{ route('papers.store', [], false) }}">
++        @csrf
++        <p>Title <input name="title" value="{{ old('title', $tpl['title']) }}" required maxlength="120" style="width:60%"></p>
++        <p>Idara <input name="institute" value="{{ old('institute', $school) }}" maxlength="120" style="width:60%"></p>
++        <p>Class
++            <select name="class_name">@foreach ($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select>
++            Mazmoon <input name="subject" list="subjects" value="{{ old('subject') }}" required>
++            <datalist id="subjects">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
++        </p>
++        <p>Chapters (comma se alag; khali = sab) <input name="chapters" value="{{ old('chapters') }}" list="chapters" style="width:60%">
++            <datalist id="chapters">@foreach ($chapters as $c)<option value="{{ $c }}">@endforeach</datalist></p>
++        <p>Sawal kahan se:
++            @foreach (\App\Models\Question::SOURCES as $k => $l)
++                <label style="margin-right:8px"><input type="checkbox" name="sources[]" value="{{ $k }}" @checked(in_array($k, old('sources', []), true))> {{ $l }}</label>
++            @endforeach
++            <small>(kuch na chunen = sab)</small></p>
++        <p>Tareekh <input type="date" name="exam_date" value="{{ old('exam_date') }}">
++            Waqt (min) <input type="number" name="time_minutes" value="{{ old('time_minutes', $tpl['time']) }}" style="width:80px">
++            Pass % <input type="number" name="passing_percent" value="{{ old('passing_percent', $tpl['passing']) }}" style="width:70px">
++            Zaban
++            <select name="medium">@foreach (\App\Models\Paper::MEDIUMS as $k => $l)<option value="{{ $k }}" @selected(old('medium', 'english') === $k)>{{ $l }}</option>@endforeach</select>
++            Versions <input type="number" name="versions" min="1" max="4" value="{{ old('versions', 1) }}" style="width:60px">
++        </p>
++        <p>Hidayat<br><textarea name="instructions" rows="2" style="width:100%" dir="auto">{{ old('instructions') }}</textarea></p>
++
++        <h3>Hisse (sections)</h3>
++        <div style="overflow-x:auto">
++        <table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse">
++            <tr><th>Naam</th><th>Qisam</th><th>Hidayat</th><th>Marks/sawal</th><th>Kitne karne hain</th><th>Easy</th><th>Medium</th><th>Hard</th></tr>
++            @foreach ($tpl['sections'] as $i => $s)
++                @php $o = old("sections.$i", $s); @endphp
++                <tr>
++                    <td><input name="sections[{{ $i }}][title]" value="{{ $o['title'] ?? '' }}" style="width:160px"></td>
++                    <td><select name="sections[{{ $i }}][type]">@foreach (\App\Models\Question::TYPES as $k => $l)<option value="{{ $k }}" @selected(($o['type'] ?? '') === $k)>{{ $l }}</option>@endforeach</select></td>
++                    <td><input name="sections[{{ $i }}][remarks]" value="{{ $o['remarks'] ?? '' }}" style="width:200px"></td>
++                    <td><input type="number" name="sections[{{ $i }}][marks]" value="{{ $o['marks'] ?? 1 }}" style="width:60px"></td>
++                    <td><input type="number" name="sections[{{ $i }}][attempt]" value="{{ $o['attempt'] ?? '' }}" style="width:60px"></td>
++                    <td><input type="number" min="0" name="sections[{{ $i }}][easy]" value="{{ $o['easy'] ?? 0 }}" style="width:55px"></td>
++                    <td><input type="number" min="0" name="sections[{{ $i }}][medium]" value="{{ $o['medium'] ?? 0 }}" style="width:55px"></td>
++                    <td><input type="number" min="0" name="sections[{{ $i }}][hard]" value="{{ $o['hard'] ?? 0 }}" style="width:55px"></td>
++                </tr>
++            @endforeach
++        </table>
++        </div>
++        <p><small>"Kitne karne hain" khali ho to sab sawal karne hain; warna "koi se N". Sawal bank mein jitne sawal hain utne hi milenge.</small></p>
++        <button type="submit">Paper banayen</button>
++    </form>
++@endsection
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+new file mode 100644
+index 0000000..5fa8a1c
+--- /dev/null
++++ b/resources/views/papers/index.blade.php
+@@ -0,0 +1,35 @@
++@extends('layouts.portal')
++
++@section('title', 'Papers')
++
++@section('content')
++    <h1>{{ $isAdmin ? 'Sab papers' : 'Mere papers' }}</h1>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if (session('err'))<div class="err">{{ session('err') }}</div>@endif
++    <p>
++        <a href="{{ route('papers.create', [], false) }}"><b>+ Naya paper banayen</b></a> &middot;
++        <a href="{{ route('questions.index', [], false) }}">Sawal Bank</a>
++    </p>
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>Title</th><th>Class / Mazmoon</th><th>Marks</th><th>Waqt</th>@if ($isAdmin)<th>Ustad</th>@endif<th></th></tr>
++        @forelse ($papers as $p)
++            <tr>
++                <td><a href="{{ route('papers.show', $p->id, false) }}">{{ $p->title }}</a></td>
++                <td>{{ $p->class_name }} &middot; {{ $p->subject }}</td>
++                <td>{{ $p->totalMarks() }}</td>
++                <td>{{ $p->time_minutes }} min</td>
++                @if ($isAdmin)<td>{{ $p->owner?->name }}</td>@endif
++                <td style="white-space:nowrap">
++                    <a href="{{ route('papers.show', $p->id, false) }}">Kholen / Print</a>
++                    <form method="post" action="{{ route('papers.destroy', $p->id, false) }}" style="display:inline" onsubmit="return confirm('Ye paper delete karen?')">
++                        @csrf @method('DELETE')<button type="submit">Delete</button>
++                    </form>
++                </td>
++            </tr>
++        @empty
++            <tr><td colspan="{{ $isAdmin ? 6 : 5 }}">Abhi koi paper nahi bana.</td></tr>
++        @endforelse
++    </table>
++    </div>
++@endsection
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+new file mode 100644
+index 0000000..be5335a
+--- /dev/null
++++ b/resources/views/papers/print.blade.php
+@@ -0,0 +1,91 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>{{ $paper->title }} - {{ $paper->subject }}</title>
++<style>
++    body{font-family:"Times New Roman",serif;margin:0;background:#eee;color:#000}
++    .bar{background:#fff;border-bottom:1px solid #ccc;padding:8px 12px;font:14px sans-serif}
++    .bar a,.bar button{margin-right:8px}
++    .msg{padding:6px 12px;font:14px sans-serif}.ok{background:#e6f4ea}.err{background:#fde8e8}.warn{background:#fff8e1}
++    .page{background:#fff;max-width:800px;margin:12px auto;padding:24px 32px}
++    h1,h2,h3{text-align:center;margin:2px 0}
++    .meta{display:flex;justify-content:space-between;border-top:2px solid #000;border-bottom:2px solid #000;padding:4px 0;margin:8px 0;font-weight:bold}
++    .sec{margin-top:14px}.sec-h{display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #000}
++    .q{margin:8px 0}.opts{display:flex;flex-wrap:wrap;gap:4px 24px;margin:2px 24px}.opts span{min-width:40%}
++    .key{color:#b00;font-size:.9em}.tools{font:12px sans-serif;margin-left:6px}
++    @media print{body{background:#fff}.bar,.msg,.tools,details{display:none!important}.page{margin:0;padding:0;max-width:none}}
++</style>
++</head>
++<body>
++<div class="bar">
++    <a href="{{ route('papers.index', [], false) }}">&larr; Papers</a>
++    <button onclick="window.print()">Print</button>
++    @for ($v = 1; $v <= $paper->versions; $v++)
++        <a href="{{ route('papers.show', ['paper' => $paper->id, 'v' => $v, 'marks' => $showMarks ? 1 : 0, 'key' => $showKey ? 1 : 0], false) }}" @if ($v === $version) style="font-weight:bold" @endif>Version {{ $v }}</a>
++    @endfor
++    <a href="{{ route('papers.show', ['paper' => $paper->id, 'v' => $version, 'marks' => $showMarks ? 1 : 0, 'key' => $showKey ? 0 : 1], false) }}">{{ $showKey ? 'Jawabat chhupayen' : 'Jawabat dikhayen' }}</a>
++    <a href="{{ route('papers.show', ['paper' => $paper->id, 'v' => $version, 'marks' => $showMarks ? 0 : 1, 'key' => $showKey ? 1 : 0], false) }}">{{ $showMarks ? 'Marks chhupayen' : 'Marks dikhayen' }}</a>
++</div>
++@if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
++@if (session('err'))<div class="msg err">{{ session('err') }}</div>@endif
++@foreach ((array) session('warn', []) as $w)<div class="msg warn">{{ $w }}</div>@endforeach
++
++<div class="page" @if ($rtl) dir="rtl" @endif>
++    <h2>{{ $school }}</h2>
++    <h3>{{ $paper->title }} @if ($paper->versions > 1) &mdash; Version {{ $version }} @endif</h3>
++    <div class="meta" dir="ltr">
++        <span>Class: {{ $paper->class_name }}</span>
++        <span>Subject: {{ $paper->subject }}</span>
++        <span>Time: {{ $paper->time_minutes }} min</span>
++        @if ($showMarks)<span>Marks: {{ $paper->totalMarks() }}</span>@endif
++        @if ($paper->exam_date)<span>Date: {{ $paper->exam_date->format('d-m-Y') }}</span>@endif
++    </div>
++    <div dir="ltr" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Name: ____________________</span><span>Roll No: ________</span></div>
++    @if ($paper->instructions)<p><b>Note:</b> {{ $paper->instructions }}</p>@endif
++
++    @foreach ($sections as $row)
++        @php $s = $row['section']; @endphp
++        <div class="sec">
++            <div class="sec-h"><span>{{ $s->title }} @if ($s->remarks) <small style="font-weight:normal">&mdash; {{ $s->remarks }}</small>@endif</span>
++                @if ($showMarks)<span dir="ltr">{{ $s->marks_per_q }} &times; {{ $s->attempt ?: count($row['items']) }} = {{ $s->marks_per_q * ($s->attempt ?: count($row['items'])) }}</span>@endif</div>
++            @foreach ($row['items'] as $it)
++                <div class="q">
++                    <b>Q{{ $it['number'] }}.</b> <span dir="auto">{{ $it['text'] }}</span>
++                    @if ($it['options'])
++                        <div class="opts">@foreach ($it['options'] as $oi => $o)<span dir="auto">({{ chr(97 + $oi) }}) {{ $o }}</span>@endforeach</div>
++                    @endif
++                    @if ($showKey)
++                        <div class="key" dir="ltr">
++                            @if ($it['options'] && $it['correct'] !== null) Ans: ({{ chr(97 + $it['correct']) }}) @elseif ($it['answer']) Ans: {{ $it['answer'] }} @endif
++                        </div>
++                    @endif
++                    <span class="tools">
++                        <form method="post" action="{{ route('papers.items.replace', [$paper->id, $it['id']], false) }}" style="display:inline">@csrf<button type="submit">Badlen</button></form>
++                        <form method="post" action="{{ route('papers.items.destroy', [$paper->id, $it['id']], false) }}" style="display:inline" onsubmit="return confirm('Hata den?')">@csrf @method('DELETE')<button type="submit">Hatayen</button></form>
++                    </span>
++                </div>
++            @endforeach
++        </div>
++    @endforeach
++</div>
++
++<div class="bar">
++<details><summary>Paper ki settings</summary>
++    <form method="post" action="{{ route('papers.update', $paper->id, false) }}">
++        @csrf @method('PUT')
++        <p>Title <input name="title" value="{{ $paper->title }}" required>
++           Idara <input name="institute" value="{{ $paper->institute }}"></p>
++        <p>Tareekh <input type="date" name="exam_date" value="{{ $paper->exam_date?->format('Y-m-d') }}">
++           Waqt <input type="number" name="time_minutes" value="{{ $paper->time_minutes }}" style="width:70px">
++           Pass % <input type="number" name="passing_percent" value="{{ $paper->passing_percent }}" style="width:60px">
++           Zaban <select name="medium">@foreach ($mediums as $k => $l)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $l }}</option>@endforeach</select>
++           Versions <input type="number" name="versions" min="1" max="4" value="{{ $paper->versions }}" style="width:55px"></p>
++        <p>Hidayat <input name="instructions" value="{{ $paper->instructions }}" style="width:70%"></p>
++        <button type="submit">Save</button>
++    </form>
++</details>
++</div>
++</body>
++</html>
+diff --git a/resources/views/questions/form.blade.php b/resources/views/questions/form.blade.php
+new file mode 100644
+index 0000000..b744ffc
+--- /dev/null
++++ b/resources/views/questions/form.blade.php
+@@ -0,0 +1,45 @@
++@extends('layouts.portal')
++
++@section('title', $q ? 'Sawal edit' : 'Naya sawal')
++
++@section('content')
++    <h1>{{ $q ? 'Sawal edit karen' : 'Naya sawal' }}</h1>
++    <p><a href="{{ route('questions.index', [], false) }}">&larr; Sawal Bank</a></p>
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++
++    @php
++        $v = fn ($k, $d = '') => old($k, $q?->{$k} ?? $d);
++        $opts = old('options', $q?->options ?? []);
++        $type = $v('type', 'mcq');
++    @endphp
++    <form method="post" action="{{ $q ? route('questions.update', $q->id, false) : route('questions.store', [], false) }}">
++        @csrf
++        @if ($q) @method('PUT') @endif
++        <p>Class
++            <select name="class_name">@foreach ($classes as $c)<option value="{{ $c }}" @selected($v('class_name') === $c)>{{ $c }}</option>@endforeach</select>
++            Mazmoon
++            <input name="subject" list="subjects" value="{{ $v('subject') }}" required>
++            <datalist id="subjects">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
++        </p>
++        <p>Chapter / unit <input name="chapter" value="{{ $v('chapter') }}" maxlength="80"></p>
++        <p>Qisam
++            <select name="type">@foreach (\App\Models\Question::TYPES as $k => $l)<option value="{{ $k }}" @selected($type === $k)>{{ $l }}</option>@endforeach</select>
++            Mushkil
++            <select name="difficulty">@foreach (\App\Models\Question::DIFFICULTIES as $k => $l)<option value="{{ $k }}" @selected($v('difficulty', 'medium') === $k)>{{ $l }}</option>@endforeach</select>
++            Marks <input type="number" name="marks" min="1" max="20" value="{{ $v('marks', 1) }}" style="width:70px">
++            Zariya
++            <select name="source">@foreach (\App\Models\Question::SOURCES as $k => $l)<option value="{{ $k }}" @selected($v('source', 'exercise') === $k)>{{ $l }}</option>@endforeach</select>
++        </p>
++        <p>Sawal<br><textarea name="text" rows="3" style="width:100%" dir="auto" required>{{ $v('text') }}</textarea></p>
++        <div>
++            <p><b>MCQ ke options</b> (sirf MCQ ke liye; a se shuru karen)</p>
++            @foreach (['A', 'B', 'C', 'D'] as $i => $L)
++                <p><label><input type="radio" name="correct" value="{{ $i }}" @checked((string) $v('correct', '') === (string) $i)> {{ $L }}</label>
++                    <input name="options[]" value="{{ $opts[$i] ?? '' }}" dir="auto" style="width:80%"></p>
++            @endforeach
++            <small>Sahi jawab ke saamne wala button chunen.</small>
++        </div>
++        <p>Jawab / hint (optional)<br><textarea name="answer" rows="3" style="width:100%" dir="auto">{{ $v('answer') }}</textarea></p>
++        <button type="submit">Save</button>
++    </form>
++@endsection
+diff --git a/resources/views/questions/import.blade.php b/resources/views/questions/import.blade.php
+new file mode 100644
+index 0000000..0d659e2
+--- /dev/null
++++ b/resources/views/questions/import.blade.php
+@@ -0,0 +1,46 @@
++@extends('layouts.portal')
++
++@section('title', 'Sawal ek saath daalen')
++
++@section('content')
++    <h1>Bohat saare sawal ek saath</h1>
++    <p><a href="{{ route('questions.index', [], false) }}">&larr; Sawal Bank</a></p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++    @if (session('import_errors'))
++        <div class="err"><b>Ye sawal nahi liye gaye:</b>
++            @foreach (session('import_errors') as $e)<div>{{ $e }}</div>@endforeach
++        </div>
++    @endif
++
++    <p>Har sawal ke darmiyan ek khali line chhorren. MCQ ke options <b>a) b) c) d)</b> se likhen aur akhir mein <b>Ans: b</b> likhen. Likhe huye sawal (short/long) ke liye options na likhen; chahen to <b>Ans:</b> se model jawab likh den.</p>
++    <pre style="background:#f4f4f4;padding:8px;overflow-x:auto">Pakistan ka darul hukumat kaunsa hai?
++a) Karachi
++b) Islamabad
++c) Lahore
++d) Quetta
++Ans: b
++
++Photosynthesis kya hai?
++Ans: Podhon ka roshni se khana banana.</pre>
++
++    <form method="post" action="{{ route('questions.import.store', [], false) }}">
++        @csrf
++        <p>Class
++            <select name="class_name">@foreach ($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select>
++            Mazmoon <input name="subject" list="subjects" value="{{ old('subject') }}" required>
++            <datalist id="subjects">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
++            Chapter <input name="chapter" value="{{ old('chapter') }}">
++        </p>
++        <p>Mushkil
++            <select name="difficulty">@foreach (\App\Models\Question::DIFFICULTIES as $k => $l)<option value="{{ $k }}" @selected(old('difficulty', 'medium') === $k)>{{ $l }}</option>@endforeach</select>
++            Likhe huye sawal
++            <select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option></select>
++            Marks <input type="number" name="marks" min="1" max="20" value="{{ old('marks', 2) }}" style="width:70px">
++            Zariya
++            <select name="source">@foreach (\App\Models\Question::SOURCES as $k => $l)<option value="{{ $k }}" @selected(old('source', 'exercise') === $k)>{{ $l }}</option>@endforeach</select>
++        </p>
++        <p><textarea name="text" rows="14" style="width:100%" dir="auto" required>{{ old('text') }}</textarea></p>
++        <button type="submit">Save karen</button>
++    </form>
++@endsection
+diff --git a/resources/views/questions/index.blade.php b/resources/views/questions/index.blade.php
+new file mode 100644
+index 0000000..19e1b5d
+--- /dev/null
++++ b/resources/views/questions/index.blade.php
+@@ -0,0 +1,61 @@
++@extends('layouts.portal')
++
++@section('title', 'Sawal Bank')
++
++@section('content')
++    <h1>Sawal Bank</h1>
++    <p>Sab asatza ke sawal yahan jama hain ({{ $total }}). Paper banate waqt yahin se sawal chune jate hain.</p>
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if (session('err'))<div class="err">{{ session('err') }}</div>@endif
++
++    <p>
++        <a href="{{ route('questions.create', [], false) }}"><b>+ Naya sawal</b></a> &middot;
++        <a href="{{ route('questions.import', [], false) }}">Bohat saare ek saath daalen</a> &middot;
++        <a href="{{ route('papers.create', [], false) }}">Paper banayen</a> &middot;
++        <a href="{{ route('papers.index', [], false) }}">Mere papers</a>
++    </p>
++
++    <form method="get" action="{{ route('questions.index', [], false) }}" style="margin:10px 0">
++        <select name="class"><option value="">Sab classes</option>
++            @foreach ($classes as $c)<option value="{{ $c }}" @selected($f['class'] === $c)>{{ $c }}</option>@endforeach
++        </select>
++        <select name="subject"><option value="">Sab mazameen</option>
++            @foreach ($subjects as $s)<option value="{{ $s }}" @selected($f['subject'] === $s)>{{ $s }}</option>@endforeach
++        </select>
++        <select name="type"><option value="">Sab qisam</option>
++            @foreach (\App\Models\Question::TYPES as $k => $l)<option value="{{ $k }}" @selected($f['type'] === $k)>{{ $l }}</option>@endforeach
++        </select>
++        <select name="difficulty"><option value="">Sab mushkil</option>
++            @foreach (\App\Models\Question::DIFFICULTIES as $k => $l)<option value="{{ $k }}" @selected($f['difficulty'] === $k)>{{ $l }}</option>@endforeach
++        </select>
++        <input name="chapter" value="{{ $f['chapter'] }}" placeholder="Chapter">
++        <input name="q" value="{{ $f['q'] }}" placeholder="Lafz dhundhen">
++        <button type="submit">Chhanten</button>
++    </form>
++
++    <div style="overflow-x:auto">
++    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
++        <tr><th>Class</th><th>Mazmoon / Chapter</th><th>Qisam</th><th>Sawal</th><th>Marks</th><th></th></tr>
++        @forelse ($items as $it)
++            <tr>
++                <td>{{ $it->class_name }}</td>
++                <td>{{ $it->subject }}<br><small>{{ $it->chapter }}</small></td>
++                <td>{{ \App\Models\Question::TYPES[$it->type] ?? $it->type }}<br><small>{{ \App\Models\Question::DIFFICULTIES[$it->difficulty] ?? '' }}</small></td>
++                <td dir="auto">{{ \Illuminate\Support\Str::limit($it->text, 110) }}</td>
++                <td>{{ $it->marks }}</td>
++                <td style="white-space:nowrap">
++                    @if (auth()->user()->role === 'admin' || $it->user_id === auth()->id())
++                        <a href="{{ route('questions.edit', $it->id, false) }}">Edit</a>
++                        <form method="post" action="{{ route('questions.destroy', $it->id, false) }}" style="display:inline" onsubmit="return confirm('Ye sawal hata den?')">
++                            @csrf @method('DELETE')<button type="submit">Hatayen</button>
++                        </form>
++                    @endif
++                </td>
++            </tr>
++        @empty
++            <tr><td colspan="6">Koi sawal nahi mila.</td></tr>
++        @endforelse
++    </table>
++    </div>
++    <div style="margin-top:10px">{{ $items->links() }}</div>
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index cfe19f5..fbbcfa4 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -275,3 +275,25 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+         Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
+     });
+ });
++
++Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
++    $qb = \App\Http\Controllers\QuestionBankController::class;
++    Route::get('/questions', [$qb, 'index'])->name('questions.index');
++    Route::get('/questions/create', [$qb, 'create'])->name('questions.create');
++    Route::post('/questions', [$qb, 'store'])->name('questions.store');
++    Route::get('/questions/import', [$qb, 'importForm'])->name('questions.import');
++    Route::post('/questions/import', [$qb, 'import'])->name('questions.import.store');
++    Route::get('/questions/{question}/edit', [$qb, 'edit'])->whereNumber('question')->name('questions.edit');
++    Route::put('/questions/{question}', [$qb, 'update'])->whereNumber('question')->name('questions.update');
++    Route::delete('/questions/{question}', [$qb, 'destroy'])->whereNumber('question')->name('questions.destroy');
++
++    $pc = \App\Http\Controllers\PaperController::class;
++    Route::get('/papers', [$pc, 'index'])->name('papers.index');
++    Route::get('/papers/create', [$pc, 'create'])->name('papers.create');
++    Route::post('/papers', [$pc, 'store'])->name('papers.store');
++    Route::get('/papers/{paper}', [$pc, 'show'])->whereNumber('paper')->name('papers.show');
++    Route::put('/papers/{paper}', [$pc, 'update'])->whereNumber('paper')->name('papers.update');
++    Route::delete('/papers/{paper}', [$pc, 'destroy'])->whereNumber('paper')->name('papers.destroy');
++    Route::post('/papers/{paper}/items/{item}/replace', [$pc, 'replaceItem'])->whereNumber(['paper', 'item'])->name('papers.items.replace');
++    Route::delete('/papers/{paper}/items/{item}', [$pc, 'removeItem'])->whereNumber(['paper', 'item'])->name('papers.items.destroy');
++});
+diff --git a/tests/Feature/PaperGeneratorTest.php b/tests/Feature/PaperGeneratorTest.php
+new file mode 100644
+index 0000000..abed855
+--- /dev/null
++++ b/tests/Feature/PaperGeneratorTest.php
+@@ -0,0 +1,146 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\Paper;
++use App\Models\Question;
++use App\Models\User;
++use App\Support\QuestionImporter;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class PaperGeneratorTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function user(string $role, string $email): User
++    {
++        return User::factory()->create(['role' => $role, 'email' => $email]);
++    }
++
++    private function seedBank(User $by): void
++    {
++        foreach (['easy', 'medium', 'hard'] as $d) {
++            for ($i = 1; $i <= 4; $i++) {
++                Question::create(['user_id' => $by->id, 'class_name' => 'VII', 'subject' => 'Science', 'chapter' => 'Ch1', 'type' => 'mcq',
++                    'difficulty' => $d, 'marks' => 1, 'text' => "MCQ $d $i", 'options' => ['a', 'b', 'c', 'd'], 'correct' => 1, 'source' => 'exercise']);
++            }
++            Question::create(['user_id' => $by->id, 'class_name' => 'VII', 'subject' => 'Science', 'chapter' => 'Ch1', 'type' => 'short',
++                'difficulty' => $d, 'marks' => 2, 'text' => "Short $d", 'answer' => 'x', 'source' => 'exercise']);
++        }
++    }
++
++    private function payload(array $over = []): array
++    {
++        return $over + [
++            'title' => 'Test 1', 'class_name' => 'VII', 'subject' => 'Science', 'time_minutes' => 40, 'passing_percent' => 33,
++            'medium' => 'english', 'versions' => 2,
++            'sections' => [
++                ['title' => 'A', 'type' => 'mcq', 'marks' => 1, 'easy' => 2, 'medium' => 2, 'hard' => 1],
++                ['title' => 'B', 'type' => 'short', 'marks' => 2, 'attempt' => 2, 'easy' => 1, 'medium' => 1, 'hard' => 1],
++            ],
++        ];
++    }
++
++    public function test_importer_parses_mcq_and_written(): void
++    {
++        $r = QuestionImporter::parse("Capital?\na) A\nb) B\nc) C\nd) D\nAns: b\n\nDefine x\nAns: thing");
++        $this->assertCount(2, $r['items']);
++        $this->assertSame(1, $r['items'][0]['correct']);
++        $this->assertNull($r['items'][1]['options']);
++    }
++
++    public function test_guests_are_sent_to_login_and_parents_blocked(): void
++    {
++        $this->get('/questions')->assertRedirect();
++        $this->get('/papers')->assertRedirect();
++        $this->actingAs($this->user('parent', 'p@example.com'))->get('/papers')->assertForbidden();
++    }
++
++    public function test_teacher_can_add_question_and_mcq_is_validated(): void
++    {
++        $t = $this->user('teacher', 't@example.com');
++        $this->actingAs($t)->post('/questions', [
++            'class_name' => 'VII', 'subject' => 'Science', 'type' => 'mcq', 'difficulty' => 'easy', 'marks' => 1, 'source' => 'exercise',
++            'text' => 'Q?', 'options' => ['x', 'y', '', ''], 'correct' => 1,
++        ])->assertRedirect();
++        $this->assertSame(1, Question::count());
++        $this->assertSame(['x', 'y'], Question::first()->options);
++
++        $this->actingAs($t)->post('/questions', [
++            'class_name' => 'VII', 'subject' => 'Science', 'type' => 'mcq', 'difficulty' => 'easy', 'marks' => 1, 'source' => 'exercise',
++            'text' => 'Bad', 'options' => ['x', '', '', ''], 'correct' => 0,
++        ])->assertSessionHasErrors('options');
++        $this->assertSame(1, Question::count());
++    }
++
++    public function test_only_author_or_admin_can_edit_question(): void
++    {
++        $a = $this->user('teacher', 'a@example.com');
++        $b = $this->user('teacher', 'b@example.com');
++        $this->seedBank($a);
++        $q = Question::first();
++        $this->actingAs($b)->get("/questions/{$q->id}/edit")->assertForbidden();
++        $this->actingAs($a)->get("/questions/{$q->id}/edit")->assertOk();
++    }
++
++    public function test_generate_paper_and_print_versions(): void
++    {
++        $t = $this->user('teacher', 't@example.com');
++        $this->seedBank($t);
++
++        $this->actingAs($t)->post('/papers', $this->payload())->assertRedirect();
++        $paper = Paper::with('sections.items')->first();
++        $this->assertNotNull($paper);
++        $this->assertCount(2, $paper->sections);
++        $this->assertSame(5, $paper->sections[0]->items->count());
++        $this->assertSame(3, $paper->sections[1]->items->count());
++        $this->assertSame(5 + 2 * 2, $paper->totalMarks());
++
++        $this->actingAs($t)->get("/papers/{$paper->id}")->assertOk()->assertSee('Test 1');
++        $this->actingAs($t)->get("/papers/{$paper->id}?v=2&key=1")->assertOk()->assertSee('Version 2');
++    }
++
++    public function test_no_matching_questions_gives_error(): void
++    {
++        $t = $this->user('teacher', 't@example.com');
++        $this->actingAs($t)->post('/papers', $this->payload())->assertSessionHasErrors('bank');
++        $this->assertSame(0, Paper::count());
++    }
++
++    public function test_papers_are_private_to_owner_but_admin_sees_all(): void
++    {
++        $a = $this->user('teacher', 'a@example.com');
++        $b = $this->user('teacher', 'b@example.com');
++        $admin = $this->user('admin', 'ad@example.com');
++        $this->seedBank($a);
++        $this->actingAs($a)->post('/papers', $this->payload());
++        $paper = Paper::first();
++
++        $this->actingAs($b)->get("/papers/{$paper->id}")->assertForbidden();
++        $this->actingAs($b)->delete("/papers/{$paper->id}")->assertForbidden();
++        $this->actingAs($admin)->get("/papers/{$paper->id}")->assertOk();
++    }
++
++    public function test_replace_and_remove_item(): void
++    {
++        $t = $this->user('teacher', 't@example.com');
++        $this->seedBank($t);
++        $this->actingAs($t)->post('/papers', $this->payload());
++        $paper = Paper::with('sections.items')->first();
++        $item = $paper->sections[0]->items->first();
++        $old = $item->question_id;
++
++        $this->actingAs($t)->post("/papers/{$paper->id}/items/{$item->id}/replace")->assertRedirect();
++        $this->assertNotSame($old, $item->fresh()->question_id);
++
++        $this->actingAs($t)->delete("/papers/{$paper->id}/items/{$item->id}")->assertRedirect();
++        $this->assertSame(4, $paper->fresh()->sections()->first()->items()->count());
++    }
++
++    public function test_menus_link_to_bank_and_papers(): void
++    {
++        $t = $this->user('teacher', 't@example.com');
++        $this->actingAs($t)->get('/teacher/dashboard')->assertOk()->assertSee('/papers', false);
++    }
++}
