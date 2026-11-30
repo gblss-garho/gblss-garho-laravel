@@ -63,6 +63,15 @@
                     <input type="text" name="exam_title" value="Monthly Test" required>
                 </div>
                 <div>
+                    <label>Paper ki zaban (header aur section ke alfaz)</label>
+                    <select name="medium">
+                        <option value="auto">Khud (subject se)</option>
+                        <option value="sindhi">Sindhi</option>
+                        <option value="urdu">Urdu</option>
+                        <option value="english">English</option>
+                    </select>
+                </div>
+                <div>
                     <label>Version / Set</label>
                     <input type="text" name="version_label" value="Set A" required>
                 </div>

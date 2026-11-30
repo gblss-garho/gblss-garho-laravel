@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <title>{{ $paper->exam_title }} - {{ $paper->subject }} ({{ $paper->version_label }})</title>
+    @php $L = \App\Support\PaperLabels::for($paper->medium); @endphp
     <style>
+        @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
         body {
             font-family: 'CustomSindhi', 'Noto Naskh Arabic', system-ui, serif;
             margin: 20px;
@@ -17,7 +19,7 @@
         .school-title { font-size: 20px; font-weight: bold; text-align: center; color: #075C42; }
         .school-sub { font-size: 13px; text-align: center; margin-bottom: 8px; }
         .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; border-top: 1px solid #999; padding-top: 8px; }
-        .stu-row { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; direction: ltr; text-align: left; font-family: system-ui, 'Noto Naskh Arabic', sans-serif; }
+        .stu-row { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; font-family: inherit; }
         .stu-f { flex: 1; display: flex; align-items: flex-end; gap: 5px; white-space: nowrap; }
         .stu-f.fixed { flex: 0 0 auto; }
         .stu-f .ln { flex: 1; border-bottom: 1px solid #111; height: 1.2em; min-width: 28px; }
@@ -42,45 +44,45 @@
     </div>
 
     <div class="paper-header">
-        <div class="school-title">Government Boys Lower Secondary School Garho</div>
+        <div class="school-title">{{ $L['school'] }}</div>
         <div class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</div>
         <div class="meta-grid">
-            <div><strong>Class:</strong> {{ $paper->class_name }}</div>
-            <div><strong>Subject:</strong> {{ $paper->subject }}</div>
-            <div><strong>Time:</strong> {{ $paper->duration }}</div>
-            <div><strong>Total Marks:</strong> {{ rtrim(rtrim((string)$paper->total_marks, '0'), '.') }}</div>
+            <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
+            <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
+            <div><strong>{{ $L['time'] }}:</strong> {{ $paper->duration }}</div>
+            <div><strong>{{ $L['total'] }}:</strong> {{ rtrim(rtrim((string)$paper->total_marks, '0'), '.') }}</div>
             @if($paper->exam_date)
-                <div><strong>Date:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
+                <div><strong>{{ $L['date'] }}:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
             @endif
         </div>
         <div class="stu-row">
-            <div class="stu-f"><strong>Student Name:</strong><span class="ln"></span></div>
-            <div class="stu-f"><strong>Father's Name:</strong><span class="ln"></span></div>
+            <div class="stu-f"><strong>{{ $L['student'] }}:</strong><span class="ln"></span></div>
+            <div class="stu-f"><strong>{{ $L['father'] }}:</strong><span class="ln"></span></div>
         </div>
         <div class="stu-row">
-            <div class="stu-f fixed"><strong>Class:</strong> {{ $paper->class_name }}</div>
-            <div class="stu-f"><strong>Section:</strong><span class="ln"></span></div>
-            <div class="stu-f"><strong>GR No.:</strong><span class="ln"></span></div>
-            <div class="stu-f"><strong>Seat No.:</strong><span class="ln"></span></div>
+            <div class="stu-f"><strong>{{ $L['section'] }}:</strong><span class="ln"></span></div>
+            <div class="stu-f"><strong>{{ $L['gr'] }}:</strong><span class="ln"></span></div>
+            <div class="stu-f"><strong>{{ $L['seat'] }}:</strong><span class="ln"></span></div>
         </div>
         @if($paper->instructions)
-            <div style="margin-top:8px; font-size:14px;"><strong>Instructions:</strong> {{ $paper->instructions }}</div>
+            <div style="margin-top:8px; font-size:14px;"><strong>{{ $L['instructions'] }}:</strong> {{ $paper->instructions }}</div>
         @endif
     </div>
 
     @php
-        $titles = ['mcq' => 'MCQs', 'fill_blank' => 'Fill in the Blanks', 'true_false' => 'True / False', 'short' => 'Short Questions', 'long' => 'Long Questions'];
+        $titles = $L['titles'];
         $groups = $paper->items->filter(fn ($i) => $i->question)->groupBy(fn ($i) => $i->question->type);
-        $letter = 'A';
+        $secNo = 0;
+        $optLetter = fn ($k) => $L['opt'][ord(strtolower((string) $k)) - 97] ?? strtoupper((string) $k);
     @endphp
     @foreach($titles as $type => $title)
         @if($groups->has($type))
             @php $rows = $groups[$type]; $secMarks = $rows->sum(fn ($i) => (float) $i->marks); @endphp
             <div style="display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #111;margin:14px 0 8px;font-size:15px;">
-                <span>Section {{ $letter }} &mdash; {{ $title }}</span>
-                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? 'mark' : 'marks' }}</span>
+                <span>{{ $L['part'] }} {{ $L['letters'][$secNo] ?? $secNo + 1 }} &mdash; {{ $title }}</span>
+                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
             </div>
-            @php $letter++; @endphp
+            @php $secNo++; @endphp
             @foreach($rows->values() as $n => $item)
                 @php $q = $item->question; @endphp
                 <div class="q-item">
@@ -91,12 +93,12 @@
                     @if($q->type === 'mcq' && is_array($q->options))
                         <div class="opts">
                             @foreach($q->options as $key => $val)
-                                <div>({{ strtoupper($key) }}) {{ $val }}</div>
+                                <div>({{ $optLetter($key) }}) {{ $val }}</div>
                             @endforeach
                         </div>
                     @endif
                     @if($showKey && $q->correct_answer)
-                        <div class="ans-key">Answer: {{ $q->correct_answer }}</div>
+                        <div class="ans-key">{{ $L['answer'] }}: {{ ($q->type === 'mcq' && preg_match('/^[a-dA-D]$/', (string) $q->correct_answer)) ? $optLetter($q->correct_answer) : $q->correct_answer }}</div>
                     @endif
                 </div>
             @endforeach

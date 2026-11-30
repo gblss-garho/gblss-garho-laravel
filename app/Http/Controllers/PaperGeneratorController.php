@@ -124,6 +124,7 @@ class PaperGeneratorController extends Controller
             'source' => 'nullable|in:exercise,past_paper,additional',
             'shuffle' => 'nullable|boolean',
             'sets' => 'nullable|integer|min:1|max:4',
+            'medium' => 'nullable|in:auto,english,sindhi,urdu',
             'mcq_count' => 'nullable|integer|min:0|max:60',
             'fill_blank_count' => 'nullable|integer|min:0|max:60',
             'true_false_count' => 'nullable|integer|min:0|max:60',
@@ -192,6 +193,10 @@ class PaperGeneratorController extends Controller
         }
 
         [$medium, $direction] = $this->detectMediumAndDirection($data['subject']);
+        if (in_array($data['medium'] ?? 'auto', ['english', 'sindhi', 'urdu'], true)) {
+            $medium = $data['medium'];
+            $direction = $medium === 'english' ? 'ltr' : 'rtl';
+        }
 
         $sets = (int) ($data['sets'] ?? 1);
         $first = null;

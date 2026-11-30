@@ -148,4 +148,40 @@ class PaperToolsTest extends TestCase
         $this->actingAs($this->teacher())->get('/papers')->assertOk()
             ->assertSee('<option value="English">', false)->assertSee('Dashboard');
     }
+
+    public function test_sindhi_and_urdu_papers_print_with_their_own_wording(): void
+    {
+        $this->bank();
+        $t = $this->teacher();
+
+        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 2, 'medium' => 'sindhi']));
+        $p = GeneratedPaper::orderByDesc('id')->first();
+        $this->assertSame('sindhi', $p->medium);
+        $this->assertSame('rtl', $p->direction);
+        $this->actingAs($t)->get("/papers/{$p->id}/print?key=1")->assertOk()
+            ->assertSee('شاگرد جو نالو')->assertSee('پيءُ جو نالو')->assertSee('جي آر نمبر')->assertSee('گھڻ-چونڊ سوال')
+            ->assertSee('(الف)', false)->assertSee('CustomSindhi.ttf', false);
+
+        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1, 'medium' => 'urdu']));
+        $u = GeneratedPaper::orderByDesc('id')->first();
+        $this->actingAs($t)->get("/papers/{$u->id}/print")->assertOk()
+            ->assertSee('طالب علم کا نام')->assertSee('والد کا نام')->assertSee('کثیر الانتخابی سوالات');
+    }
+
+    public function test_english_paper_keeps_english_wording_and_class_is_printed_once_in_student_row(): void
+    {
+        $this->bank();
+        $t = $this->teacher();
+        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1, 'medium' => 'english']));
+        $p = GeneratedPaper::first();
+        $html = $this->actingAs($t)->get("/papers/{$p->id}/print")->assertOk()->assertSee('Student Name:')->getContent();
+        $this->assertSame(1, substr_count($html, '<strong>Class:</strong>'));
+    }
+
+    public function test_auto_medium_still_follows_the_subject(): void
+    {
+        $this->bank();
+        $this->actingAs($this->teacher())->post('/papers/generate', $this->form(['mcq_count' => 1, 'medium' => 'auto']));
+        $this->assertSame('english', GeneratedPaper::first()->medium);
+    }
 }
