@@ -122,4 +122,30 @@ class PaperToolsTest extends TestCase
         $this->bank();
         $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('MCQ easy 1')->assertSee('Import karen');
     }
+
+    public function test_subject_match_ignores_case_and_spaces(): void
+    {
+        $this->bank();
+        $this->actingAs($this->teacher())
+            ->post('/papers/generate', $this->form(['subject' => '  english ', 'mcq_count' => 2]))->assertRedirect();
+        $this->assertSame(2, GeneratedPaper::first()->items()->count());
+        $this->assertSame('english', GeneratedPaper::first()->subject);
+    }
+
+    public function test_print_header_has_student_detail_boxes(): void
+    {
+        $this->bank();
+        $t = $this->teacher();
+        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1]));
+        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()
+            ->assertSee('Student Name:')->assertSee("Father's Name:", false)->assertSee('Section:')
+            ->assertSee('GR No.:')->assertSee('Seat No.:')->assertSee('1 mark<', false);
+    }
+
+    public function test_page_offers_bank_subjects_to_pick_from(): void
+    {
+        $this->bank();
+        $this->actingAs($this->teacher())->get('/papers')->assertOk()
+            ->assertSee('<option value="English">', false)->assertSee('Dashboard');
+    }
 }

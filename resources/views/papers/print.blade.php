@@ -17,6 +17,9 @@
         .school-title { font-size: 20px; font-weight: bold; text-align: center; color: #075C42; }
         .school-sub { font-size: 13px; text-align: center; margin-bottom: 8px; }
         .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; border-top: 1px solid #999; padding-top: 8px; }
+        .stu { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; direction: ltr; text-align: left; font-family: system-ui, 'Noto Naskh Arabic', sans-serif; }
+        .stu td { padding: 7px 4px 2px; white-space: nowrap; }
+        .stu .fill { width: 100%; border-bottom: 1px solid #111; }
         .q-item { margin-bottom: 12px; page-break-inside: avoid; }
         .q-text { font-weight: 600; font-size: 16px; line-height: 1.7; }
         .opts { margin-top: 4px; padding-{{ $paper->direction === 'rtl' ? 'right' : 'left' }}: 18px; line-height: 1.6; }
@@ -49,6 +52,20 @@
                 <div><strong>Date:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
             @endif
         </div>
+        <table class="stu">
+            <tr>
+                <td><strong>Student Name:</strong></td><td class="fill">&nbsp;</td>
+                <td><strong>Father's Name:</strong></td><td class="fill">&nbsp;</td>
+            </tr>
+        </table>
+        <table class="stu">
+            <tr>
+                <td><strong>Class:</strong> {{ $paper->class_name }}</td>
+                <td><strong>Section:</strong></td><td class="fill" style="min-width:60px">&nbsp;</td>
+                <td><strong>GR No.:</strong></td><td class="fill" style="min-width:80px">&nbsp;</td>
+                <td><strong>Seat No.:</strong></td><td class="fill" style="min-width:80px">&nbsp;</td>
+            </tr>
+        </table>
         @if($paper->instructions)
             <div style="margin-top:8px; font-size:14px;"><strong>Instructions:</strong> {{ $paper->instructions }}</div>
         @endif
@@ -64,7 +81,7 @@
             @php $rows = $groups[$type]; $secMarks = $rows->sum(fn ($i) => (float) $i->marks); @endphp
             <div style="display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #111;margin:14px 0 8px;font-size:15px;">
                 <span>Section {{ $letter }} &mdash; {{ $title }}</span>
-                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} marks</span>
+                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? 'mark' : 'marks' }}</span>
             </div>
             @php $letter++; @endphp
             @foreach($rows->values() as $n => $item)

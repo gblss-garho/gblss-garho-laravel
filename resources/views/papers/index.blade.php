@@ -22,6 +22,7 @@
 </head>
 <body>
 <div class="container">
+    <p style="margin:0 0 6px"><a href="{{ auth()->user()?->role === 'admin' ? route('admin.dashboard') : route('teacher.dashboard') }}">&larr; Dashboard</a></p>
     <h1>GBLSS Garho — Auto Paper Generator (Classes VI–VIII)</h1>
 
     @if(session('success'))
@@ -337,6 +338,9 @@
     <option value="سنڌي (Sindhi)">
     <option value="اردو (Urdu)">
     <option value="English">
+    @foreach($bankSubjects as $bs)
+        <option value="{{ $bs }}">
+    @endforeach
     @foreach($textbooks as $tb)
         <option value="{{ $tb->subject }}">
     @endforeach

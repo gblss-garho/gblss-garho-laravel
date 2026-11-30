@@ -38,7 +38,9 @@ class PaperGeneratorController extends Controller
         $questions = PaperQuestion::with('chapter')->latest()->take(50)->get();
         $papers = GeneratedPaper::withCount('items')->latest()->take(25)->get();
 
-        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers'));
+        $bankSubjects = PaperQuestion::query()->distinct()->orderBy('subject')->pluck('subject');
+
+        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers', 'bankSubjects'));
     }
 
     public function storeChapter(Request $request)
@@ -54,6 +56,7 @@ class PaperGeneratorController extends Controller
         $data['medium'] = $medium;
         $data['direction'] = $direction;
 
+        $data['subject'] = trim($data['subject']);
         PaperChapter::create($data);
 
         return back()->with('success', 'Chapter added successfully.');
@@ -89,7 +92,7 @@ class PaperGeneratorController extends Controller
 
         PaperQuestion::create([
             'class_name' => $data['class_name'],
-            'subject' => $data['subject'],
+            'subject' => trim($data['subject']),
             'paper_chapter_id' => $data['paper_chapter_id'] ?? null,
             'type' => $data['type'],
             'difficulty' => $data['difficulty'],
@@ -129,7 +132,7 @@ class PaperGeneratorController extends Controller
         ]);
 
         $query = PaperQuestion::where('class_name', $data['class_name'])
-            ->where('subject', $data['subject']);
+            ->whereRaw('lower(trim(subject)) = ?', [mb_strtolower(trim($data['subject']))]);
 
         if (!empty($data['chapter_ids'])) {
             $query->whereIn('paper_chapter_id', $data['chapter_ids']);
@@ -198,7 +201,7 @@ class PaperGeneratorController extends Controller
                 $label = $sets === 1 ? $data['version_label'] : 'Set '.chr(65 + $i);
                 $paper = GeneratedPaper::create([
                     'class_name' => $data['class_name'],
-                    'subject' => $data['subject'],
+                    'subject' => trim($data['subject']),
                     'medium' => $medium,
                     'direction' => $direction,
                     'exam_title' => $data['exam_title'],
