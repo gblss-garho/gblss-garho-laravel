@@ -5,12 +5,7 @@
 @section('content')
     <h1>Hamara Staff ({{ count($teachers) }})</h1>
     <p class="sd sd-note">اسان جا تجربيڪار استاد.</p>
-    <div class="card" style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;">
-  <a href="{{ route('papers.index') }}" class="btn" style="padding:10px 14px;background:#075C42;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Auto Paper Generator</a>
-  <a href="{{ route('results.index') }}" class="btn" style="padding:10px 14px;background:#0f766e;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Results & Gazette</a>
-  <a href="{{ route('results.gazette') }}" class="btn" style="padding:10px 14px;background:#334155;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Print Gazette</a>
-</div>
-<div class="grid">
+    <div class="grid">
         @foreach ($teachers as $t)
             <div class="card flex">
                 @if (!empty($t->photo_url))
