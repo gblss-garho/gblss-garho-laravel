@@ -1,0 +1,235 @@
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index c412cd6..78dbbd9 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -124,6 +124,7 @@ class PaperGeneratorController extends Controller
+             'source' => 'nullable|in:exercise,past_paper,additional',
+             'shuffle' => 'nullable|boolean',
+             'sets' => 'nullable|integer|min:1|max:4',
++            'medium' => 'nullable|in:auto,english,sindhi,urdu',
+             'mcq_count' => 'nullable|integer|min:0|max:60',
+             'fill_blank_count' => 'nullable|integer|min:0|max:60',
+             'true_false_count' => 'nullable|integer|min:0|max:60',
+@@ -192,6 +193,10 @@ class PaperGeneratorController extends Controller
+         }
+ 
+         [$medium, $direction] = $this->detectMediumAndDirection($data['subject']);
++        if (in_array($data['medium'] ?? 'auto', ['english', 'sindhi', 'urdu'], true)) {
++            $medium = $data['medium'];
++            $direction = $medium === 'english' ? 'ltr' : 'rtl';
++        }
+ 
+         $sets = (int) ($data['sets'] ?? 1);
+         $first = null;
+diff --git a/app/Support/PaperLabels.php b/app/Support/PaperLabels.php
+new file mode 100644
+index 0000000..77e2677
+--- /dev/null
++++ b/app/Support/PaperLabels.php
+@@ -0,0 +1,39 @@
++<?php
++
++namespace App\Support;
++
++/** Printed wording for the paper header and sections, by the paper's language (english / sindhi / urdu). */
++class PaperLabels
++{
++    public const ALL = [
++        'english' => [
++            'school' => 'Government Boys Lower Secondary School Garho',
++            'class' => 'Class', 'subject' => 'Subject', 'time' => 'Time', 'total' => 'Total Marks', 'date' => 'Date',
++            'student' => 'Student Name', 'father' => "Father's Name", 'section' => 'Section', 'gr' => 'GR No.', 'seat' => 'Seat No.',
++            'instructions' => 'Instructions', 'part' => 'Section', 'mark' => 'mark', 'marks' => 'marks', 'answer' => 'Answer',
++            'titles' => ['mcq' => 'MCQs', 'fill_blank' => 'Fill in the Blanks', 'true_false' => 'True / False', 'short' => 'Short Questions', 'long' => 'Long Questions'],
++            'letters' => ['A', 'B', 'C', 'D', 'E'], 'opt' => ['A', 'B', 'C', 'D'],
++        ],
++        'sindhi' => [
++            'school' => 'گورنمينٽ بوائز لوئر سيڪنڊري اسڪول گڙھو',
++            'class' => 'ڪلاس', 'subject' => 'مضمون', 'time' => 'وقت', 'total' => 'ڪل نمبر', 'date' => 'تاريخ',
++            'student' => 'شاگرد جو نالو', 'father' => 'پيءُ جو نالو', 'section' => 'سيڪشن', 'gr' => 'جي آر نمبر', 'seat' => 'سيٽ نمبر',
++            'instructions' => 'هدايتون', 'part' => 'حصو', 'mark' => 'نمبر', 'marks' => 'نمبر', 'answer' => 'جواب',
++            'titles' => ['mcq' => 'گھڻ-چونڊ سوال', 'fill_blank' => 'خالي جايون ڀريو', 'true_false' => 'صحيح يا غلط', 'short' => 'مختصر سوال', 'long' => 'تفصيلي سوال'],
++            'letters' => ['الف', 'ب', 'ج', 'د', 'ه'], 'opt' => ['الف', 'ب', 'ج', 'د'],
++        ],
++        'urdu' => [
++            'school' => 'گورنمنٹ بوائز لوئر سیکنڈری اسکول گڑھو',
++            'class' => 'جماعت', 'subject' => 'مضمون', 'time' => 'وقت', 'total' => 'کل نمبر', 'date' => 'تاریخ',
++            'student' => 'طالب علم کا نام', 'father' => 'والد کا نام', 'section' => 'سیکشن', 'gr' => 'جی آر نمبر', 'seat' => 'سیٹ نمبر',
++            'instructions' => 'ہدایات', 'part' => 'حصہ', 'mark' => 'نمبر', 'marks' => 'نمبر', 'answer' => 'جواب',
++            'titles' => ['mcq' => 'کثیر الانتخابی سوالات', 'fill_blank' => 'خالی جگہ پُر کریں', 'true_false' => 'صحیح یا غلط', 'short' => 'مختصر سوالات', 'long' => 'تفصیلی سوالات'],
++            'letters' => ['الف', 'ب', 'ج', 'د', 'ہ'], 'opt' => ['الف', 'ب', 'ج', 'د'],
++        ],
++    ];
++
++    public static function for(?string $medium): array
++    {
++        return self::ALL[$medium] ?? self::ALL['english'];
++    }
++}
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+index c9211a1..99db442 100644
+--- a/resources/views/papers/index.blade.php
++++ b/resources/views/papers/index.blade.php
+@@ -62,6 +62,15 @@
+                     <label>Exam Title</label>
+                     <input type="text" name="exam_title" value="Monthly Test" required>
+                 </div>
++                <div>
++                    <label>Paper ki zaban (header aur section ke alfaz)</label>
++                    <select name="medium">
++                        <option value="auto">Khud (subject se)</option>
++                        <option value="sindhi">Sindhi</option>
++                        <option value="urdu">Urdu</option>
++                        <option value="english">English</option>
++                    </select>
++                </div>
+                 <div>
+                     <label>Version / Set</label>
+                     <input type="text" name="version_label" value="Set A" required>
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index 7f47112..c6aae69 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -3,7 +3,9 @@
+ <head>
+     <meta charset="UTF-8">
+     <title>{{ $paper->exam_title }} - {{ $paper->subject }} ({{ $paper->version_label }})</title>
++    @php $L = \App\Support\PaperLabels::for($paper->medium); @endphp
+     <style>
++        @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
+         body {
+             font-family: 'CustomSindhi', 'Noto Naskh Arabic', system-ui, serif;
+             margin: 20px;
+@@ -17,7 +19,7 @@
+         .school-title { font-size: 20px; font-weight: bold; text-align: center; color: #075C42; }
+         .school-sub { font-size: 13px; text-align: center; margin-bottom: 8px; }
+         .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; border-top: 1px solid #999; padding-top: 8px; }
+-        .stu-row { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; direction: ltr; text-align: left; font-family: system-ui, 'Noto Naskh Arabic', sans-serif; }
++        .stu-row { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; font-family: inherit; }
+         .stu-f { flex: 1; display: flex; align-items: flex-end; gap: 5px; white-space: nowrap; }
+         .stu-f.fixed { flex: 0 0 auto; }
+         .stu-f .ln { flex: 1; border-bottom: 1px solid #111; height: 1.2em; min-width: 28px; }
+@@ -42,45 +44,45 @@
+     </div>
+ 
+     <div class="paper-header">
+-        <div class="school-title">Government Boys Lower Secondary School Garho</div>
++        <div class="school-title">{{ $L['school'] }}</div>
+         <div class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</div>
+         <div class="meta-grid">
+-            <div><strong>Class:</strong> {{ $paper->class_name }}</div>
+-            <div><strong>Subject:</strong> {{ $paper->subject }}</div>
+-            <div><strong>Time:</strong> {{ $paper->duration }}</div>
+-            <div><strong>Total Marks:</strong> {{ rtrim(rtrim((string)$paper->total_marks, '0'), '.') }}</div>
++            <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
++            <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
++            <div><strong>{{ $L['time'] }}:</strong> {{ $paper->duration }}</div>
++            <div><strong>{{ $L['total'] }}:</strong> {{ rtrim(rtrim((string)$paper->total_marks, '0'), '.') }}</div>
+             @if($paper->exam_date)
+-                <div><strong>Date:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
++                <div><strong>{{ $L['date'] }}:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
+             @endif
+         </div>
+         <div class="stu-row">
+-            <div class="stu-f"><strong>Student Name:</strong><span class="ln"></span></div>
+-            <div class="stu-f"><strong>Father's Name:</strong><span class="ln"></span></div>
++            <div class="stu-f"><strong>{{ $L['student'] }}:</strong><span class="ln"></span></div>
++            <div class="stu-f"><strong>{{ $L['father'] }}:</strong><span class="ln"></span></div>
+         </div>
+         <div class="stu-row">
+-            <div class="stu-f fixed"><strong>Class:</strong> {{ $paper->class_name }}</div>
+-            <div class="stu-f"><strong>Section:</strong><span class="ln"></span></div>
+-            <div class="stu-f"><strong>GR No.:</strong><span class="ln"></span></div>
+-            <div class="stu-f"><strong>Seat No.:</strong><span class="ln"></span></div>
++            <div class="stu-f"><strong>{{ $L['section'] }}:</strong><span class="ln"></span></div>
++            <div class="stu-f"><strong>{{ $L['gr'] }}:</strong><span class="ln"></span></div>
++            <div class="stu-f"><strong>{{ $L['seat'] }}:</strong><span class="ln"></span></div>
+         </div>
+         @if($paper->instructions)
+-            <div style="margin-top:8px; font-size:14px;"><strong>Instructions:</strong> {{ $paper->instructions }}</div>
++            <div style="margin-top:8px; font-size:14px;"><strong>{{ $L['instructions'] }}:</strong> {{ $paper->instructions }}</div>
+         @endif
+     </div>
+ 
+     @php
+-        $titles = ['mcq' => 'MCQs', 'fill_blank' => 'Fill in the Blanks', 'true_false' => 'True / False', 'short' => 'Short Questions', 'long' => 'Long Questions'];
++        $titles = $L['titles'];
+         $groups = $paper->items->filter(fn ($i) => $i->question)->groupBy(fn ($i) => $i->question->type);
+-        $letter = 'A';
++        $secNo = 0;
++        $optLetter = fn ($k) => $L['opt'][ord(strtolower((string) $k)) - 97] ?? strtoupper((string) $k);
+     @endphp
+     @foreach($titles as $type => $title)
+         @if($groups->has($type))
+             @php $rows = $groups[$type]; $secMarks = $rows->sum(fn ($i) => (float) $i->marks); @endphp
+             <div style="display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #111;margin:14px 0 8px;font-size:15px;">
+-                <span>Section {{ $letter }} &mdash; {{ $title }}</span>
+-                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? 'mark' : 'marks' }}</span>
++                <span>{{ $L['part'] }} {{ $L['letters'][$secNo] ?? $secNo + 1 }} &mdash; {{ $title }}</span>
++                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
+             </div>
+-            @php $letter++; @endphp
++            @php $secNo++; @endphp
+             @foreach($rows->values() as $n => $item)
+                 @php $q = $item->question; @endphp
+                 <div class="q-item">
+@@ -91,12 +93,12 @@
+                     @if($q->type === 'mcq' && is_array($q->options))
+                         <div class="opts">
+                             @foreach($q->options as $key => $val)
+-                                <div>({{ strtoupper($key) }}) {{ $val }}</div>
++                                <div>({{ $optLetter($key) }}) {{ $val }}</div>
+                             @endforeach
+                         </div>
+                     @endif
+                     @if($showKey && $q->correct_answer)
+-                        <div class="ans-key">Answer: {{ $q->correct_answer }}</div>
++                        <div class="ans-key">{{ $L['answer'] }}: {{ ($q->type === 'mcq' && preg_match('/^[a-dA-D]$/', (string) $q->correct_answer)) ? $optLetter($q->correct_answer) : $q->correct_answer }}</div>
+                     @endif
+                 </div>
+             @endforeach
+diff --git a/tests/Feature/PaperToolsTest.php b/tests/Feature/PaperToolsTest.php
+index 7567033..f9594bc 100644
+--- a/tests/Feature/PaperToolsTest.php
++++ b/tests/Feature/PaperToolsTest.php
+@@ -148,4 +148,40 @@ class PaperToolsTest extends TestCase
+         $this->actingAs($this->teacher())->get('/papers')->assertOk()
+             ->assertSee('<option value="English">', false)->assertSee('Dashboard');
+     }
++
++    public function test_sindhi_and_urdu_papers_print_with_their_own_wording(): void
++    {
++        $this->bank();
++        $t = $this->teacher();
++
++        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 2, 'medium' => 'sindhi']));
++        $p = GeneratedPaper::orderByDesc('id')->first();
++        $this->assertSame('sindhi', $p->medium);
++        $this->assertSame('rtl', $p->direction);
++        $this->actingAs($t)->get("/papers/{$p->id}/print?key=1")->assertOk()
++            ->assertSee('شاگرد جو نالو')->assertSee('پيءُ جو نالو')->assertSee('جي آر نمبر')->assertSee('گھڻ-چونڊ سوال')
++            ->assertSee('(الف)', false)->assertSee('CustomSindhi.ttf', false);
++
++        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1, 'medium' => 'urdu']));
++        $u = GeneratedPaper::orderByDesc('id')->first();
++        $this->actingAs($t)->get("/papers/{$u->id}/print")->assertOk()
++            ->assertSee('طالب علم کا نام')->assertSee('والد کا نام')->assertSee('کثیر الانتخابی سوالات');
++    }
++
++    public function test_english_paper_keeps_english_wording_and_class_is_printed_once_in_student_row(): void
++    {
++        $this->bank();
++        $t = $this->teacher();
++        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1, 'medium' => 'english']));
++        $p = GeneratedPaper::first();
++        $html = $this->actingAs($t)->get("/papers/{$p->id}/print")->assertOk()->assertSee('Student Name:')->getContent();
++        $this->assertSame(1, substr_count($html, '<strong>Class:</strong>'));
++    }
++
++    public function test_auto_medium_still_follows_the_subject(): void
++    {
++        $this->bank();
++        $this->actingAs($this->teacher())->post('/papers/generate', $this->form(['mcq_count' => 1, 'medium' => 'auto']));
++        $this->assertSame('english', GeneratedPaper::first()->medium);
++    }
+ }
