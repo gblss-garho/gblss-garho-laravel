@@ -1,0 +1,78 @@
+diff --git a/database/migrations/2026_11_29_134917_create_paper_bank_tables.php b/database/migrations/2026_11_29_134917_create_paper_bank_tables.php
+index fa1abf1..a449dee 100644
+--- a/database/migrations/2026_11_29_134917_create_paper_bank_tables.php
++++ b/database/migrations/2026_11_29_134917_create_paper_bank_tables.php
+@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Schema;
+ return new class extends Migration {
+     public function up(): void
+     {
++        // MySQL cannot roll back table creation, so a failed run leaves tables behind: skip ones that exist.
++        if (! Schema::hasTable('paper_chapters')) {
+         Schema::create('paper_chapters', function (Blueprint $table) {
+             $table->id();
+             $table->string('class_name');
+@@ -17,13 +19,16 @@ return new class extends Migration {
+             $table->string('title');
+             $table->timestamps();
+         });
++        }
+ 
++        if (! Schema::hasTable('paper_questions')) {
+         Schema::create('paper_questions', function (Blueprint $table) {
+             $table->id();
+             $table->string('class_name');
+             $table->string('subject');
+             $table->foreignId('paper_chapter_id')->nullable()->constrained('paper_chapters')->nullOnDelete();
+-            $table->foreignId('teacher_id')->nullable()->constrained('teachers')->nullOnDelete();
++            // teachers.id is a string(32) key, so this is a plain nullable column (no foreign key).
++            $table->string('teacher_id', 32)->nullable()->index();
+             $table->enum('type', ['mcq', 'short', 'long', 'fill_blank', 'true_false']);
+             $table->enum('difficulty', ['easy', 'medium', 'hard'])->default('medium');
+             $table->enum('source', ['exercise', 'past_paper', 'additional'])->default('exercise');
+@@ -33,6 +38,7 @@ return new class extends Migration {
+             $table->decimal('default_marks', 5, 2)->default(1.00);
+             $table->timestamps();
+         });
++        }
+     }
+ 
+     public function down(): void
+diff --git a/database/migrations/2026_11_29_134918_create_generated_papers_tables.php b/database/migrations/2026_11_29_134918_create_generated_papers_tables.php
+index 2179e97..a2b5c9c 100644
+--- a/database/migrations/2026_11_29_134918_create_generated_papers_tables.php
++++ b/database/migrations/2026_11_29_134918_create_generated_papers_tables.php
+@@ -7,13 +7,15 @@ use Illuminate\Support\Facades\Schema;
+ return new class extends Migration {
+     public function up(): void
+     {
++        if (! Schema::hasTable('generated_papers')) {
+         Schema::create('generated_papers', function (Blueprint $table) {
+             $table->id();
+             $table->string('class_name');
+             $table->string('subject');
+             $table->enum('medium', ['sindhi', 'urdu', 'english'])->default('sindhi');
+             $table->enum('direction', ['rtl', 'ltr'])->default('rtl');
+-            $table->foreignId('teacher_id')->nullable()->constrained('teachers')->nullOnDelete();
++            // teachers.id is a string(32) key, so this is a plain nullable column (no foreign key).
++            $table->string('teacher_id', 32)->nullable()->index();
+             $table->string('exam_title');
+             $table->string('version_label')->default('Set A');
+             $table->date('exam_date')->nullable();
+@@ -23,7 +25,9 @@ return new class extends Migration {
+             $table->text('instructions')->nullable();
+             $table->timestamps();
+         });
++        }
+ 
++        if (! Schema::hasTable('generated_paper_items')) {
+         Schema::create('generated_paper_items', function (Blueprint $table) {
+             $table->id();
+             $table->foreignId('generated_paper_id')->constrained('generated_papers')->cascadeOnDelete();
+@@ -32,6 +36,7 @@ return new class extends Migration {
+             $table->decimal('marks', 5, 2);
+             $table->timestamps();
+         });
++        }
+     }
+ 
+     public function down(): void
