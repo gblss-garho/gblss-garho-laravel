@@ -283,6 +283,9 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::post('/papers/chapters', [$pg, 'storeChapter'])->name('papers.chapters.store');
     Route::post('/papers/questions', [$pg, 'storeQuestion'])->name('papers.questions.store');
     Route::post('/papers/generate', [$pg, 'generate'])->name('papers.generate');
+    Route::post('/papers/import', [$pg, 'importQuestions'])->name('papers.import');
+    Route::delete('/papers/questions/{question}', [$pg, 'destroyQuestion'])->whereNumber('question')->name('papers.questions.destroy');
+    Route::delete('/papers/{paper}', [$pg, 'destroyPaper'])->whereNumber('paper')->name('papers.destroy');
     Route::get('/papers/{paper}/print', [$pg, 'printView'])->whereNumber('paper')->name('papers.print');
 
     // Not under /results: that address belongs to the public result page.

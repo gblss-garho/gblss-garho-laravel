@@ -54,25 +54,38 @@
         @endif
     </div>
 
-    @foreach($paper->items as $item)
-        @php $q = $item->question; @endphp
-        @if($q)
-            <div class="q-item">
-                <div class="q-text">
-                    {{ $item->sort_order }}. {{ $q->question_text }}
-                    <span style="font-size:13px;">({{ rtrim(rtrim((string)$item->marks, '0'), '.') }})</span>
-                </div>
-                @if($q->type === 'mcq' && is_array($q->options))
-                    <div class="opts">
-                        @foreach($q->options as $key => $val)
-                            <div>({{ strtoupper($key) }}) {{ $val }}</div>
-                        @endforeach
-                    </div>
-                @endif
-                @if($showKey && $q->correct_answer)
-                    <div class="ans-key">Answer: {{ $q->correct_answer }}</div>
-                @endif
+    @php
+        $titles = ['mcq' => 'MCQs', 'fill_blank' => 'Fill in the Blanks', 'true_false' => 'True / False', 'short' => 'Short Questions', 'long' => 'Long Questions'];
+        $groups = $paper->items->filter(fn ($i) => $i->question)->groupBy(fn ($i) => $i->question->type);
+        $letter = 'A';
+    @endphp
+    @foreach($titles as $type => $title)
+        @if($groups->has($type))
+            @php $rows = $groups[$type]; $secMarks = $rows->sum(fn ($i) => (float) $i->marks); @endphp
+            <div style="display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #111;margin:14px 0 8px;font-size:15px;">
+                <span>Section {{ $letter }} &mdash; {{ $title }}</span>
+                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} marks</span>
             </div>
+            @php $letter++; @endphp
+            @foreach($rows->values() as $n => $item)
+                @php $q = $item->question; @endphp
+                <div class="q-item">
+                    <div class="q-text">
+                        {{ $n + 1 }}. {{ $q->question_text }}
+                        <span style="font-size:13px;">({{ rtrim(rtrim((string)$item->marks, '0'), '.') }})</span>
+                    </div>
+                    @if($q->type === 'mcq' && is_array($q->options))
+                        <div class="opts">
+                            @foreach($q->options as $key => $val)
+                                <div>({{ strtoupper($key) }}) {{ $val }}</div>
+                            @endforeach
+                        </div>
+                    @endif
+                    @if($showKey && $q->correct_answer)
+                        <div class="ans-key">Answer: {{ $q->correct_answer }}</div>
+                    @endif
+                </div>
+            @endforeach
         @endif
     @endforeach
 </body>

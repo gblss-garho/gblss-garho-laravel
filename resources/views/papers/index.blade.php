@@ -30,6 +30,14 @@
     @if($errors->any())
         <div class="alert-err">{{ $errors->first() }}</div>
     @endif
+    @foreach((array) session('warnings', []) as $w)
+        <div class="alert-err" style="background:#fef9c3;border-color:#ca8a04">{{ $w }}</div>
+    @endforeach
+    @if(session('import_errors'))
+        <div class="alert-err"><b>Ye sawal nahi liye gaye:</b>
+            @foreach(session('import_errors') as $e)<div>{{ $e }}</div>@endforeach
+        </div>
+    @endif
 
     <!-- 1. Auto Generate Paper -->
     <div class="card">
@@ -87,6 +95,16 @@
                         <option value="additional">Additional</option>
                     </select>
                 </div>
+            </div>
+            <h3 style="margin-bottom:4px">Kitne sawal chahiye (optional)</h3>
+            <p style="margin:0 0 8px;font-size:13px">Agar yahan koi ginti likhen to paper isi hisaab se banega (Total Marks khud hisaab ho jayenge) aur sawal easy/medium/hard mila kar chune jayenge. Sab 0 chhorren to upar wale Total Marks tak random sawal liye jayenge.</p>
+            <div class="grid">
+                <div><label>MCQ</label><input type="number" min="0" max="60" name="mcq_count" value="0"></div>
+                <div><label>Fill in blank</label><input type="number" min="0" max="60" name="fill_blank_count" value="0"></div>
+                <div><label>True / False</label><input type="number" min="0" max="60" name="true_false_count" value="0"></div>
+                <div><label>Short</label><input type="number" min="0" max="60" name="short_count" value="0"></div>
+                <div><label>Long</label><input type="number" min="0" max="60" name="long_count" value="0"></div>
+                <div><label>Kitne sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
             </div>
             <div style="margin-top:10px;">
                 <label>Instructions (Optional)</label>
@@ -176,6 +194,54 @@
         </form>
     </div>
 
+    <!-- 2b. Bulk import -->
+    <div class="card">
+        <h2>2b. Bohat saare sawal ek saath daalen</h2>
+        <p style="font-size:13px">Har sawal ke beech ek khali line. MCQ ke options <b>a) b) c) d)</b> likhen aur aakhir mein <b>Ans: b</b>. Likhe huye sawal mein options na likhen; model jawab <b>Ans:</b> se likh sakte hain.</p>
+        <form method="POST" action="{{ route('papers.import') }}">
+            @csrf
+            <div class="grid">
+                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach</select></div>
+                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" required></div>
+                <div><label>Chapter (Optional)</label>
+                    <select name="paper_chapter_id"><option value="">-- None --</option>
+                        @foreach($chapters as $ch)<option value="{{ $ch->id }}">{{ $ch->class_name }} - {{ $ch->subject }} (Ch {{ $ch->chapter_number }}: {{ $ch->title }})</option>@endforeach
+                    </select></div>
+                <div><label>Difficulty</label><select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
+                <div><label>Source</label><select name="source"><option value="exercise">Exercise</option><option value="past_paper">Past Paper</option><option value="additional">Additional</option></select></div>
+                <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short">Short</option><option value="long">Long</option><option value="fill_blank">Fill in the Blank</option><option value="true_false">True / False</option></select></div>
+                <div><label>Likhe huye sawal ke marks</label><input type="number" step="0.5" name="marks" value="2" required></div>
+            </div>
+            <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required></textarea></div>
+            <button type="submit">Import karen</button>
+        </form>
+    </div>
+
+    <!-- 2c. Latest questions -->
+    <div class="card">
+        <h2>Bank ke taaza sawal</h2>
+        <table>
+            <thead><tr><th>Class / Subject</th><th>Type</th><th>Sawal</th><th>Marks</th><th></th></tr></thead>
+            <tbody>
+                @forelse($questions as $q)
+                    <tr>
+                        <td>{{ $q->class_name }}<br><small>{{ $q->subject }}</small></td>
+                        <td>{{ $q->type }}<br><small>{{ $q->difficulty }}</small></td>
+                        <td dir="auto">{{ \Illuminate\Support\Str::limit($q->question_text, 90) }}</td>
+                        <td>{{ rtrim(rtrim((string) $q->default_marks, '0'), '.') }}</td>
+                        <td>
+                            <form method="POST" action="{{ route('papers.questions.destroy', $q->id) }}" onsubmit="return confirm('Ye sawal hata den?')" style="margin:0">
+                                @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">Hatayen</button>
+                            </form>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5">Abhi bank khali hai.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
     <!-- 3. Add Chapter -->
     <div class="card">
         <h2>3. Add Chapter</h2>
@@ -231,7 +297,8 @@
                         <td>{{ $p->total_marks }}</td>
                         <td>
                             <a href="{{ route('papers.print', $p->id) }}">Print Paper</a> |
-                            <a href="{{ route('papers.print', ['paper' => $p->id, 'key' => 1]) }}">Answer Key</a>
+                            <a href="{{ route('papers.print', ['paper' => $p->id, 'key' => 1]) }}">Answer Key</a> |
+                            <form method="POST" action="{{ route('papers.destroy', $p->id) }}" style="display:inline;margin:0" onsubmit="return confirm('Ye paper delete karen?')">@csrf @method('DELETE')<button type="submit" style="margin:0;padding:2px 8px;background:#b91c1c">Delete</button></form>
                         </td>
                     </tr>
                 @empty
