@@ -1,0 +1,564 @@
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 78dbbd9..1eeaf2e 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
+ use App\Models\GeneratedPaper;
+ use App\Models\GeneratedPaperItem;
+ use App\Models\PaperChapter;
++use App\Models\PaperFormat;
+ use App\Models\PaperQuestion;
++use App\Support\PaperFormats;
+ use App\Services\QuestionDrafter;
+ use App\Support\QuestionImporter;
+ use Illuminate\Support\Facades\Cache;
+@@ -38,9 +40,10 @@ class PaperGeneratorController extends Controller
+         $questions = PaperQuestion::with('chapter')->latest()->take(50)->get();
+         $papers = GeneratedPaper::withCount('items')->latest()->take(25)->get();
+ 
++        $formats = PaperFormat::orderBy('name')->get();
+         $bankSubjects = PaperQuestion::query()->distinct()->orderBy('subject')->pluck('subject');
+ 
+-        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers', 'bankSubjects'));
++        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers', 'bankSubjects', 'formats'));
+     }
+ 
+     public function storeChapter(Request $request)
+@@ -262,6 +265,106 @@ class PaperGeneratorController extends Controller
+         return $out;
+     }
+ 
++    /** One-step paper: class + subject + a layout (ready-made or saved). Everything else gets sensible defaults. */
++    public function quick(Request $request)
++    {
++        $d = $request->validate([
++            'class_name' => 'required|string|max:20',
++            'subject' => 'required|string|max:120',
++            'format' => ['required', 'string', 'max:20'],
++            'medium' => 'nullable|in:auto,english,sindhi,urdu',
++            'sets' => 'nullable|integer|min:1|max:4',
++            'exam_date' => 'nullable|date',
++        ]);
++        $f = PaperFormats::resolve($d['format']);
++        if (! $f) {
++            return back()->withInput()->withErrors(['generate' => 'Ye format nahi mila. Dobara chunen.']);
++        }
++
++        $merge = [
++            'exam_title' => $f['exam_title'], 'version_label' => 'Set A', 'duration' => $f['duration'], 'total_marks' => 1,
++            'instructions' => $f['instructions'], 'medium' => ($d['medium'] ?? 'auto') !== 'auto' ? $d['medium'] : ($f['medium'] ?: 'auto'),
++        ];
++        foreach (array_keys(PaperFormats::TYPES) as $t) {
++            $merge[$t.'_count'] = (int) ($f['counts'][$t] ?? 0);
++        }
++        $request->merge($merge);
++
++        return $this->generate($request);
++    }
++
++    public function storeFormat(Request $request)
++    {
++        $d = $request->validate([
++            'name' => 'required|string|max:100',
++            'exam_title' => 'required|string|max:150',
++            'duration' => 'required|string|max:50',
++            'medium' => 'nullable|in:english,sindhi,urdu',
++            'instructions' => 'nullable|string|max:1000',
++            'mcq_count' => 'nullable|integer|min:0|max:60',
++            'fill_blank_count' => 'nullable|integer|min:0|max:60',
++            'true_false_count' => 'nullable|integer|min:0|max:60',
++            'short_count' => 'nullable|integer|min:0|max:60',
++            'long_count' => 'nullable|integer|min:0|max:60',
++        ]);
++        $counts = $this->countsFrom($d);
++        if (! $counts) {
++            return back()->withInput()->withErrors(['format' => 'Kam az kam ek qisam ke sawal ki ginti likhen.']);
++        }
++        PaperFormat::create([
++            'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => trim($d['exam_title']),
++            'duration' => trim($d['duration']), 'medium' => $d['medium'] ?? null,
++            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'counts' => $counts,
++        ]);
++
++        return back()->with('success', 'Format save ho gaya. Ab "Aasaan tareeqa" mein ye format dikhega.');
++    }
++
++    /** Remember the layout of a paper that was already made (counts per type, time, title, language). */
++    public function saveFormatFromPaper(Request $request, GeneratedPaper $paper)
++    {
++        $d = $request->validate(['name' => 'required|string|max:100']);
++        $paper->load('items.question');
++        $counts = [];
++        foreach ($paper->items as $it) {
++            $t = $it->question?->type;
++            if ($t) {
++                $counts[$t] = ($counts[$t] ?? 0) + 1;
++            }
++        }
++        if (! $counts) {
++            return back()->withErrors(['format' => 'Is paper mein koi sawal nahi.']);
++        }
++        PaperFormat::create([
++            'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => $paper->exam_title,
++            'duration' => $paper->duration, 'medium' => $paper->medium, 'instructions' => $paper->instructions, 'counts' => $counts,
++        ]);
++
++        return back()->with('success', 'Is paper ka format "'.trim($d['name']).'" naam se save ho gaya.');
++    }
++
++    public function destroyFormat(Request $request, PaperFormat $format)
++    {
++        $u = $request->user();
++        abort_unless($u->role === 'admin' || (int) $format->created_by === (int) $u->id, 403, 'Ye format kisi aur ne banaya hai.');
++        $format->delete();
++
++        return back()->with('success', 'Format hata diya gaya.');
++    }
++
++    /** @return array<string,int> */
++    private function countsFrom(array $d): array
++    {
++        $counts = [];
++        foreach (array_keys(PaperFormats::TYPES) as $t) {
++            if ((int) ($d[$t.'_count'] ?? 0) > 0) {
++                $counts[$t] = (int) $d[$t.'_count'];
++            }
++        }
++
++        return $counts;
++    }
++
+     public function importQuestions(Request $request)
+     {
+         $meta = $request->validate([
+@@ -273,6 +376,7 @@ class PaperGeneratorController extends Controller
+             'written_type' => 'required|in:short,long,fill_blank,true_false',
+             'marks' => 'required|numeric|min:0.5|max:50',
+             'text' => 'required|string|max:60000',
++            'format_name' => 'nullable|string|max:100',
+         ]);
+ 
+         $parsed = QuestionImporter::parse($meta['text']);
+@@ -300,7 +404,20 @@ class PaperGeneratorController extends Controller
+             ]);
+         }
+ 
+-        $back = back()->with('success', count($parsed['items']).' sawal bank mein save hue.');
++        $msg = count($parsed['items']).' sawal bank mein save hue.';
++        if (filled($meta['format_name'] ?? null) && $parsed['items']) {
++            $counts = [];
++            foreach ($parsed['items'] as $it) {
++                $t = $it['options'] !== null ? 'mcq' : $meta['written_type'];
++                $counts[$t] = ($counts[$t] ?? 0) + 1;
++            }
++            PaperFormat::create([
++                'name' => trim($meta['format_name']), 'created_by' => $request->user()->id, 'exam_title' => trim($meta['format_name']),
++                'duration' => '1 Hour', 'counts' => $counts,
++            ]);
++            $msg .= ' Is purane paper ka format "'.trim($meta['format_name']).'" naam se bhi save ho gaya.';
++        }
++        $back = back()->with('success', $msg);
+ 
+         return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
+     }
+diff --git a/app/Models/PaperFormat.php b/app/Models/PaperFormat.php
+new file mode 100644
+index 0000000..d693ad0
+--- /dev/null
++++ b/app/Models/PaperFormat.php
+@@ -0,0 +1,19 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++/** A saved paper layout: how many questions of each type, plus title, time and language. */
++class PaperFormat extends Model
++{
++    protected $guarded = [];
++
++    protected $casts = ['counts' => 'array'];
++
++    /** "5 MCQ + 4 Short" style summary. */
++    public function summary(): string
++    {
++        return \App\Support\PaperFormats::describe((array) $this->counts);
++    }
++}
+diff --git a/app/Support/PaperFormats.php b/app/Support/PaperFormats.php
+new file mode 100644
+index 0000000..2177f72
+--- /dev/null
++++ b/app/Support/PaperFormats.php
+@@ -0,0 +1,51 @@
++<?php
++
++namespace App\Support;
++
++/** Ready-made paper layouts (a teacher can still save their own). Keys are 'p:<key>' for these and 'f:<id>' for saved ones. */
++class PaperFormats
++{
++    public const TYPES = ['mcq' => 'MCQ', 'fill_blank' => 'Fill in blank', 'true_false' => 'True/False', 'short' => 'Short', 'long' => 'Long'];
++
++    public const PRESETS = [
++        'class_test' => ['name' => 'Class Test', 'exam_title' => 'Class Test', 'duration' => '30 Minutes',
++            'counts' => ['mcq' => 10, 'short' => 3]],
++        'monthly' => ['name' => 'Monthly Test', 'exam_title' => 'Monthly Test', 'duration' => '1 Hour',
++            'counts' => ['mcq' => 5, 'fill_blank' => 3, 'short' => 4, 'long' => 1]],
++        'terminal' => ['name' => 'Terminal Exam', 'exam_title' => 'Terminal Examination', 'duration' => '2 Hours',
++            'counts' => ['mcq' => 10, 'fill_blank' => 5, 'true_false' => 5, 'short' => 6, 'long' => 2]],
++        'annual' => ['name' => 'Annual Exam', 'exam_title' => 'Annual Examination', 'duration' => '3 Hours',
++            'counts' => ['mcq' => 15, 'fill_blank' => 5, 'true_false' => 5, 'short' => 8, 'long' => 3]],
++    ];
++
++    /** @param array<string,int> $counts */
++    public static function describe(array $counts): string
++    {
++        $parts = [];
++        foreach (self::TYPES as $k => $label) {
++            if (($counts[$k] ?? 0) > 0) {
++                $parts[] = (int) $counts[$k].' '.$label;
++            }
++        }
++
++        return $parts ? implode(' + ', $parts) : '-';
++    }
++
++    /** @return array{name:string,exam_title:string,duration:string,instructions:?string,medium:?string,counts:array<string,int>}|null */
++    public static function resolve(string $key): ?array
++    {
++        if (str_starts_with($key, 'p:')) {
++            $p = self::PRESETS[substr($key, 2)] ?? null;
++
++            return $p ? $p + ['instructions' => null, 'medium' => null] : null;
++        }
++        if (str_starts_with($key, 'f:') && ctype_digit(substr($key, 2))) {
++            $f = \App\Models\PaperFormat::find((int) substr($key, 2));
++
++            return $f ? ['name' => $f->name, 'exam_title' => $f->exam_title, 'duration' => $f->duration,
++                'instructions' => $f->instructions, 'medium' => $f->medium, 'counts' => (array) $f->counts] : null;
++        }
++
++        return null;
++    }
++}
+diff --git a/database/migrations/2026_11_30_100000_create_paper_formats_table.php b/database/migrations/2026_11_30_100000_create_paper_formats_table.php
+new file mode 100644
+index 0000000..a3e2157
+--- /dev/null
++++ b/database/migrations/2026_11_30_100000_create_paper_formats_table.php
+@@ -0,0 +1,31 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        if (Schema::hasTable('paper_formats')) {
++            return;
++        }
++        Schema::create('paper_formats', function (Blueprint $table) {
++            $table->id();
++            $table->string('name', 100);
++            $table->unsignedBigInteger('created_by')->nullable()->index();
++            $table->string('exam_title', 150)->default('Monthly Test');
++            $table->string('duration', 50)->default('1 Hour');
++            $table->string('medium', 10)->nullable();
++            $table->text('instructions')->nullable();
++            $table->json('counts');
++            $table->timestamps();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('paper_formats');
++    }
++};
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+index 99db442..1ea7a47 100644
+--- a/resources/views/papers/index.blade.php
++++ b/resources/views/papers/index.blade.php
+@@ -41,6 +41,92 @@
+     @endif
+ 
+     <!-- 1. Auto Generate Paper -->
++        <!-- 0. Easy way -->
++    <div class="card" style="border-color:#075C42">
++        <h2>Naya paper: aasaan tareeqa</h2>
++        <p style="font-size:13px;margin-top:0">Sirf class, subject aur format chunen, baaqi sab khud ho jayega. Sawal bank se mil kar aate hain.</p>
++        <form method="POST" action="{{ route('papers.quick') }}">
++            @csrf
++            <div class="grid">
++                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
++                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" placeholder="bank wala subject chunen" required></div>
++                <div><label>Format (kitne sawal)</label>
++                    <select name="format" required>
++                        <optgroup label="Tayyar formats">
++                            @foreach(\App\Support\PaperFormats::PRESETS as $k => $p)
++                                <option value="p:{{ $k }}" @selected(old('format') === 'p:'.$k)>{{ $p['name'] }}: {{ \App\Support\PaperFormats::describe($p['counts']) }}</option>
++                            @endforeach
++                        </optgroup>
++                        @if($formats->isNotEmpty())
++                            <optgroup label="Hamare save kiye huye formats">
++                                @foreach($formats as $f)
++                                    <option value="f:{{ $f->id }}" @selected(old('format') === 'f:'.$f->id)>{{ $f->name }}: {{ $f->summary() }}</option>
++                                @endforeach
++                            </optgroup>
++                        @endif
++                    </select></div>
++                <div><label>Paper ki zaban</label>
++                    <select name="medium">
++                        <option value="auto">Khud (subject se)</option>
++                        <option value="sindhi">Sindhi</option>
++                        <option value="urdu">Urdu</option>
++                        <option value="english">English</option>
++                    </select></div>
++                <div><label>Tareekh (optional)</label><input type="date" name="exam_date" value="{{ old('exam_date') }}"></div>
++                <div><label>Kitne sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
++            </div>
++            <button type="submit">Paper banayen</button>
++        </form>
++    </div>
++
++    <!-- 0b. Saved formats -->
++    <div class="card">
++        <h2>Formats aur purane papers</h2>
++        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper neeche "Bohat saare sawal" mein daalen aur "Format bhi save karen" mein naam likhen, to uski shakal ka format ban jayega. Ya kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
++        <table>
++            <thead><tr><th>Naam</th><th>Sawal</th><th>Time</th><th></th></tr></thead>
++            <tbody>
++                @forelse($formats as $f)
++                    <tr>
++                        <td>{{ $f->name }}</td>
++                        <td>{{ $f->summary() }}</td>
++                        <td>{{ $f->duration }}</td>
++                        <td>
++                            @if(auth()->user()->role === 'admin' || (int) $f->created_by === (int) auth()->id())
++                                <form method="POST" action="{{ route('papers.formats.destroy', $f->id) }}" onsubmit="return confirm('Ye format hata den?')" style="margin:0">
++                                    @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">Hatayen</button>
++                                </form>
++                            @endif
++                        </td>
++                    </tr>
++                @empty
++                    <tr><td colspan="4">Abhi koi apna format save nahi. Upar ke tayyar formats istemal karen.</td></tr>
++                @endforelse
++            </tbody>
++        </table>
++        <details style="margin-top:10px">
++            <summary><b>+ Naya format haath se banayen</b></summary>
++            <form method="POST" action="{{ route('papers.formats.store') }}" style="margin-top:8px">
++                @csrf
++                <div class="grid">
++                    <div><label>Format ka naam</label><input type="text" name="name" required maxlength="100" placeholder="Jaise: Mid Term VII"></div>
++                    <div><label>Exam title</label><input type="text" name="exam_title" value="Mid Term Examination" required></div>
++                    <div><label>Time</label><input type="text" name="duration" value="1 Hour" required></div>
++                    <div><label>Zaban</label><select name="medium"><option value="">Khud (subject se)</option><option value="sindhi">Sindhi</option><option value="urdu">Urdu</option><option value="english">English</option></select></div>
++                    <div><label>MCQ</label><input type="number" min="0" max="60" name="mcq_count" value="0"></div>
++                    <div><label>Fill in blank</label><input type="number" min="0" max="60" name="fill_blank_count" value="0"></div>
++                    <div><label>True / False</label><input type="number" min="0" max="60" name="true_false_count" value="0"></div>
++                    <div><label>Short</label><input type="number" min="0" max="60" name="short_count" value="0"></div>
++                    <div><label>Long</label><input type="number" min="0" max="60" name="long_count" value="0"></div>
++                </div>
++                <div style="margin-top:8px"><label>Hidayat (optional)</label><input type="text" name="instructions"></div>
++                <button type="submit">Format save karen</button>
++            </form>
++        </details>
++    </div>
++
++    <details style="margin-bottom:18px">
++    <summary style="cursor:pointer;margin-bottom:8px"><b>Zyada options (purana tafseeli tareeqa)</b></summary>
+     <div class="card">
+         <h2>1. Generate Auto Paper</h2>
+         <form method="POST" action="{{ route('papers.generate') }}">
+@@ -123,6 +209,7 @@
+             <button type="submit">Generate & Preview Paper</button>
+         </form>
+     </div>
++    </details>
+ 
+     <!-- 2. Add Question to Bank -->
+     <div class="card">
+@@ -242,6 +329,7 @@
+                 <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option><option value="fill_blank" @selected(old('written_type') === 'fill_blank')>Fill in the Blank</option><option value="true_false" @selected(old('written_type') === 'true_false')>True / False</option></select></div>
+                 <div><label>Likhe huye sawal ke marks</label><input type="number" step="0.5" name="marks" value="2" required></div>
+             </div>
++            <div style="margin-top:10px;"><label>Format bhi save karen (optional): naam likhen, jaise "Purana Annual VII"</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}"></div>
+             <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required>{{ session('draft_text', old('text')) }}</textarea></div>
+             <button type="submit">Import karen</button>
+         </form>
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index c6aae69..c7d81ab 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -41,7 +41,14 @@
+         </a>
+         <a href="{{ route('papers.index') }}" class="btn">Back to Paper Generator</a>
+         <a href="{{ url('/') }}" class="btn">Home</a>
++        <form method="POST" action="{{ route('papers.format.save', $paper->id) }}" style="display:flex;gap:6px;margin:0">
++            @csrf
++            <input type="text" name="name" placeholder="Is paper ka format naam" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px">
++            <button type="submit" class="btn">Format save karen</button>
++        </form>
+     </div>
++    @if(session('success'))<div class="no-print" style="background:#dcfce7;border:1px solid #16a34a;padding:8px 12px;border-radius:6px;font-family:system-ui,sans-serif">{{ session('success') }}</div>@endif
++    @if($errors->any())<div class="no-print" style="background:#fee2e2;border:1px solid #dc2626;padding:8px 12px;border-radius:6px;font-family:system-ui,sans-serif">{{ $errors->first() }}</div>@endif
+ 
+     <div class="paper-header">
+         <div class="school-title">{{ $L['school'] }}</div>
+diff --git a/routes/web.php b/routes/web.php
+index d301032..4eb816e 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -284,6 +284,10 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::post('/papers/questions', [$pg, 'storeQuestion'])->name('papers.questions.store');
+     Route::post('/papers/generate', [$pg, 'generate'])->name('papers.generate');
+     Route::post('/papers/import', [$pg, 'importQuestions'])->name('papers.import');
++    Route::post('/papers/quick', [$pg, 'quick'])->name('papers.quick');
++    Route::post('/papers/formats', [$pg, 'storeFormat'])->name('papers.formats.store');
++    Route::delete('/papers/formats/{format}', [$pg, 'destroyFormat'])->whereNumber('format')->name('papers.formats.destroy');
++    Route::post('/papers/{paper}/format', [$pg, 'saveFormatFromPaper'])->whereNumber('paper')->name('papers.format.save');
+     Route::post('/papers/ai-draft', [$pg, 'aiDraft'])->middleware('throttle:10,1')->name('papers.ai-draft');
+     Route::delete('/papers/questions/{question}', [$pg, 'destroyQuestion'])->whereNumber('question')->name('papers.questions.destroy');
+     Route::delete('/papers/{paper}', [$pg, 'destroyPaper'])->whereNumber('paper')->name('papers.destroy');
+diff --git a/tests/Feature/PaperFormatTest.php b/tests/Feature/PaperFormatTest.php
+new file mode 100644
+index 0000000..f9adefd
+--- /dev/null
++++ b/tests/Feature/PaperFormatTest.php
+@@ -0,0 +1,129 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\GeneratedPaper;
++use App\Models\PaperFormat;
++use App\Models\PaperQuestion;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class PaperFormatTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function user(string $role = 'teacher', ?string $email = null): User
++    {
++        static $n = 0;
++
++        return User::factory()->create(['role' => $role, 'email' => $email ?? 'pf'.(++$n).'@example.com']);
++    }
++
++    private function bank(): void
++    {
++        foreach (['easy', 'medium', 'hard'] as $d) {
++            for ($i = 1; $i <= 4; $i++) {
++                PaperQuestion::create(['class_name' => 'VII', 'subject' => 'English', 'type' => 'mcq', 'difficulty' => $d, 'source' => 'exercise',
++                    'question_text' => "MCQ $d $i", 'options' => ['a' => 'x', 'b' => 'y'], 'correct_answer' => 'a', 'default_marks' => 1]);
++            }
++            for ($i = 1; $i <= 3; $i++) {
++                PaperQuestion::create(['class_name' => 'VII', 'subject' => 'English', 'type' => 'short', 'difficulty' => $d, 'source' => 'exercise',
++                    'question_text' => "Short $d $i", 'default_marks' => 2]);
++            }
++        }
++    }
++
++    public function test_quick_paper_from_a_ready_made_format(): void
++    {
++        $this->bank();
++        $this->actingAs($this->user())->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:class_test'])
++            ->assertRedirect();
++
++        $p = GeneratedPaper::with('items.question')->first();
++        $this->assertNotNull($p);
++        $this->assertSame('Class Test', $p->exam_title);
++        $this->assertSame('30 Minutes', $p->duration);
++        $this->assertSame(10, $p->items->where('question.type', 'mcq')->count());
++        $this->assertSame(3, $p->items->where('question.type', 'short')->count());
++    }
++
++    public function test_quick_paper_needs_login_and_a_known_format(): void
++    {
++        $this->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:monthly'])->assertRedirect();
++        $this->assertSame(0, GeneratedPaper::count());
++
++        $this->actingAs($this->user())->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:nope'])
++            ->assertSessionHasErrors('generate');
++        $this->actingAs($this->user())->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'f:9999'])
++            ->assertSessionHasErrors('generate');
++    }
++
++    public function test_save_format_from_a_made_paper_and_reuse_it(): void
++    {
++        $this->bank();
++        $t = $this->user();
++        $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:class_test']);
++        $p = GeneratedPaper::first();
++
++        $this->actingAs($t)->post("/papers/{$p->id}/format", ['name' => 'Mera Test'])->assertRedirect();
++        $f = PaperFormat::first();
++        $this->assertSame('Mera Test', $f->name);
++        $this->assertSame(['mcq' => 10, 'short' => 3], $f->counts);
++
++        $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'f:'.$f->id])->assertRedirect();
++        $this->assertSame(2, GeneratedPaper::count());
++    }
++
++    public function test_create_format_by_hand_needs_at_least_one_count(): void
++    {
++        $t = $this->user();
++        $this->actingAs($t)->post('/papers/formats', ['name' => 'Empty', 'exam_title' => 'X', 'duration' => '1 Hour'])
++            ->assertSessionHasErrors('format');
++        $this->actingAs($t)->post('/papers/formats', ['name' => 'Mid VII', 'exam_title' => 'Mid Term', 'duration' => '2 Hours', 'mcq_count' => 8, 'long_count' => 2])
++            ->assertRedirect();
++        $this->assertSame(['mcq' => 8, 'long' => 2], PaperFormat::first()->counts);
++    }
++
++    public function test_import_old_paper_can_also_save_its_format(): void
++    {
++        $this->actingAs($this->user())->post('/papers/import', [
++            'class_name' => 'VII', 'subject' => 'English', 'difficulty' => 'medium', 'source' => 'past_paper',
++            'written_type' => 'short', 'marks' => 2, 'format_name' => 'Purana Annual VII',
++            'text' => "Q1?\na) A\nb) B\nc) C\nd) D\nAns: a\n\nQ2?\na) A\nb) B\nc) C\nd) D\nAns: b\n\nDefine noun.\nAns: A name.",
++        ])->assertRedirect();
++
++        $this->assertSame(3, PaperQuestion::where('source', 'past_paper')->count());
++        $f = PaperFormat::first();
++        $this->assertSame('Purana Annual VII', $f->name);
++        $this->assertSame(['mcq' => 2, 'short' => 1], $f->counts);
++    }
++
++    public function test_only_owner_or_admin_can_delete_a_format(): void
++    {
++        $a = $this->user('teacher', 'ta@example.com');
++        $b = $this->user('teacher', 'tb@example.com');
++        $admin = $this->user('admin', 'ad@example.com');
++        $f = PaperFormat::create(['name' => 'F', 'created_by' => $a->id, 'counts' => ['mcq' => 5]]);
++
++        $this->actingAs($b)->delete("/papers/formats/{$f->id}")->assertForbidden();
++        $this->assertNotNull($f->fresh());
++        $this->actingAs($admin)->delete("/papers/formats/{$f->id}")->assertRedirect();
++        $this->assertNull($f->fresh());
++    }
++
++    public function test_page_shows_quick_form_and_formats(): void
++    {
++        PaperFormat::create(['name' => 'Mera Format', 'created_by' => 1, 'counts' => ['mcq' => 4, 'short' => 2]]);
++        $this->actingAs($this->user())->get('/papers')->assertOk()
++            ->assertSee('Naya paper: aasaan tareeqa')->assertSee('Monthly Test')->assertSee('Mera Format')->assertSee('4 MCQ + 2 Short');
++    }
++
++    public function test_print_page_has_the_save_format_box(): void
++    {
++        $this->bank();
++        $t = $this->user();
++        $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:class_test']);
++        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()->assertSee('Format save karen');
++    }
++}
