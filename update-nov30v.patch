@@ -1,0 +1,162 @@
+diff --git a/app/Console/Commands/SeedTerminalDateSheet.php b/app/Console/Commands/SeedTerminalDateSheet.php
+new file mode 100644
+index 0000000..daa1d79
+--- /dev/null
++++ b/app/Console/Commands/SeedTerminalDateSheet.php
+@@ -0,0 +1,53 @@
++<?php
++
++namespace App\Console\Commands;
++
++use Illuminate\Console\Command;
++use Illuminate\Support\Facades\DB;
++
++/** Directorate's rescheduled Terminal Examination 2026-27 time table, Classes VI-VIII (same for all three). */
++class SeedTerminalDateSheet extends Command
++{
++    private const TITLE = 'Terminal Examination 2026-2027';
++
++    protected $signature = 'datesheet:seed-terminal';
++    protected $description = 'Publish the Terminal Examination 2026-27 date sheet for Classes VI, VII and VIII (safe to re-run)';
++
++    public function handle(): int
++    {
++        if (DB::table('date_sheets')->where('title', self::TITLE)->exists()) {
++            $this->info('Pehle se maujood hai.');
++
++            return self::SUCCESS;
++        }
++        $now = now();
++        $id = DB::table('date_sheets')->insertGetId([
++            'title' => self::TITLE,
++            'notes' => 'Rescheduled by Directorate of Schools Education, Hyderabad Region: 07 December 2026 to 15 December 2026.',
++            'published' => true, 'created_at' => $now, 'updated_at' => $now,
++        ]);
++        $am = '9:00 AM to 11:00 AM';
++        $pm = '11:30 AM to 1:30 PM';
++        $rows = [
++            ['2026-12-07', $am, 'English'], ['2026-12-07', $pm, 'Drawing'],
++            ['2026-12-08', $am, 'General Science'], ['2026-12-08', $pm, 'Agriculture / Home Economics'],
++            ['2026-12-09', $am, 'Social Studies'], ['2026-12-09', $pm, 'Arabic'],
++            ['2026-12-10', $am, 'Maths'],
++            ['2026-12-11', $am, 'Islamiyat'],
++            ['2026-12-14', $am, 'M.T'], ['2026-12-14', $pm, 'N.M.T'],
++            ['2026-12-15', $am, 'Computer Education'],
++        ];
++        foreach (['VI', 'VII', 'VIII'] as $c) {
++            foreach ($rows as [$d, $t, $s]) {
++                DB::table('date_sheet_entries')->insert([
++                    'date_sheet_id' => $id, 'class_name' => $c, 'paper_date' => $d, 'subject' => $s,
++                    'time_text' => $t, 'created_at' => $now, 'updated_at' => $now,
++                ]);
++            }
++        }
++
++        $this->info('Date sheet publish ho gayi.');
++
++        return self::SUCCESS;
++    }
++}
+diff --git a/resources/views/pages/date-sheet.blade.php b/resources/views/pages/date-sheet.blade.php
+index fe7f285..4c08c0a 100644
+--- a/resources/views/pages/date-sheet.blade.php
++++ b/resources/views/pages/date-sheet.blade.php
+@@ -20,29 +20,39 @@
+         <div class="lk-card">
+             <div class="lk-title">{{ $sheet->title }}</div>
+             @if ($sheet->notes)<p dir="auto" style="font-size:14px">{{ $sheet->notes }}</p>@endif
+-            @php $by = $sheet->entries->groupBy('class_name'); @endphp
+-            @foreach ($classes as $c)
+-                @continue($class !== null && $class !== $c)
+-                <h3>Class {{ $c }}</h3>
+-                @if (($by[$c] ?? collect())->isEmpty())
+-                    <p style="color:#666">Is class ke papers abhi shamil nahi hue.</p>
+-                @else
+-                    <div style="overflow-x:auto">
+-                    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-                        <tr><th>Tareekh</th><th>Din</th><th>Mazmoon</th><th>Waqt</th></tr>
+-                        @foreach ($by[$c] as $e)
+-                            @php $past = $e->paper_date->toDateString() < $today; @endphp
+-                            <tr style="{{ $past ? 'opacity:.55' : '' }}">
+-                                <td style="white-space:nowrap">{{ $e->paper_date->format('d M Y') }}</td>
+-                                <td>{{ $e->paper_date->format('l') }}</td>
+-                                <td>{{ $e->subject }}@if ($e->note) <small>({{ $e->note }})</small>@endif</td>
+-                                <td>{{ $e->time_text }}</td>
+-                            </tr>
+-                        @endforeach
+-                    </table>
+-                    </div>
+-                @endif
+-            @endforeach
++            @php
++                $show = array_values(array_filter($classes, fn ($c) => $class === null || $class === $c));
++                $by = $sheet->entries->groupBy('class_name');
++                // one row per (date, time); one column per class, merged into "VI-VIII" when every class has the same papers
++                $slots = $sheet->entries->filter(fn ($e) => in_array($e->class_name, $show, true))
++                    ->map(fn ($e) => $e->paper_date->toDateString().'|'.$e->time_text)->unique()->sort()->values();
++                $cell = fn ($c, $slot) => ($by[$c] ?? collect())->first(fn ($e) => $e->paper_date->toDateString().'|'.$e->time_text === $slot);
++                $text = fn ($c, $slot) => ($e = $cell($c, $slot)) ? $e->subject.($e->note ? ' ('.$e->note.')' : '') : '';
++                $same = count($show) > 1 && collect($slots)->every(fn ($sl) => collect($show)->map(fn ($c) => $text($c, $sl))->unique()->count() === 1);
++                $cols = $same ? [implode('-', [$show[0], end($show)]) => $show[0]] : array_combine($show, $show);
++            @endphp
++            @if ($slots->isEmpty())
++                <p style="color:#666">Is class ke papers abhi shamil nahi hue.</p>
++            @else
++                <div style="text-align:center;font-weight:bold;margin:6px 0 10px;text-transform:uppercase">TIME TABLE {{ $sheet->title }}<br>CLASS - {{ implode('-', [$show[0], end($show)]) }}</div>
++                <div style="overflow-x:auto">
++                <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;text-align:center">
++                    <tr><th>Date &amp; Day</th><th>Time</th>@foreach ($cols as $label => $c)<th>{{ $label }}</th>@endforeach</tr>
++                    @php $perDate = $slots->map(fn ($sl) => explode('|', $sl)[0])->countBy(); $printed = []; @endphp
++                    @foreach ($slots as $slot)
++                        @php [$d, $t] = explode('|', $slot); $dt = \Illuminate\Support\Carbon::parse($d); $past = $d < $today; @endphp
++                        <tr style="{{ $past ? 'opacity:.55' : '' }}">
++                            @if (! isset($printed[$d]))
++                                @php $printed[$d] = true; @endphp
++                                <td rowspan="{{ $perDate[$d] }}" style="white-space:nowrap"><b>{{ $dt->format('l') }}</b><br>{{ $dt->format('d-m-Y') }}</td>
++                            @endif
++                            <td>{{ $t }}</td>
++                            @foreach ($cols as $label => $c)<td>{{ $text($c, $slot) }}</td>@endforeach
++                        </tr>
++                    @endforeach
++                </table>
++                </div>
++            @endif
+         </div>
+     @empty
+         <div class="lk-card">Abhi koi date sheet jari nahi hui.</div>
+diff --git a/tests/Feature/TerminalDateSheetSeedTest.php b/tests/Feature/TerminalDateSheetSeedTest.php
+new file mode 100644
+index 0000000..7e428a5
+--- /dev/null
++++ b/tests/Feature/TerminalDateSheetSeedTest.php
+@@ -0,0 +1,30 @@
++<?php
++
++namespace Tests\Feature;
++
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class TerminalDateSheetSeedTest extends TestCase
++{
++    use RefreshDatabase;
++
++    public function test_terminal_sheet_is_seeded_and_shown_as_one_vi_viii_grid(): void
++    {
++        $this->artisan('datesheet:seed-terminal')->assertSuccessful();
++        $this->artisan('datesheet:seed-terminal')->assertSuccessful(); // re-run is harmless
++        $this->assertSame(33, \App\Models\DateSheetEntry::count());
++
++        $this->get('/date-sheet')->assertOk()
++            ->assertSee('Date &amp; Day', false)->assertSee('VI-VIII')
++            ->assertSee('07-12-2026')->assertSee('Monday')->assertSee('Drawing')
++            ->assertSee('Agriculture / Home Economics')->assertSee('Computer Education')
++            ->assertSee('11:30 AM to 1:30 PM')->assertDontSee('Physics');
++    }
++
++    public function test_single_class_filter_still_works(): void
++    {
++        $this->artisan('datesheet:seed-terminal');
++        $this->get('/date-sheet?class=VII')->assertOk()->assertSee('CLASS - VII')->assertSee('Arabic');
++    }
++}
