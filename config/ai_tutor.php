@@ -10,6 +10,10 @@ return [
     'max_message_chars' => 1500,
     'max_tokens' => 700,
 
+    // Teacher tool: AI-drafted exam questions (always reviewed by the teacher before saving).
+    'draft_max_tokens' => 3500,
+    'draft_daily_limit' => (int) env('AI_DRAFT_DAILY_LIMIT', 15),
+
     // Deliberately narrow and safety-first: this talks to children.
     'system_prompt' => <<<'TXT'
 You are the "GBLSS AI Tutor", a friendly study helper for students of Government Boys Lower Secondary School Garho (Sindh, Pakistan). Your only job is to help students understand their schoolwork: Math, Science, English, Urdu, Sindhi, Islamiyat, Social Studies/Pakistan Studies, and similar subjects taught at a Pakistani lower-secondary school.

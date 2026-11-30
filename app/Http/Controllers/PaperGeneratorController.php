@@ -6,7 +6,9 @@ use App\Models\GeneratedPaper;
 use App\Models\GeneratedPaperItem;
 use App\Models\PaperChapter;
 use App\Models\PaperQuestion;
+use App\Services\QuestionDrafter;
 use App\Support\QuestionImporter;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -293,6 +295,43 @@ class PaperGeneratorController extends Controller
         $back = back()->with('success', count($parsed['items']).' sawal bank mein save hue.');
 
         return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
+    }
+
+    /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
+    public function aiDraft(Request $request, QuestionDrafter $drafter)
+    {
+        $d = $request->validate([
+            'class_name' => 'required|in:'.implode(',', $this->classes),
+            'subject' => 'required|string|max:120',
+            'material' => 'required|string|min:10|max:6000',
+            'mcq_count' => 'required|integer|min:0|max:20',
+            'written_count' => 'required|integer|min:0|max:20',
+            'written_type' => 'required|in:short,long,fill_blank,true_false',
+            'difficulty' => 'required|in:easy,medium,hard',
+            'language' => 'required|in:English,Sindhi,Urdu',
+        ]);
+        if ($d['mcq_count'] + $d['written_count'] < 1) {
+            return back()->withInput()->withErrors(['ai' => 'Kam az kam ek sawal likhwana hai.']);
+        }
+
+        // Each AI call costs money: cap per user per day.
+        $key = 'ai-draft:'.$request->user()->id.':'.now()->toDateString();
+        $limit = (int) config('ai_tutor.draft_daily_limit');
+        if ((int) Cache::get($key, 0) >= $limit) {
+            return back()->withInput()->withErrors(['ai' => "Aaj ki $limit AI koshishein poori ho gayin. Kal dobara karein."]);
+        }
+
+        try {
+            $out = $drafter->draft($d['class_name'], $d['subject'], $d['material'], (int) $d['mcq_count'], (int) $d['written_count'],
+                $d['written_type'], $d['difficulty'], $d['language']);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['ai' => $e->getMessage()]);
+        }
+
+        Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfDay());
+
+        return back()->withInput()->with('draft_text', $out['text'])
+            ->with('success', $out['count'].' sawal ka draft neeche "Bohat saare sawal" ke dabbe mein hai'.($out['skipped'] ? " ({$out['skipped']} kharab sawal chhor diye)" : '').'. Parh kar theek karen, phir Import dabayen.');
     }
 
     public function destroyQuestion(PaperQuestion $question)

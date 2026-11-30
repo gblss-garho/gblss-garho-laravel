@@ -194,6 +194,26 @@
         </form>
     </div>
 
+    <!-- 2a. AI draft -->
+    <div class="card">
+        <h2>2a. AI se sawal ka draft</h2>
+        <p style="font-size:13px">Chapter ka matn ya topic likhen; AI sawal ka draft banayegi aur neeche "Bohat saare sawal" ke dabbe mein rakh degi. AI ghalti kar sakti hai, is liye <b>har sawal aur jawab khud parh kar</b> theek karen, phir Import dabayen.</p>
+        <form method="POST" action="{{ route('papers.ai-draft') }}">
+            @csrf
+            <div class="grid">
+                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
+                <div><label>Zaban</label><select name="language">@foreach(['English','Sindhi','Urdu'] as $l)<option value="{{ $l }}" @selected(old('language') === $l)>{{ $l }}</option>@endforeach</select></div>
+                <div><label>Difficulty</label><select name="difficulty"><option value="easy" @selected(old('difficulty') === 'easy')>Easy</option><option value="medium" @selected(old('difficulty', 'medium') === 'medium')>Medium</option><option value="hard" @selected(old('difficulty') === 'hard')>Hard</option></select></div>
+                <div><label>MCQ kitne</label><input type="number" min="0" max="20" name="mcq_count" value="{{ old('mcq_count', 5) }}"></div>
+                <div><label>Likhe huye kitne</label><input type="number" min="0" max="20" name="written_count" value="{{ old('written_count', 3) }}"></div>
+                <div><label>Likhe huye ki qisam</label><select name="written_type">@foreach(['short' => 'Short', 'long' => 'Long', 'fill_blank' => 'Fill in the Blank', 'true_false' => 'True / False'] as $k => $l)<option value="{{ $k }}" @selected(old('written_type') === $k)>{{ $l }}</option>@endforeach</select></div>
+            </div>
+            <div style="margin-top:10px;"><label>Topic ya chapter ka matn</label><textarea name="material" rows="6" dir="auto" required>{{ old('material') }}</textarea></div>
+            <button type="submit">Draft banayen</button>
+        </form>
+    </div>
+
     <!-- 2b. Bulk import -->
     <div class="card">
         <h2>2b. Bohat saare sawal ek saath daalen</h2>
@@ -201,18 +221,18 @@
         <form method="POST" action="{{ route('papers.import') }}">
             @csrf
             <div class="grid">
-                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach</select></div>
-                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" required></div>
+                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
                 <div><label>Chapter (Optional)</label>
                     <select name="paper_chapter_id"><option value="">-- None --</option>
                         @foreach($chapters as $ch)<option value="{{ $ch->id }}">{{ $ch->class_name }} - {{ $ch->subject }} (Ch {{ $ch->chapter_number }}: {{ $ch->title }})</option>@endforeach
                     </select></div>
-                <div><label>Difficulty</label><select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
+                <div><label>Difficulty</label><select name="difficulty"><option value="easy" @selected(old('difficulty') === 'easy')>Easy</option><option value="medium" @selected(old('difficulty', 'medium') === 'medium')>Medium</option><option value="hard" @selected(old('difficulty') === 'hard')>Hard</option></select></div>
                 <div><label>Source</label><select name="source"><option value="exercise">Exercise</option><option value="past_paper">Past Paper</option><option value="additional">Additional</option></select></div>
-                <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short">Short</option><option value="long">Long</option><option value="fill_blank">Fill in the Blank</option><option value="true_false">True / False</option></select></div>
+                <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option><option value="fill_blank" @selected(old('written_type') === 'fill_blank')>Fill in the Blank</option><option value="true_false" @selected(old('written_type') === 'true_false')>True / False</option></select></div>
                 <div><label>Likhe huye sawal ke marks</label><input type="number" step="0.5" name="marks" value="2" required></div>
             </div>
-            <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required></textarea></div>
+            <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required>{{ session('draft_text', old('text')) }}</textarea></div>
             <button type="submit">Import karen</button>
         </form>
     </div>
