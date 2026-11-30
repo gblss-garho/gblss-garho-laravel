@@ -56,6 +56,13 @@
         </form>
     </div>
 
+    <div class="lk-card">
+        <div class="lk-title">Time table ka nazara (jaisa website par dikhega)</div>
+        @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => null, 'today' => now('Asia/Karachi')->toDateString()])
+    </div>
+
+    <details style="margin-top:12px">
+    <summary style="cursor:pointer"><b>Class ke hisab se papers (hatane ke liye)</b></summary>
     @foreach ($classes as $c)
         <h3>Class {{ $c }}</h3>
         <div style="overflow-x:auto">
@@ -77,6 +84,7 @@
         </table>
         </div>
     @endforeach
+    </details>
 
     <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('Poori date sheet hamesha ke liye delete hogi. Pakka?')" style="margin-top:16px">
         @csrf @method('DELETE')

@@ -79,10 +79,27 @@
         </form>
     </div>
 
+    <!-- 0a. Purana paper upload -->
+    <div class="card" style="border:2px solid #0f766e">
+        <h2>Purana paper upload karen</h2>
+        <p style="font-size:13px;margin-top:0">Purane paper ki Word (.docx) ya .txt file den (ya neeche matn paste karen). Sawal bank mein chale jayenge aur us paper ki shakal (kis qisam ke kitne sawal, time) ka <b>format</b> khud ban jayega. Phir upar "Naya paper" mein wo format chun kar usi shakal ka naya paper banayen.</p>
+        <form method="POST" action="{{ route('papers.pastpaper') }}" enctype="multipart/form-data">
+            @csrf
+            <div class="grid">
+                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
+                <div><label>Format ka naam (optional)</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}" placeholder="Jaise: Annual 2025 VII"></div>
+                <div><label>Paper ki file (.docx / .txt)</label><input type="file" name="paper_file" accept=".docx,.txt"></div>
+            </div>
+            <div style="margin-top:10px"><label>Ya paper ka matn yahan paste karen</label><textarea name="text" rows="5" dir="auto">{{ old('text') }}</textarea></div>
+            <button type="submit">Paper add karen</button>
+        </form>
+    </div>
+
     <!-- 0b. Saved formats -->
     <div class="card">
         <h2>Formats aur purane papers</h2>
-        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper neeche "Bohat saare sawal" mein daalen aur "Format bhi save karen" mein naam likhen, to uski shakal ka format ban jayega. Ya kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
+        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper upar "Purana paper upload karen" se daalen to uska format khud ban jata hai. Kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
         <table>
             <thead><tr><th>Naam</th><th>Sawal</th><th>Time</th><th></th></tr></thead>
             <tbody>

@@ -8,6 +8,7 @@ use App\Models\PaperChapter;
 use App\Models\PaperFormat;
 use App\Models\PaperQuestion;
 use App\Support\PaperFormats;
+use App\Support\PastPaperReader;
 use App\Services\QuestionDrafter;
 use App\Support\QuestionImporter;
 use Illuminate\Support\Facades\Cache;
@@ -420,6 +421,64 @@ class PaperGeneratorController extends Controller
         $back = back()->with('success', $msg);
 
         return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
+    }
+
+    /** Old paper (file or pasted text) -> questions in the bank + a format of the same shape. */
+    public function importPastPaper(Request $request)
+    {
+        $d = $request->validate([
+            'class_name' => 'required|in:'.implode(',', $this->classes),
+            'subject' => 'required|string|max:120',
+            'format_name' => 'nullable|string|max:100',
+            'paper_file' => 'nullable|file|mimes:txt,docx|max:3072',
+            'text' => 'nullable|string|max:60000',
+        ]);
+        $text = (string) ($d['text'] ?? '');
+        if ($request->hasFile('paper_file')) {
+            $read = PastPaperReader::textFrom($request->file('paper_file'));
+            if ($read === null) {
+                return back()->withInput()->withErrors(['past' => 'File padhi nahi gayi. Word (.docx) ya .txt file den, ya paper ka matn neeche paste karen.']);
+            }
+            $text = $read;
+        }
+        if (trim($text) === '') {
+            return back()->withInput()->withErrors(['past' => 'Paper ki file den ya uska matn paste karen.']);
+        }
+
+        $parsed = PastPaperReader::parse($text);
+        if (! $parsed['items']) {
+            return back()->withInput()->withErrors(['past' => $parsed['errors'][0]]);
+        }
+        if (count($parsed['items']) > 200) {
+            return back()->withInput()->withErrors(['past' => 'Ek baar mein 200 se zyada sawal nahi.']);
+        }
+
+        $subject = trim($d['subject']);
+        $counts = [];
+        foreach ($parsed['items'] as $it) {
+            $isMcq = $it['type'] === 'mcq';
+            $opts = null;
+            if ($isMcq) {
+                $opts = [];
+                foreach ($it['options'] as $i => $o) {
+                    $opts[chr(97 + $i)] = $o;
+                }
+            }
+            PaperQuestion::create([
+                'class_name' => $d['class_name'], 'subject' => $subject, 'type' => $it['type'], 'difficulty' => 'medium',
+                'source' => 'past_paper', 'question_text' => $it['text'], 'options' => $opts, 'correct_answer' => null,
+                'default_marks' => $it['marks'],
+            ]);
+            $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
+        }
+
+        $name = trim((string) ($d['format_name'] ?? '')) ?: 'Purana paper - '.$subject.' '.$d['class_name'];
+        $format = PaperFormat::create([
+            'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $name,
+            'duration' => PastPaperReader::duration($text) ?? '1 Hour', 'counts' => $counts,
+        ]);
+
+        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein ye format chun kar paper banayen. MCQ ka sahi jawab bank mein khud lagana hoga.');
     }
 
     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */

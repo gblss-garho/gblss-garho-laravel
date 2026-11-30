@@ -284,6 +284,7 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::post('/papers/questions', [$pg, 'storeQuestion'])->name('papers.questions.store');
     Route::post('/papers/generate', [$pg, 'generate'])->name('papers.generate');
     Route::post('/papers/import', [$pg, 'importQuestions'])->name('papers.import');
+    Route::post('/papers/past-paper', [$pg, 'importPastPaper'])->name('papers.pastpaper');
     Route::post('/papers/quick', [$pg, 'quick'])->name('papers.quick');
     Route::post('/papers/formats', [$pg, 'storeFormat'])->name('papers.formats.store');
     Route::delete('/papers/formats/{format}', [$pg, 'destroyFormat'])->whereNumber('format')->name('papers.formats.destroy');
