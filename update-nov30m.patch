@@ -1,0 +1,592 @@
+diff --git a/resources/views/pages/home.blade.php b/resources/views/pages/home.blade.php
+index 1867045..f9f9bbb 100644
+--- a/resources/views/pages/home.blade.php
++++ b/resources/views/pages/home.blade.php
+@@ -160,11 +160,7 @@
+     <div class="hm-label">DIGITAL SCHOOL</div>
+     <h2 style="font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif;font-size:28px;font-weight:800;color:#075C42;margin:4px 0 0">A School Powered by Technology</h2>
+     <p style="color:#66736D;font-size:14px;max-width:650px">A complete digital school experience — connecting teachers, students and parents through practical tools.</p>
+-    <div class="hm-mod" style="margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;">
+-  <a class="hm-m" href="{{ route('papers.index') }}"><i>📝</i><span>Auto Paper</span></a>
+-  <a class="hm-m" href="{{ route('results.index') }}"><i>📊</i><span>Marks & Gazette</span></a>
+-</div>
+-<div class="hm-mod">
++    <div class="hm-mod">
+         <a class="hm-m" href="{{ route('go', 'attendance', false) }}"><i class="g">✓</i>Smart Attendance</a>
+         <a class="hm-m" href="{{ route('go', 'register', false) }}"><i>👥</i>Student Register</a>
+         <a class="hm-m" href="{{ route('go', 'homework', false) }}"><i>📚</i>E-Homework</a>
+diff --git a/resources/views/pages/staff.blade.php b/resources/views/pages/staff.blade.php
+index 6702884..b247aef 100644
+--- a/resources/views/pages/staff.blade.php
++++ b/resources/views/pages/staff.blade.php
+@@ -5,12 +5,7 @@
+ @section('content')
+     <h1>Hamara Staff ({{ count($teachers) }})</h1>
+     <p class="sd sd-note">اسان جا تجربيڪار استاد.</p>
+-    <div class="card" style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;">
+-  <a href="{{ route('papers.index') }}" class="btn" style="padding:10px 14px;background:#075C42;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Auto Paper Generator</a>
+-  <a href="{{ route('results.index') }}" class="btn" style="padding:10px 14px;background:#0f766e;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Results & Gazette</a>
+-  <a href="{{ route('results.gazette') }}" class="btn" style="padding:10px 14px;background:#334155;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Print Gazette</a>
+-</div>
+-<div class="grid">
++    <div class="grid">
+         @foreach ($teachers as $t)
+             <div class="card flex">
+                 @if (!empty($t->photo_url))
+diff --git a/resources/views/results/public.blade.php b/resources/views/results/public.blade.php
+deleted file mode 100644
+index 8b4fedc..0000000
+--- a/resources/views/results/public.blade.php
++++ /dev/null
+@@ -1,63 +0,0 @@
+-<!DOCTYPE html>
+-<html lang="en">
+-<head>
+-    <meta charset="UTF-8">
+-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+-    <title>Check Result - GBLSS Garho</title>
+-    <style>
+-        body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+-        .container { max-width: 780px; margin: auto; }
+-        .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+-        input { padding: 9px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 14px; }
+-        button { padding: 9px 16px; background: #0f766e; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+-        th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+-        th { background: #f1f5f9; }
+-    </style>
+-</head>
+-<body>
+-<div class="container">
+-    <div class="card">
+-        <h2>GBLSS Garho (SEMIS 404030082) — Student Result</h2>
+-        <form method="GET" action="{{ route('public.results') }}" style="display:flex; gap:8px; flex-wrap:wrap;">
+-            <input type="text" name="gr_number" value="{{ $gr }}" placeholder="Enter GR Number" required>
+-            <button type="submit">Search Result</button>
+-        </form>
+-    </div>
+-
+-    @if($gr !== '')
+-        <div class="card">
+-            @if($student)
+-                <div><strong>Name:</strong> {{ $student->name }} | <strong>Father:</strong> {{ $student->father_name ?? '-' }} | <strong>Class:</strong> {{ $student->class }}</div>
+-                @if($results->isNotEmpty())
+-                    <table>
+-                        <thead>
+-                            <tr>
+-                                <th>Academic Year</th>
+-                                <th>Exam</th>
+-                                <th>Subject</th>
+-                                <th>Score</th>
+-                            </tr>
+-                        </thead>
+-                        <tbody>
+-                            @foreach($results as $r)
+-                                <tr>
+-                                    <td>{{ $r->academic_year }}</td>
+-                                    <td>{{ $r->exam_type }}</td>
+-                                    <td>{{ $r->subject }}</td>
+-                                    <td>{{ rtrim(rtrim((string)$r->score, '0'), '.') }}</td>
+-                                </tr>
+-                            @endforeach
+-                        </tbody>
+-                    </table>
+-                @else
+-                    <p style="margin-top:10px;">No result records found yet.</p>
+-                @endif
+-            @else
+-                <p>No student found with GR Number "{{ $gr }}".</p>
+-            @endif
+-        </div>
+-    @endif
+-</div>
+-</body>
+-</html>
+diff --git a/routes/web.php b/routes/web.php
+index 6dcf7d7..b0f339e 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -276,37 +276,18 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     });
+ });
+ 
+-// Paper Bank & Auto Paper Generator
+-Route::get('/papers', [\App\Http\Controllers\PaperGeneratorController::class, 'index'])->name('papers.index');
+-Route::post('/papers/chapters', [\App\Http\Controllers\PaperGeneratorController::class, 'storeChapter'])->name('papers.chapters.store');
+-Route::post('/papers/questions', [\App\Http\Controllers\PaperGeneratorController::class, 'storeQuestion'])->name('papers.questions.store');
+-Route::post('/papers/generate', [\App\Http\Controllers\PaperGeneratorController::class, 'generate'])->name('papers.generate');
+-Route::get('/papers/{paper}/print', [\App\Http\Controllers\PaperGeneratorController::class, 'printView'])->name('papers.print');
+-
+-// Results & Class Gazette
+-Route::get('/results', [\App\Http\Controllers\ResultsController::class, 'index'])->name('results.index');
+-Route::post('/results/marks', [\App\Http\Controllers\ResultsController::class, 'saveMarks'])->name('results.marks.save');
+-Route::get('/results/gazette', [\App\Http\Controllers\ResultsController::class, 'printGazette'])->name('results.gazette');
+-
+-// Public Result Lookup Route (for home/portal links)
+-Route::get('/result-check', function (\Illuminate\Http\Request $request) {
+-    $gr = trim((string) $request->get('gr_number', ''));
+-    $student = null;
+-    $results = collect();
+-
+-    if ($gr !== '') {
+-        $student = \Illuminate\Support\Facades\DB::table('students')
+-            ->where('gr_number', $gr)
+-            ->first();
+-
+-        if ($student) {
+-            $results = \Illuminate\Support\Facades\DB::table('student_results')
+-                ->where('student_id', $student->id)
+-                ->orderByDesc('academic_year')
+-                ->orderBy('subject')
+-                ->get();
+-        }
+-    }
+-
+-    return view('results.public', compact('gr', 'student', 'results'));
+-})->name('public.results');
++// Paper Bank, Auto Paper Generator and marks entry / class gazette: staff only.
++Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
++    $pg = \App\Http\Controllers\PaperGeneratorController::class;
++    Route::get('/papers', [$pg, 'index'])->name('papers.index');
++    Route::post('/papers/chapters', [$pg, 'storeChapter'])->name('papers.chapters.store');
++    Route::post('/papers/questions', [$pg, 'storeQuestion'])->name('papers.questions.store');
++    Route::post('/papers/generate', [$pg, 'generate'])->name('papers.generate');
++    Route::get('/papers/{paper}/print', [$pg, 'printView'])->whereNumber('paper')->name('papers.print');
++
++    // Not under /results: that address belongs to the public result page.
++    $rc = \App\Http\Controllers\ResultsController::class;
++    Route::get('/marks-entry', [$rc, 'index'])->name('results.index');
++    Route::post('/marks-entry/save', [$rc, 'saveMarks'])->name('results.marks.save');
++    Route::get('/marks-entry/gazette', [$rc, 'printGazette'])->name('results.gazette');
++});
+diff --git a/tests/Feature/StaffToolsAccessTest.php b/tests/Feature/StaffToolsAccessTest.php
+new file mode 100644
+index 0000000..c1cd71f
+--- /dev/null
++++ b/tests/Feature/StaffToolsAccessTest.php
+@@ -0,0 +1,36 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class StaffToolsAccessTest extends TestCase
++{
++    use RefreshDatabase;
++
++    public function test_paper_and_marks_tools_are_not_open_to_the_public(): void
++    {
++        foreach (['/papers', '/marks-entry', '/marks-entry/gazette'] as $url) {
++            $this->get($url)->assertRedirect();
++        }
++        $this->post('/marks-entry/save', ['class' => 'VI'])->assertRedirect();
++        $this->post('/papers/questions', [])->assertRedirect();
++        $this->post('/papers/generate', [])->assertRedirect();
++    }
++
++    public function test_parents_cannot_open_them_but_staff_can(): void
++    {
++        $this->actingAs(User::factory()->create(['role' => 'parent', 'email' => 'p@example.com']))
++            ->get('/papers')->assertForbidden();
++        $this->actingAs(User::factory()->create(['role' => 'teacher', 'email' => 't@example.com']))
++            ->get('/papers')->assertOk();
++    }
++
++    public function test_public_results_page_is_still_the_original(): void
++    {
++        $this->get('/results')->assertOk();
++        $this->assertSame('/results', route('public.results', [], false));
++    }
++}
+diff --git a/ting('students'); b/ting('students');
+deleted file mode 100644
+index 8d95983..0000000
+--- a/ting('students');
++++ /dev/null
+@@ -1,383 +0,0 @@
+-
+-                   SSUUMMMMAARRYY OOFF LLEESSSS CCOOMMMMAANNDDSS
+-
+-      Commands marked with * may be preceded by a number, _N.
+-      Notes in parentheses indicate the behavior if _N is given.
+-      A key preceded by a caret indicates the Ctrl key; thus ^K is ctrl-K.
+-
+-  h  H                 Display this help.
+-  q  :q  Q  :Q  ZZ     Exit.
+- ---------------------------------------------------------------------------
+-
+-                           MMOOVVIINNGG
+-
+-  e  ^E  j  ^N  CR  *  Forward  one line   (or _N lines).
+-  y  ^Y  k  ^K  ^P  *  Backward one line   (or _N lines).
+-  J                 *  Forward  one line, but don't stop at end-of-file.
+-  K  Y              *  Backward one line, but don't stop at beginning-of-file.
+-  ESC-j             *  Forward  one file line (or _N file lines).
+-  ESC-k             *  Backward one file line (or _N file lines).
+-  f  ^F  ^V  SPACE  *  Forward  one window (or _N lines).
+-  b  ^B  ESC-v      *  Backward one window (or _N lines).
+-  z                 *  Forward  one window (and set window to _N).
+-  w                 *  Backward one window (and set window to _N).
+-  ESC-SPACE         *  Forward  one window, but don't stop at end-of-file.
+-  ESC-b             *  Backward one window, but don't stop at beginning-of-file.
+-  d  ^D             *  Forward  one half-window (and set half-window to _N).
+-  u  ^U             *  Backward one half-window (and set half-window to _N).
+-  ESC-)  RightArrow *  Right one half screen width (or _N positions).
+-  ESC-(  LeftArrow  *  Left  one half screen width (or _N positions).
+-  ESC-]  ESC-RArrow *  Right like ESC-) but stop at longest line.
+-  ESC-}  ^RightArrow   Right to last column displayed.
+-  ESC-{  ^LeftArrow    Left  to first column.
+-  F                    Forward forever; like "tail -f".
+-  ESC-F                Like F but stop when search pattern is found.
+-  ESC-f                Like F but ring the bell when search pattern is found.
+-  r  ^R  ^L            Repaint screen.
+-  R                    Repaint screen, discarding buffered input.
+-        ---------------------------------------------------
+-        Default "window" is the screen height.
+-        Default "half-window" is half of the screen height.
+- ---------------------------------------------------------------------------
+-
+-                          SSEEAARRCCHHIINNGG
+-
+-  /_p_a_t_t_e_r_n          *  Search forward for (_N-th) matching line.
+-  ?_p_a_t_t_e_r_n          *  Search backward for (_N-th) matching line.
+-  n                 *  Repeat previous search (for _N-th occurrence).
+-  N                 *  Repeat previous search in reverse direction.
+-  ESC-n             *  Repeat previous search, spanning files.
+-  ESC-N             *  Repeat previous search, reverse dir. & spanning files.
+-  ^O^N  ^On         *  Search forward for (_N-th) OSC8 hyperlink.
+-  ^O^P  ^Op         *  Search backward for (_N-th) OSC8 hyperlink.
+-  ^O^L  ^Ol            Jump to the currently selected OSC8 hyperlink.
+-  ESC-u                Undo (toggle) search highlighting.
+-  ESC-U                Clear search highlighting.
+-  &_p_a_t_t_e_r_n          *  Display only matching lines.
+-        ---------------------------------------------------
+-        Search is case-sensitive unless changed with -i or -I.
+-        A search pattern may begin with one or more of:
+-        ^N or !  Search for NON-matching lines.
+-        ^E or *  Search multiple files (pass thru END OF FILE).
+-        ^F or @  Start search at FIRST file (for /) or last file (for ?).
+-        ^K       Highlight matches, but don't move (KEEP position).
+-        ^R       Don't use REGULAR EXPRESSIONS.
+-        ^S _n     Search for match in _n-th parenthesized subpattern.
+-        ^W       WRAP search if no match found.
+-        ^L       Enter next character literally into pattern.
+- ---------------------------------------------------------------------------
+-
+-                           JJUUMMPPIINNGG
+-
+-  g  <  ESC-<  HOME *  Go to first line in file (or line _N).
+-  G  >  ESC->  END  *  Go to last line in file (or line _N).
+-  p  %              *  Go to beginning of file (or _N percent into file).
+-  t                 *  Go to the (_N-th) next tag.
+-  T                 *  Go to the (_N-th) previous tag.
+-  {  (  [           *  Find close bracket } ) ].
+-  }  )  ]           *  Find open bracket { ( [.
+-  ESC-^F _<_c_1_> _<_c_2_>  *  Find close bracket _<_c_2_>.
+-  ESC-^B _<_c_1_> _<_c_2_>  *  Find open bracket _<_c_1_>.
+-        ---------------------------------------------------
+-        Each "find close bracket" command goes forward to the close bracket 
+-          matching the (_N-th) open bracket in the top line.
+-        Each "find open bracket" command goes backward to the open bracket 
+-          matching the (_N-th) close bracket in the bottom line.
+-
+-  m_<_l_e_t_t_e_r_>         *  Mark the top line (or line _N) with <letter>.
+-  M_<_l_e_t_t_e_r_>         *  Mark the bottom line (or line _N) with <letter>.
+-  '_<_l_e_t_t_e_r_>         *  Go to a previously marked position (put on position _N).
+-  ''                *  Go to the previous position.
+-  ^X^X              *  Same as '.
+-  ESC-m_<_l_e_t_t_e_r_>        Clear a mark.
+-        ---------------------------------------------------
+-        A mark is any upper-case or lower-case letter.
+-        Certain marks are predefined:
+-             ^  means  beginning of the file
+-             $  means  end of the file
+- ---------------------------------------------------------------------------
+-
+-                        CCHHAANNGGIINNGG FFIILLEESS
+-
+-  :e [_f_i_l_e]            Examine a new file.
+-  ^X^V                 Same as :e.
+-  :n                *  Examine the (_N-th) next file from the command line.
+-  :p                *  Examine the (_N-th) previous file from the command line.
+-  :x                *  Examine the first (or _N-th) file from the command line.
+-  ^O^O                 Open the currently selected OSC8 hyperlink.
+-  :d                   Delete the current file from the command line list.
+-  =  ^G  :f            Print current file name.
+- ---------------------------------------------------------------------------
+-
+-                    MMIISSCCEELLLLAANNEEOOUUSS CCOOMMMMAANNDDSS
+-
+-  -_<_f_l_a_g_>              Toggle a command line option [see OPTIONS below].
+-  --_<_n_a_m_e_>             Toggle a command line option, by name.
+-  __<_f_l_a_g_>              Display the setting of a command line option.
+-  ___<_n_a_m_e_>             Display the setting of an option, by name.
+-  +_c_m_d                 Execute the less cmd each time a new file is examined.
+-
+-  !_c_o_m_m_a_n_d             Execute the shell command with $SHELL.
+-  #_c_o_m_m_a_n_d             Execute the shell command, expanded like a prompt.
+-  |XX_c_o_m_m_a_n_d            Pipe file between current pos & mark XX to shell command.
+-  ||XXYY_c_o_m_m_a_n_d          Pipe file between mark XX and mark YY to shell command.
+-  s _f_i_l_e               Save input to a file.
+-  v                    Edit the current file with $VISUAL or $EDITOR.
+-  V                    Print version number of "less".
+- ---------------------------------------------------------------------------
+-
+-                           OOPPTTIIOONNSS
+-
+-        Most options may be changed either on the command line,
+-        or from within less by using the - or -- command.
+-        Options may be given in one of two forms: either a single
+-        character preceded by a -, or a name preceded by --.
+-
+-  -?  ........  --help
+-                  Display help (from command line).
+-  -a  ........  --search-skip-screen
+-                  Search skips current screen.
+-  -A  ........  --SEARCH-SKIP-SCREEN
+-                  Search starts just after target line.
+-  -b [_N]  ....  --buffers=[_N]
+-                  Number of buffers.
+-  -B  ........  --auto-buffers
+-                  Don't automatically allocate buffers for pipes.
+-  -c  ........  --clear-screen
+-                  Repaint by clearing rather than scrolling.
+-  -d  ........  --dumb
+-                  Dumb terminal.
+-  -D xx_c_o_l_o_r  .  --color=xx_c_o_l_o_r
+-                  Set screen colors.
+-  -e  -E  ....  --quit-at-eof  --QUIT-AT-EOF
+-                  Quit at end of file.
+-  -f  ........  --force
+-                  Force open non-regular files.
+-  -F  ........  --quit-if-one-screen
+-                  Quit if entire file fits on first screen.
+-  -g  ........  --hilite-search
+-                  Highlight only last match for searches.
+-  -G  ........  --HILITE-SEARCH
+-                  Don't highlight any matches for searches.
+-  -h [_N]  ....  --max-back-scroll=[_N]
+-                  Backward scroll limit.
+-  -i  ........  --ignore-case
+-                  Ignore case in searches that do not contain uppercase.
+-  -I  ........  --IGNORE-CASE
+-                  Ignore case in all searches.
+-  -j [_N]  ....  --jump-target=[_N]
+-                  Screen position of target lines.
+-  -J  ........  --status-column
+-                  Display a status column at left edge of screen.
+-  -k _f_i_l_e  ...  --lesskey-file=_f_i_l_e
+-                  Use a compiled lesskey file.
+-  -K  ........  --quit-on-intr
+-                  Exit less in response to ctrl-C.
+-  -L  ........  --no-lessopen
+-                  Ignore the LESSOPEN environment variable.
+-  -m  -M  ....  --long-prompt  --LONG-PROMPT
+-                  Set prompt style.
+-  -n .........  --line-numbers
+-                  Suppress line numbers in prompts and messages.
+-  -N .........  --LINE-NUMBERS
+-                  Display line number at start of each line.
+-  -o [_f_i_l_e] ..  --log-file=[_f_i_l_e]
+-                  Copy to log file (standard input only).
+-  -O [_f_i_l_e] ..  --LOG-FILE=[_f_i_l_e]
+-                  Copy to log file (unconditionally overwrite).
+-  -p _p_a_t_t_e_r_n .  --pattern=[_p_a_t_t_e_r_n]
+-                  Start at pattern (from command line).
+-  -P [_p_r_o_m_p_t]   --prompt=[_p_r_o_m_p_t]
+-                  Define new prompt.
+-  -q  -Q  ....  --quiet  --QUIET  --silent --SILENT
+-                  Quiet the terminal bell.
+-  -r  -R  ....  --raw-control-chars  --RAW-CONTROL-CHARS
+-                  Output "raw" control characters.
+-  -s  ........  --squeeze-blank-lines
+-                  Squeeze multiple blank lines.
+-  -S  ........  --chop-long-lines
+-                  Chop (truncate) long lines rather than wrapping.
+-  -t _t_a_g  ....  --tag=[_t_a_g]
+-                  Find a tag.
+-  -T [_t_a_g_s_f_i_l_e] --tag-file=[_t_a_g_s_f_i_l_e]
+-                  Use an alternate tags file.
+-  -u  -U  ....  --underline-special  --UNDERLINE-SPECIAL
+-                  Change handling of backspaces, tabs and carriage returns.
+-  -V  ........  --version
+-                  Display the version number of "less".
+-  -w  ........  --hilite-unread
+-                  Highlight first new line after full screen movement.
+-  -W  ........  --HILITE-UNREAD
+-                  Highlight first new line after any movement.
+-  -x [_N[,...]]  --tabs=[_N[,...]]
+-                  Set tab stops.
+-  -X  ........  --no-init
+-                  Don't use termcap init/deinit strings.
+-  -y [_N]  ....  --max-forw-scroll=[_N]
+-                  Forward scroll limit.
+-  -z [_N]  ....  --window=[_N]
+-                  Set size of window.
+-  -" [_c[_c]]  .  --quotes=[_c[_c]]
+-                  Set shell quote characters.
+-  -~  ........  --tilde
+-                  Don't display tildes after end of file.
+-  -# [_N]  ....  --shift=[_N]
+-                  Set horizontal scroll amount (0 = one half screen width).
+-
+-                --autosave=[_m_/_!_*]
+-                  Actions which cause the history file to be saved.
+-                --emouse=[_v_s_c_r_o_l_l,_v_d_r_a_g,_h_s_c_r_o_l_l,_h_d_r_a_g,_l_c_l_i_c_k,_r_c_l_i_c_k]
+-                  Enable mouse features.
+-                --end-prompt=[_s_t_r_i_n_g]
+-                  String to be printed after erasing the prompt.
+-                --exit-follow-on-close
+-                  Exit F command on a pipe when writer closes pipe.
+-                --file-size
+-                  Automatically determine the size of the input file.
+-                --follow-name
+-                  The F command changes files if the input file is renamed.
+-                --form-feed
+-                  Stop scrolling when a form feed character is reached.
+-                --header=[_L[,_C[,_N]]]
+-                  Use _L lines (starting at line _N) and _C columns as headers.
+-                --hilite-target
+-                  Highlight the target line.
+-                --incsearch
+-                  Search file as each pattern character is typed in.
+-                --intr=[_C]
+-                  Use _C instead of ^X to interrupt a read.
+-                --lesskey-context=_t_e_x_t
+-                  Use lesskey source file contents.
+-                --lesskey-src=_f_i_l_e
+-                  Use a lesskey source file.
+-                --line-num-width=[_N]
+-                  Set the width of the -N line number field to _N characters.
+-                --match-shift=[_N]
+-                  Show at least _N characters to the left of a search match.
+-                --modelines=[_N]
+-                  Read _N lines from the input file and look for vim modelines.
+-                --mouse
+-                  Enable mouse clicking and vertical scrolling.
+-                --no-edit-warn
+-                  Don't warn when using v command on a file opened via LESSOPEN.
+-                --no-keypad
+-                  Don't send termcap keypad init/deinit strings.
+-                --no-histdups
+-                  Remove duplicates from command history.
+-                --no-number-headers
+-                  Don't give line numbers to header lines.
+-                --no-paste
+-                  Ignore pasted input.
+-                --no-search-header-lines
+-                  Searches do not include header lines.
+-                --no-search-header-columns
+-                  Searches do not include header columns.
+-                --no-search-headers
+-                  Searches do not include header lines or columns.
+-                --no-vbell
+-                  Disable the terminal's visual bell.
+-                --redraw-on-quit
+-                  Redraw final screen when quitting.
+-                --rscroll=[_C]
+-                  Set the character used to mark truncated lines.
+-                --save-marks
+-                  Retain marks across invocations of less.
+-                --search-options=[EFKNRW-]
+-                  Set default options for every search.
+-                --show-preproc-errors
+-                  Display a message if preprocessor exits with an error status.
+-                --past-eof
+-                  Scrolling commands continue past end of file.
+-                --proc-backspace
+-                  Process backspaces for bold/underline.
+-                --PROC-BACKSPACE
+-                  Treat backspaces as control characters.
+-                --proc-return
+-                  Delete carriage returns before newline.
+-                --PROC-RETURN
+-                  Treat carriage returns as control characters.
+-                --proc-tab
+-                  Expand tabs to spaces.
+-                --PROC-TAB
+-                  Treat tabs as control characters.
+-                --status-col-width=[_N]
+-                  Set the width of the -J status column to _N characters.
+-                --status-line
+-                  Highlight or color the entire line containing a mark.
+-                --use-backslash
+-                  Subsequent options use backslash as escape char.
+-                --use-color
+-                  Enables colored text.
+-                --wheel-lines=[_N]
+-                  Each click of the mouse wheel moves _N lines.
+-                --wordwrap
+-                  Wrap lines at spaces.
+-
+-
+- ---------------------------------------------------------------------------
+-
+-                          LLIINNEE EEDDIITTIINNGG
+-
+-        These keys can be used to edit text being entered 
+-        on the "command line" at the bottom of the screen.
+-
+- RightArrow ..................... ESC-l ... Move cursor right one character.
+- LeftArrow ...................... ESC-h ... Move cursor left one character.
+- ctrl-RightArrow  ESC-RightArrow  ESC-w ... Move cursor right one word.
+- ctrl-LeftArrow   ESC-LeftArrow   ESC-b ... Move cursor left one word.
+- HOME ........................... ESC-0 ... Move cursor to start of line.
+- END ............................ ESC-$ ... Move cursor to end of line.
+- BACKSPACE ................................ Delete char to left of cursor.
+- DELETE ......................... ESC-x ... Delete char under cursor.
+- ctrl-BACKSPACE   ESC-BACKSPACE ........... Delete word to left of cursor.
+- ctrl-DELETE .... ESC-DELETE .... ESC-X ... Delete word under cursor.
+- ctrl-U ......... ESC (MS-DOS only) ....... Delete entire line.
+- UpArrow ........................ ESC-k ... Retrieve previous command line.
+- DownArrow ...................... ESC-j ... Retrieve next command line.
+- TAB ...................................... Complete filename & cycle.
+- SHIFT-TAB ...................... ESC-TAB   Complete filename & reverse cycle.
+- ctrl-L ................................... Complete filename, list all.
+-
+-                   SSUUMMMMAARRYY OOFF LLEESSSS CCOOMMMMAANNDDSS
+-
+-      Commands marked with * may be preceded by a number, _N.
+-      Notes in parentheses indicate the behavior if _N is given.
+-      A key preceded by a caret indicates the Ctrl key; thus ^K is ctrl-K.
+-
+-  h  H                 Display this help.
+-  q  :q  Q  :Q  ZZ     Exit.
+- ---------------------------------------------------------------------------
+-
+-                           MMOOVVIINNGG
+-
+-  e  ^E  j  ^N  CR  *  Forward  one line   (or _N lines).
+-  y  ^Y  k  ^K  ^P  *  Backward one line   (or _N lines).
+-  J                 *  Forward  one line, but don't stop at end-of-file.
+-  K  Y              *  Backward one line, but don't stop at beginning-of-file.
+-  ESC-j             *  Forward  one file line (or _N file lines).
+-  ESC-k             *  Backward one file line (or _N file lines).
+-  f  ^F  ^V  SPACE  *  Forward  one window (or _N lines).
+-  b  ^B  ESC-v      *  Backward one window (or _N lines).
+-  z                 *  Forward  one window (and set window to _N).
+-
+-                   SSUUMMMMAARRYY OOFF LLEESSSS CCOOMMMMAANNDDSS
+-
+-      Commands marked with * may be preceded by a number, _N.
+-      Notes in parentheses indicate the behavior if _N is given.
+-      A key preceded by a caret indicates the Ctrl key; thus ^K is ctrl-K.
+-
+-  h  H                 Display this help.
+-  q  :q  Q  :Q  ZZ     Exit.
+- ---------------------------------------------------------------------------
+-
+-                           MMOOVVIINNGG
+-
+-  e  ^E  j  ^N  CR  *  Forward  one line   (or _N lines).
+-  y  ^Y  k  ^K  ^P  *  Backward one line   (or _N lines).
+-  J                 *  Forward  one line, but don't stop at end-of-file.
+-  K  Y              *  Backward one line, but don't stop at beginning-of-file.
+-  ESC-j             *  Forward  one file line (or _N file lines).
+-  ESC-k             *  Backward one file line (or _N file lines).
+-  f  ^F  ^V  SPACE  *  Forward  one window (or _N lines).
+-  b  ^B  ESC-v      *  Backward one window (or _N lines).
+-  z                 *  Forward  one window (and set window to _N).
