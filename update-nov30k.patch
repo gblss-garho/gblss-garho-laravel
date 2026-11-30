@@ -1,0 +1,364 @@
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 277c4ee..85d3d28 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -6,7 +6,9 @@ use App\Models\GeneratedPaper;
+ use App\Models\GeneratedPaperItem;
+ use App\Models\PaperChapter;
+ use App\Models\PaperQuestion;
++use App\Services\QuestionDrafter;
+ use App\Support\QuestionImporter;
++use Illuminate\Support\Facades\Cache;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ 
+@@ -295,6 +297,43 @@ class PaperGeneratorController extends Controller
+         return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
+     }
+ 
++    /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
++    public function aiDraft(Request $request, QuestionDrafter $drafter)
++    {
++        $d = $request->validate([
++            'class_name' => 'required|in:'.implode(',', $this->classes),
++            'subject' => 'required|string|max:120',
++            'material' => 'required|string|min:10|max:6000',
++            'mcq_count' => 'required|integer|min:0|max:20',
++            'written_count' => 'required|integer|min:0|max:20',
++            'written_type' => 'required|in:short,long,fill_blank,true_false',
++            'difficulty' => 'required|in:easy,medium,hard',
++            'language' => 'required|in:English,Sindhi,Urdu',
++        ]);
++        if ($d['mcq_count'] + $d['written_count'] < 1) {
++            return back()->withInput()->withErrors(['ai' => 'Kam az kam ek sawal likhwana hai.']);
++        }
++
++        // Each AI call costs money: cap per user per day.
++        $key = 'ai-draft:'.$request->user()->id.':'.now()->toDateString();
++        $limit = (int) config('ai_tutor.draft_daily_limit');
++        if ((int) Cache::get($key, 0) >= $limit) {
++            return back()->withInput()->withErrors(['ai' => "Aaj ki $limit AI koshishein poori ho gayin. Kal dobara karein."]);
++        }
++
++        try {
++            $out = $drafter->draft($d['class_name'], $d['subject'], $d['material'], (int) $d['mcq_count'], (int) $d['written_count'],
++                $d['written_type'], $d['difficulty'], $d['language']);
++        } catch (\RuntimeException $e) {
++            return back()->withInput()->withErrors(['ai' => $e->getMessage()]);
++        }
++
++        Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfDay());
++
++        return back()->withInput()->with('draft_text', $out['text'])
++            ->with('success', $out['count'].' sawal ka draft neeche "Bohat saare sawal" ke dabbe mein hai'.($out['skipped'] ? " ({$out['skipped']} kharab sawal chhor diye)" : '').'. Parh kar theek karen, phir Import dabayen.');
++    }
++
+     public function destroyQuestion(PaperQuestion $question)
+     {
+         $question->delete();
+diff --git a/app/Services/QuestionDrafter.php b/app/Services/QuestionDrafter.php
+new file mode 100644
+index 0000000..e05c027
+--- /dev/null
++++ b/app/Services/QuestionDrafter.php
+@@ -0,0 +1,110 @@
++<?php
++
++namespace App\Services;
++
++use Illuminate\Support\Facades\Http;
++
++/**
++ * Asks Claude to draft exam questions for a teacher to review. Nothing is saved here: the result is
++ * returned as plain text in the bulk-import format so the teacher can edit it before saving to the bank.
++ */
++class QuestionDrafter
++{
++    public const SYSTEM = <<<'TXT'
++You help teachers of a Pakistani government lower-secondary school (classes VI-VIII, Sindh syllabus) prepare exam questions.
++Write clear, age-appropriate, factually correct questions based ONLY on the topic or text the teacher gives you.
++Write in the language the teacher asks for (English, Sindhi, or Urdu). Keep wording simple. Do not repeat questions.
++Reply with ONLY a JSON array and nothing else. Each element is an object:
++  {"type":"mcq","text":"...","options":["...","...","...","..."],"correct":0}   (correct = index 0-3 of the right option; exactly 4 options)
++  {"type":"written","text":"...","answer":"short model answer"}
++Do not use Markdown. Do not add commentary.
++TXT;
++
++    /**
++     * @return array{text: string, count: int, skipped: int}
++     *
++     * @throws \RuntimeException with a message that is safe to show the teacher
++     */
++    public function draft(string $class, string $subject, string $material, int $mcq, int $written, string $writtenKind, string $difficulty, string $language): array
++    {
++        $cfg = config('ai_tutor');
++        if (! $cfg['api_key']) {
++            throw new \RuntimeException('AI abhi configure nahi hua: admin ko server par ANTHROPIC_API_KEY set karni hogi.');
++        }
++
++        $kind = ['short' => 'short-answer questions', 'long' => 'long (descriptive) questions', 'fill_blank' => 'fill-in-the-blank questions (use ____ for the blank)', 'true_false' => 'true/false statements (answer is True or False)'][$writtenKind] ?? 'short-answer questions';
++        $ask = "Class $class, subject $subject, difficulty $difficulty, language $language.\n"
++            ."Write exactly $mcq multiple-choice questions and exactly $written $kind (type \"written\").\n"
++            ."Topic / source text:\n".mb_substr(trim($material), 0, 6000);
++
++        try {
++            $resp = Http::withHeaders(['x-api-key' => $cfg['api_key'], 'anthropic-version' => '2023-06-01'])
++                ->timeout(90)->acceptJson()
++                ->post('https://api.anthropic.com/v1/messages', [
++                    'model' => $cfg['model'],
++                    'max_tokens' => (int) ($cfg['draft_max_tokens'] ?? 3500),
++                    'system' => self::SYSTEM,
++                    'messages' => [['role' => 'user', 'content' => $ask]],
++                ]);
++        } catch (\Throwable $e) {
++            report($e);
++            throw new \RuntimeException('AI se connect nahi ho saka. Thodi der baad koshish karein.');
++        }
++        if (! $resp->successful()) {
++            \Log::warning('AI draft API error', ['status' => $resp->status()]);
++            throw new \RuntimeException('AI abhi jawab nahi de saka. Thodi der baad koshish karein.');
++        }
++
++        $raw = trim(collect($resp->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
++
++        return self::toImportText($raw);
++    }
++
++    /** Turn the model's JSON into the bulk-import text format, dropping any malformed item. */
++    public static function toImportText(string $raw): array
++    {
++        $start = strpos($raw, '[');
++        $end = strrpos($raw, ']');
++        $items = ($start !== false && $end !== false && $end > $start)
++            ? json_decode(substr($raw, $start, $end - $start + 1), true) : null;
++        if (! is_array($items)) {
++            throw new \RuntimeException('AI ka jawab samajh nahi aaya. Dobara koshish karein.');
++        }
++
++        $blocks = [];
++        $skipped = 0;
++        foreach ($items as $it) {
++            $text = is_array($it) ? trim((string) ($it['text'] ?? '')) : '';
++            $text = preg_replace('/\s*\R\s*/u', ' ', $text);
++            if ($text === '') {
++                $skipped++;
++
++                continue;
++            }
++            if (($it['type'] ?? '') === 'mcq') {
++                $opts = array_values(array_filter(array_map(fn ($o) => trim(preg_replace('/\s*\R\s*/u', ' ', (string) $o)), (array) ($it['options'] ?? [])), fn ($o) => $o !== ''));
++                $c = $it['correct'] ?? null;
++                if (count($opts) !== 4 || ! is_int($c) || $c < 0 || $c > 3) {
++                    $skipped++;
++
++                    continue;
++                }
++                $lines = [$text];
++                foreach ($opts as $i => $o) {
++                    $lines[] = chr(97 + $i).') '.$o;
++                }
++                $lines[] = 'Ans: '.chr(97 + $c);
++                $blocks[] = implode("\n", $lines);
++            } else {
++                $ans = trim(preg_replace('/\s*\R\s*/u', ' ', (string) ($it['answer'] ?? '')));
++                $blocks[] = $text.($ans !== '' ? "\nAns: ".$ans : '');
++            }
++        }
++
++        if (! $blocks) {
++            throw new \RuntimeException('AI se koi theek sawal nahi mila. Dobara koshish karein.');
++        }
++
++        return ['text' => implode("\n\n", $blocks), 'count' => count($blocks), 'skipped' => $skipped];
++    }
++}
+diff --git a/config/ai_tutor.php b/config/ai_tutor.php
+index 298b168..1aaf3a6 100644
+--- a/config/ai_tutor.php
++++ b/config/ai_tutor.php
+@@ -10,6 +10,10 @@ return [
+     'max_message_chars' => 1500,
+     'max_tokens' => 700,
+ 
++    // Teacher tool: AI-drafted exam questions (always reviewed by the teacher before saving).
++    'draft_max_tokens' => 3500,
++    'draft_daily_limit' => (int) env('AI_DRAFT_DAILY_LIMIT', 15),
++
+     // Deliberately narrow and safety-first: this talks to children.
+     'system_prompt' => <<<'TXT'
+ You are the "GBLSS AI Tutor", a friendly study helper for students of Government Boys Lower Secondary School Garho (Sindh, Pakistan). Your only job is to help students understand their schoolwork: Math, Science, English, Urdu, Sindhi, Islamiyat, Social Studies/Pakistan Studies, and similar subjects taught at a Pakistani lower-secondary school.
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+index 5c48485..c6cd2d5 100644
+--- a/resources/views/papers/index.blade.php
++++ b/resources/views/papers/index.blade.php
+@@ -194,6 +194,26 @@
+         </form>
+     </div>
+ 
++    <!-- 2a. AI draft -->
++    <div class="card">
++        <h2>2a. AI se sawal ka draft</h2>
++        <p style="font-size:13px">Chapter ka matn ya topic likhen; AI sawal ka draft banayegi aur neeche "Bohat saare sawal" ke dabbe mein rakh degi. AI ghalti kar sakti hai, is liye <b>har sawal aur jawab khud parh kar</b> theek karen, phir Import dabayen.</p>
++        <form method="POST" action="{{ route('papers.ai-draft') }}">
++            @csrf
++            <div class="grid">
++                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
++                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
++                <div><label>Zaban</label><select name="language">@foreach(['English','Sindhi','Urdu'] as $l)<option value="{{ $l }}" @selected(old('language') === $l)>{{ $l }}</option>@endforeach</select></div>
++                <div><label>Difficulty</label><select name="difficulty"><option value="easy" @selected(old('difficulty') === 'easy')>Easy</option><option value="medium" @selected(old('difficulty', 'medium') === 'medium')>Medium</option><option value="hard" @selected(old('difficulty') === 'hard')>Hard</option></select></div>
++                <div><label>MCQ kitne</label><input type="number" min="0" max="20" name="mcq_count" value="{{ old('mcq_count', 5) }}"></div>
++                <div><label>Likhe huye kitne</label><input type="number" min="0" max="20" name="written_count" value="{{ old('written_count', 3) }}"></div>
++                <div><label>Likhe huye ki qisam</label><select name="written_type">@foreach(['short' => 'Short', 'long' => 'Long', 'fill_blank' => 'Fill in the Blank', 'true_false' => 'True / False'] as $k => $l)<option value="{{ $k }}" @selected(old('written_type') === $k)>{{ $l }}</option>@endforeach</select></div>
++            </div>
++            <div style="margin-top:10px;"><label>Topic ya chapter ka matn</label><textarea name="material" rows="6" dir="auto" required>{{ old('material') }}</textarea></div>
++            <button type="submit">Draft banayen</button>
++        </form>
++    </div>
++
+     <!-- 2b. Bulk import -->
+     <div class="card">
+         <h2>2b. Bohat saare sawal ek saath daalen</h2>
+@@ -201,18 +221,18 @@
+         <form method="POST" action="{{ route('papers.import') }}">
+             @csrf
+             <div class="grid">
+-                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach</select></div>
+-                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" required></div>
++                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
++                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
+                 <div><label>Chapter (Optional)</label>
+                     <select name="paper_chapter_id"><option value="">-- None --</option>
+                         @foreach($chapters as $ch)<option value="{{ $ch->id }}">{{ $ch->class_name }} - {{ $ch->subject }} (Ch {{ $ch->chapter_number }}: {{ $ch->title }})</option>@endforeach
+                     </select></div>
+-                <div><label>Difficulty</label><select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
++                <div><label>Difficulty</label><select name="difficulty"><option value="easy" @selected(old('difficulty') === 'easy')>Easy</option><option value="medium" @selected(old('difficulty', 'medium') === 'medium')>Medium</option><option value="hard" @selected(old('difficulty') === 'hard')>Hard</option></select></div>
+                 <div><label>Source</label><select name="source"><option value="exercise">Exercise</option><option value="past_paper">Past Paper</option><option value="additional">Additional</option></select></div>
+-                <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short">Short</option><option value="long">Long</option><option value="fill_blank">Fill in the Blank</option><option value="true_false">True / False</option></select></div>
++                <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option><option value="fill_blank" @selected(old('written_type') === 'fill_blank')>Fill in the Blank</option><option value="true_false" @selected(old('written_type') === 'true_false')>True / False</option></select></div>
+                 <div><label>Likhe huye sawal ke marks</label><input type="number" step="0.5" name="marks" value="2" required></div>
+             </div>
+-            <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required></textarea></div>
++            <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required>{{ session('draft_text', old('text')) }}</textarea></div>
+             <button type="submit">Import karen</button>
+         </form>
+     </div>
+diff --git a/routes/web.php b/routes/web.php
+index e2e27a4..d301032 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -284,6 +284,7 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::post('/papers/questions', [$pg, 'storeQuestion'])->name('papers.questions.store');
+     Route::post('/papers/generate', [$pg, 'generate'])->name('papers.generate');
+     Route::post('/papers/import', [$pg, 'importQuestions'])->name('papers.import');
++    Route::post('/papers/ai-draft', [$pg, 'aiDraft'])->middleware('throttle:10,1')->name('papers.ai-draft');
+     Route::delete('/papers/questions/{question}', [$pg, 'destroyQuestion'])->whereNumber('question')->name('papers.questions.destroy');
+     Route::delete('/papers/{paper}', [$pg, 'destroyPaper'])->whereNumber('paper')->name('papers.destroy');
+     Route::get('/papers/{paper}/print', [$pg, 'printView'])->whereNumber('paper')->name('papers.print');
+diff --git a/tests/Feature/AiQuestionDraftTest.php b/tests/Feature/AiQuestionDraftTest.php
+new file mode 100644
+index 0000000..0566f16
+--- /dev/null
++++ b/tests/Feature/AiQuestionDraftTest.php
+@@ -0,0 +1,102 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\PaperQuestion;
++use App\Models\User;
++use App\Services\QuestionDrafter;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\Cache;
++use Illuminate\Support\Facades\Http;
++use Tests\TestCase;
++
++class AiQuestionDraftTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function teacher(): User
++    {
++        return User::factory()->create(['role' => 'teacher', 'email' => 'ai@example.com']);
++    }
++
++    private function form(array $over = []): array
++    {
++        return $over + ['class_name' => 'VII', 'subject' => 'Science', 'material' => 'Photosynthesis is how plants make food using sunlight.',
++            'mcq_count' => 1, 'written_count' => 1, 'written_type' => 'short', 'difficulty' => 'medium', 'language' => 'English'];
++    }
++
++    private function fakeReply(string $json): void
++    {
++        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => $json]]], 200)]);
++    }
++
++    public function test_converter_builds_import_text_and_drops_bad_items(): void
++    {
++        $raw = "Here you go:\n".json_encode([
++            ['type' => 'mcq', 'text' => 'What do plants make?', 'options' => ['Food', 'Salt', 'Iron', 'Glass'], 'correct' => 0],
++            ['type' => 'mcq', 'text' => 'Bad one', 'options' => ['a', 'b'], 'correct' => 1],
++            ['type' => 'written', 'text' => 'Define photosynthesis.', 'answer' => 'Making food using light.'],
++            ['type' => 'written', 'text' => ''],
++        ]);
++        $r = QuestionDrafter::toImportText($raw);
++
++        $this->assertSame(2, $r['count']);
++        $this->assertSame(2, $r['skipped']);
++        $this->assertStringContainsString("a) Food\nb) Salt\nc) Iron\nd) Glass\nAns: a", $r['text']);
++        $this->assertStringContainsString("Define photosynthesis.\nAns: Making food using light.", $r['text']);
++    }
++
++    public function test_converter_rejects_non_json(): void
++    {
++        $this->expectException(\RuntimeException::class);
++        QuestionDrafter::toImportText('Sorry I cannot do that');
++    }
++
++    public function test_draft_goes_to_the_review_box_and_saves_nothing(): void
++    {
++        config(['ai_tutor.api_key' => 'test-key']);
++        $this->fakeReply(json_encode([
++            ['type' => 'mcq', 'text' => 'Q one?', 'options' => ['a1', 'b1', 'c1', 'd1'], 'correct' => 2],
++            ['type' => 'written', 'text' => 'Explain X.', 'answer' => 'Because.'],
++        ]));
++
++        $this->actingAs($this->teacher())->post('/papers/ai-draft', $this->form())
++            ->assertRedirect()->assertSessionHas('draft_text');
++        $this->assertSame(0, PaperQuestion::count());
++        $this->assertStringContainsString('Ans: c', session('draft_text'));
++    }
++
++    public function test_not_configured_shows_a_clear_error(): void
++    {
++        config(['ai_tutor.api_key' => null]);
++        Http::fake();
++        $this->actingAs($this->teacher())->post('/papers/ai-draft', $this->form())->assertSessionHasErrors('ai');
++        Http::assertNothingSent();
++    }
++
++    public function test_daily_limit_stops_calls(): void
++    {
++        config(['ai_tutor.api_key' => 'test-key', 'ai_tutor.draft_daily_limit' => 1]);
++        Cache::flush();
++        $this->fakeReply(json_encode([['type' => 'written', 'text' => 'Q?', 'answer' => 'A']]));
++        $t = $this->teacher();
++
++        $this->actingAs($t)->post('/papers/ai-draft', $this->form())->assertSessionHas('draft_text');
++        $this->actingAs($t)->post('/papers/ai-draft', $this->form())->assertSessionHasErrors('ai');
++        Http::assertSentCount(1);
++    }
++
++    public function test_guests_and_parents_cannot_use_it(): void
++    {
++        Http::fake();
++        $this->post('/papers/ai-draft', $this->form())->assertRedirect();
++        $this->actingAs(User::factory()->create(['role' => 'parent', 'email' => 'pp@example.com']))
++            ->post('/papers/ai-draft', $this->form())->assertForbidden();
++        Http::assertNothingSent();
++    }
++
++    public function test_page_shows_the_ai_card(): void
++    {
++        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('AI se sawal ka draft');
++    }
++}
