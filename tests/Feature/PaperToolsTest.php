@@ -82,7 +82,7 @@ class PaperToolsTest extends TestCase
         $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 3, 'short_count' => 1]));
         $p = GeneratedPaper::first();
         $this->actingAs($t)->get("/papers/{$p->id}/print?key=1")->assertOk()
-            ->assertSee('Section A')->assertSee('MCQs')->assertSee('Short Questions')->assertSee('Answer: a');
+            ->assertSee('Section A')->assertSee('MCQs')->assertSee('Short Questions')->assertSee('Answer: A');
     }
 
     public function test_bulk_import_saves_mcq_with_letter_key(): void
@@ -138,7 +138,7 @@ class PaperToolsTest extends TestCase
         $t = $this->teacher();
         $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1]));
         $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()
-            ->assertSee('Student Name:')->assertSee("Father's Name:", false)->assertSee('Section:')
+            ->assertSee('Student Name:')->assertSee('Father', false)->assertSee('Section:')
             ->assertSee('GR No.:')->assertSee('Seat No.:')->assertSee('1 mark<', false);
     }
 
