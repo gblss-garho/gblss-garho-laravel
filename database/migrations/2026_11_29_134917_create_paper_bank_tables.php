@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        // MySQL cannot roll back table creation, so a failed run leaves tables behind: skip ones that exist.
+        if (! Schema::hasTable('paper_chapters')) {
         Schema::create('paper_chapters', function (Blueprint $table) {
             $table->id();
             $table->string('class_name');
@@ -17,13 +19,16 @@ return new class extends Migration {
             $table->string('title');
             $table->timestamps();
         });
+        }
 
+        if (! Schema::hasTable('paper_questions')) {
         Schema::create('paper_questions', function (Blueprint $table) {
             $table->id();
             $table->string('class_name');
             $table->string('subject');
             $table->foreignId('paper_chapter_id')->nullable()->constrained('paper_chapters')->nullOnDelete();
-            $table->foreignId('teacher_id')->nullable()->constrained('teachers')->nullOnDelete();
+            // teachers.id is a string(32) key, so this is a plain nullable column (no foreign key).
+            $table->string('teacher_id', 32)->nullable()->index();
             $table->enum('type', ['mcq', 'short', 'long', 'fill_blank', 'true_false']);
             $table->enum('difficulty', ['easy', 'medium', 'hard'])->default('medium');
             $table->enum('source', ['exercise', 'past_paper', 'additional'])->default('exercise');
@@ -33,6 +38,7 @@ return new class extends Migration {
             $table->decimal('default_marks', 5, 2)->default(1.00);
             $table->timestamps();
         });
+        }
     }
 
     public function down(): void
