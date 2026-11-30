@@ -1,0 +1,151 @@
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 85d3d28..c412cd6 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -38,7 +38,9 @@ class PaperGeneratorController extends Controller
+         $questions = PaperQuestion::with('chapter')->latest()->take(50)->get();
+         $papers = GeneratedPaper::withCount('items')->latest()->take(25)->get();
+ 
+-        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers'));
++        $bankSubjects = PaperQuestion::query()->distinct()->orderBy('subject')->pluck('subject');
++
++        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers', 'bankSubjects'));
+     }
+ 
+     public function storeChapter(Request $request)
+@@ -54,6 +56,7 @@ class PaperGeneratorController extends Controller
+         $data['medium'] = $medium;
+         $data['direction'] = $direction;
+ 
++        $data['subject'] = trim($data['subject']);
+         PaperChapter::create($data);
+ 
+         return back()->with('success', 'Chapter added successfully.');
+@@ -89,7 +92,7 @@ class PaperGeneratorController extends Controller
+ 
+         PaperQuestion::create([
+             'class_name' => $data['class_name'],
+-            'subject' => $data['subject'],
++            'subject' => trim($data['subject']),
+             'paper_chapter_id' => $data['paper_chapter_id'] ?? null,
+             'type' => $data['type'],
+             'difficulty' => $data['difficulty'],
+@@ -129,7 +132,7 @@ class PaperGeneratorController extends Controller
+         ]);
+ 
+         $query = PaperQuestion::where('class_name', $data['class_name'])
+-            ->where('subject', $data['subject']);
++            ->whereRaw('lower(trim(subject)) = ?', [mb_strtolower(trim($data['subject']))]);
+ 
+         if (!empty($data['chapter_ids'])) {
+             $query->whereIn('paper_chapter_id', $data['chapter_ids']);
+@@ -198,7 +201,7 @@ class PaperGeneratorController extends Controller
+                 $label = $sets === 1 ? $data['version_label'] : 'Set '.chr(65 + $i);
+                 $paper = GeneratedPaper::create([
+                     'class_name' => $data['class_name'],
+-                    'subject' => $data['subject'],
++                    'subject' => trim($data['subject']),
+                     'medium' => $medium,
+                     'direction' => $direction,
+                     'exam_title' => $data['exam_title'],
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+index c6cd2d5..c9211a1 100644
+--- a/resources/views/papers/index.blade.php
++++ b/resources/views/papers/index.blade.php
+@@ -22,6 +22,7 @@
+ </head>
+ <body>
+ <div class="container">
++    <p style="margin:0 0 6px"><a href="{{ auth()->user()?->role === 'admin' ? route('admin.dashboard') : route('teacher.dashboard') }}">&larr; Dashboard</a></p>
+     <h1>GBLSS Garho — Auto Paper Generator (Classes VI–VIII)</h1>
+ 
+     @if(session('success'))
+@@ -337,6 +338,9 @@
+     <option value="سنڌي (Sindhi)">
+     <option value="اردو (Urdu)">
+     <option value="English">
++    @foreach($bankSubjects as $bs)
++        <option value="{{ $bs }}">
++    @endforeach
+     @foreach($textbooks as $tb)
+         <option value="{{ $tb->subject }}">
+     @endforeach
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index 1d21f73..a9963d8 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -17,6 +17,9 @@
+         .school-title { font-size: 20px; font-weight: bold; text-align: center; color: #075C42; }
+         .school-sub { font-size: 13px; text-align: center; margin-bottom: 8px; }
+         .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; border-top: 1px solid #999; padding-top: 8px; }
++        .stu { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; direction: ltr; text-align: left; font-family: system-ui, 'Noto Naskh Arabic', sans-serif; }
++        .stu td { padding: 7px 4px 2px; white-space: nowrap; }
++        .stu .fill { width: 100%; border-bottom: 1px solid #111; }
+         .q-item { margin-bottom: 12px; page-break-inside: avoid; }
+         .q-text { font-weight: 600; font-size: 16px; line-height: 1.7; }
+         .opts { margin-top: 4px; padding-{{ $paper->direction === 'rtl' ? 'right' : 'left' }}: 18px; line-height: 1.6; }
+@@ -49,6 +52,20 @@
+                 <div><strong>Date:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
+             @endif
+         </div>
++        <table class="stu">
++            <tr>
++                <td><strong>Student Name:</strong></td><td class="fill">&nbsp;</td>
++                <td><strong>Father's Name:</strong></td><td class="fill">&nbsp;</td>
++            </tr>
++        </table>
++        <table class="stu">
++            <tr>
++                <td><strong>Class:</strong> {{ $paper->class_name }}</td>
++                <td><strong>Section:</strong></td><td class="fill" style="min-width:60px">&nbsp;</td>
++                <td><strong>GR No.:</strong></td><td class="fill" style="min-width:80px">&nbsp;</td>
++                <td><strong>Seat No.:</strong></td><td class="fill" style="min-width:80px">&nbsp;</td>
++            </tr>
++        </table>
+         @if($paper->instructions)
+             <div style="margin-top:8px; font-size:14px;"><strong>Instructions:</strong> {{ $paper->instructions }}</div>
+         @endif
+@@ -64,7 +81,7 @@
+             @php $rows = $groups[$type]; $secMarks = $rows->sum(fn ($i) => (float) $i->marks); @endphp
+             <div style="display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #111;margin:14px 0 8px;font-size:15px;">
+                 <span>Section {{ $letter }} &mdash; {{ $title }}</span>
+-                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} marks</span>
++                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? 'mark' : 'marks' }}</span>
+             </div>
+             @php $letter++; @endphp
+             @foreach($rows->values() as $n => $item)
+diff --git a/tests/Feature/PaperToolsTest.php b/tests/Feature/PaperToolsTest.php
+index 1508f4b..7567033 100644
+--- a/tests/Feature/PaperToolsTest.php
++++ b/tests/Feature/PaperToolsTest.php
+@@ -122,4 +122,30 @@ class PaperToolsTest extends TestCase
+         $this->bank();
+         $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('MCQ easy 1')->assertSee('Import karen');
+     }
++
++    public function test_subject_match_ignores_case_and_spaces(): void
++    {
++        $this->bank();
++        $this->actingAs($this->teacher())
++            ->post('/papers/generate', $this->form(['subject' => '  english ', 'mcq_count' => 2]))->assertRedirect();
++        $this->assertSame(2, GeneratedPaper::first()->items()->count());
++        $this->assertSame('english', GeneratedPaper::first()->subject);
++    }
++
++    public function test_print_header_has_student_detail_boxes(): void
++    {
++        $this->bank();
++        $t = $this->teacher();
++        $this->actingAs($t)->post('/papers/generate', $this->form(['mcq_count' => 1]));
++        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()
++            ->assertSee('Student Name:')->assertSee("Father's Name:", false)->assertSee('Section:')
++            ->assertSee('GR No.:')->assertSee('Seat No.:')->assertSee('1 mark<', false);
++    }
++
++    public function test_page_offers_bank_subjects_to_pick_from(): void
++    {
++        $this->bank();
++        $this->actingAs($this->teacher())->get('/papers')->assertOk()
++            ->assertSee('<option value="English">', false)->assertSee('Dashboard');
++    }
+ }
