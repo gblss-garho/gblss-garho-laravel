@@ -41,6 +41,92 @@
     @endif
 
     <!-- 1. Auto Generate Paper -->
+        <!-- 0. Easy way -->
+    <div class="card" style="border-color:#075C42">
+        <h2>Naya paper: aasaan tareeqa</h2>
+        <p style="font-size:13px;margin-top:0">Sirf class, subject aur format chunen, baaqi sab khud ho jayega. Sawal bank se mil kar aate hain.</p>
+        <form method="POST" action="{{ route('papers.quick') }}">
+            @csrf
+            <div class="grid">
+                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" placeholder="bank wala subject chunen" required></div>
+                <div><label>Format (kitne sawal)</label>
+                    <select name="format" required>
+                        <optgroup label="Tayyar formats">
+                            @foreach(\App\Support\PaperFormats::PRESETS as $k => $p)
+                                <option value="p:{{ $k }}" @selected(old('format') === 'p:'.$k)>{{ $p['name'] }}: {{ \App\Support\PaperFormats::describe($p['counts']) }}</option>
+                            @endforeach
+                        </optgroup>
+                        @if($formats->isNotEmpty())
+                            <optgroup label="Hamare save kiye huye formats">
+                                @foreach($formats as $f)
+                                    <option value="f:{{ $f->id }}" @selected(old('format') === 'f:'.$f->id)>{{ $f->name }}: {{ $f->summary() }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                    </select></div>
+                <div><label>Paper ki zaban</label>
+                    <select name="medium">
+                        <option value="auto">Khud (subject se)</option>
+                        <option value="sindhi">Sindhi</option>
+                        <option value="urdu">Urdu</option>
+                        <option value="english">English</option>
+                    </select></div>
+                <div><label>Tareekh (optional)</label><input type="date" name="exam_date" value="{{ old('exam_date') }}"></div>
+                <div><label>Kitne sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
+            </div>
+            <button type="submit">Paper banayen</button>
+        </form>
+    </div>
+
+    <!-- 0b. Saved formats -->
+    <div class="card">
+        <h2>Formats aur purane papers</h2>
+        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper neeche "Bohat saare sawal" mein daalen aur "Format bhi save karen" mein naam likhen, to uski shakal ka format ban jayega. Ya kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
+        <table>
+            <thead><tr><th>Naam</th><th>Sawal</th><th>Time</th><th></th></tr></thead>
+            <tbody>
+                @forelse($formats as $f)
+                    <tr>
+                        <td>{{ $f->name }}</td>
+                        <td>{{ $f->summary() }}</td>
+                        <td>{{ $f->duration }}</td>
+                        <td>
+                            @if(auth()->user()->role === 'admin' || (int) $f->created_by === (int) auth()->id())
+                                <form method="POST" action="{{ route('papers.formats.destroy', $f->id) }}" onsubmit="return confirm('Ye format hata den?')" style="margin:0">
+                                    @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">Hatayen</button>
+                                </form>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4">Abhi koi apna format save nahi. Upar ke tayyar formats istemal karen.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+        <details style="margin-top:10px">
+            <summary><b>+ Naya format haath se banayen</b></summary>
+            <form method="POST" action="{{ route('papers.formats.store') }}" style="margin-top:8px">
+                @csrf
+                <div class="grid">
+                    <div><label>Format ka naam</label><input type="text" name="name" required maxlength="100" placeholder="Jaise: Mid Term VII"></div>
+                    <div><label>Exam title</label><input type="text" name="exam_title" value="Mid Term Examination" required></div>
+                    <div><label>Time</label><input type="text" name="duration" value="1 Hour" required></div>
+                    <div><label>Zaban</label><select name="medium"><option value="">Khud (subject se)</option><option value="sindhi">Sindhi</option><option value="urdu">Urdu</option><option value="english">English</option></select></div>
+                    <div><label>MCQ</label><input type="number" min="0" max="60" name="mcq_count" value="0"></div>
+                    <div><label>Fill in blank</label><input type="number" min="0" max="60" name="fill_blank_count" value="0"></div>
+                    <div><label>True / False</label><input type="number" min="0" max="60" name="true_false_count" value="0"></div>
+                    <div><label>Short</label><input type="number" min="0" max="60" name="short_count" value="0"></div>
+                    <div><label>Long</label><input type="number" min="0" max="60" name="long_count" value="0"></div>
+                </div>
+                <div style="margin-top:8px"><label>Hidayat (optional)</label><input type="text" name="instructions"></div>
+                <button type="submit">Format save karen</button>
+            </form>
+        </details>
+    </div>
+
+    <details style="margin-bottom:18px">
+    <summary style="cursor:pointer;margin-bottom:8px"><b>Zyada options (purana tafseeli tareeqa)</b></summary>
     <div class="card">
         <h2>1. Generate Auto Paper</h2>
         <form method="POST" action="{{ route('papers.generate') }}">
@@ -123,6 +209,7 @@
             <button type="submit">Generate & Preview Paper</button>
         </form>
     </div>
+    </details>
 
     <!-- 2. Add Question to Bank -->
     <div class="card">
@@ -242,6 +329,7 @@
                 <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option><option value="fill_blank" @selected(old('written_type') === 'fill_blank')>Fill in the Blank</option><option value="true_false" @selected(old('written_type') === 'true_false')>True / False</option></select></div>
                 <div><label>Likhe huye sawal ke marks</label><input type="number" step="0.5" name="marks" value="2" required></div>
             </div>
+            <div style="margin-top:10px;"><label>Format bhi save karen (optional): naam likhen, jaise "Purana Annual VII"</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}"></div>
             <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required>{{ session('draft_text', old('text')) }}</textarea></div>
             <button type="submit">Import karen</button>
         </form>

@@ -41,7 +41,14 @@
         </a>
         <a href="{{ route('papers.index') }}" class="btn">Back to Paper Generator</a>
         <a href="{{ url('/') }}" class="btn">Home</a>
+        <form method="POST" action="{{ route('papers.format.save', $paper->id) }}" style="display:flex;gap:6px;margin:0">
+            @csrf
+            <input type="text" name="name" placeholder="Is paper ka format naam" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px">
+            <button type="submit" class="btn">Format save karen</button>
+        </form>
     </div>
+    @if(session('success'))<div class="no-print" style="background:#dcfce7;border:1px solid #16a34a;padding:8px 12px;border-radius:6px;font-family:system-ui,sans-serif">{{ session('success') }}</div>@endif
+    @if($errors->any())<div class="no-print" style="background:#fee2e2;border:1px solid #dc2626;padding:8px 12px;border-radius:6px;font-family:system-ui,sans-serif">{{ $errors->first() }}</div>@endif
 
     <div class="paper-header">
         <div class="school-title">{{ $L['school'] }}</div>

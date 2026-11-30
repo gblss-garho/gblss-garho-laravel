@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\GeneratedPaper;
 use App\Models\GeneratedPaperItem;
 use App\Models\PaperChapter;
+use App\Models\PaperFormat;
 use App\Models\PaperQuestion;
+use App\Support\PaperFormats;
 use App\Services\QuestionDrafter;
 use App\Support\QuestionImporter;
 use Illuminate\Support\Facades\Cache;
@@ -38,9 +40,10 @@ class PaperGeneratorController extends Controller
         $questions = PaperQuestion::with('chapter')->latest()->take(50)->get();
         $papers = GeneratedPaper::withCount('items')->latest()->take(25)->get();
 
+        $formats = PaperFormat::orderBy('name')->get();
         $bankSubjects = PaperQuestion::query()->distinct()->orderBy('subject')->pluck('subject');
 
-        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers', 'bankSubjects'));
+        return view('papers.index', compact('classes', 'textbooks', 'chapters', 'questions', 'papers', 'bankSubjects', 'formats'));
     }
 
     public function storeChapter(Request $request)
@@ -262,6 +265,106 @@ class PaperGeneratorController extends Controller
         return $out;
     }
 
+    /** One-step paper: class + subject + a layout (ready-made or saved). Everything else gets sensible defaults. */
+    public function quick(Request $request)
+    {
+        $d = $request->validate([
+            'class_name' => 'required|string|max:20',
+            'subject' => 'required|string|max:120',
+            'format' => ['required', 'string', 'max:20'],
+            'medium' => 'nullable|in:auto,english,sindhi,urdu',
+            'sets' => 'nullable|integer|min:1|max:4',
+            'exam_date' => 'nullable|date',
+        ]);
+        $f = PaperFormats::resolve($d['format']);
+        if (! $f) {
+            return back()->withInput()->withErrors(['generate' => 'Ye format nahi mila. Dobara chunen.']);
+        }
+
+        $merge = [
+            'exam_title' => $f['exam_title'], 'version_label' => 'Set A', 'duration' => $f['duration'], 'total_marks' => 1,
+            'instructions' => $f['instructions'], 'medium' => ($d['medium'] ?? 'auto') !== 'auto' ? $d['medium'] : ($f['medium'] ?: 'auto'),
+        ];
+        foreach (array_keys(PaperFormats::TYPES) as $t) {
+            $merge[$t.'_count'] = (int) ($f['counts'][$t] ?? 0);
+        }
+        $request->merge($merge);
+
+        return $this->generate($request);
+    }
+
+    public function storeFormat(Request $request)
+    {
+        $d = $request->validate([
+            'name' => 'required|string|max:100',
+            'exam_title' => 'required|string|max:150',
+            'duration' => 'required|string|max:50',
+            'medium' => 'nullable|in:english,sindhi,urdu',
+            'instructions' => 'nullable|string|max:1000',
+            'mcq_count' => 'nullable|integer|min:0|max:60',
+            'fill_blank_count' => 'nullable|integer|min:0|max:60',
+            'true_false_count' => 'nullable|integer|min:0|max:60',
+            'short_count' => 'nullable|integer|min:0|max:60',
+            'long_count' => 'nullable|integer|min:0|max:60',
+        ]);
+        $counts = $this->countsFrom($d);
+        if (! $counts) {
+            return back()->withInput()->withErrors(['format' => 'Kam az kam ek qisam ke sawal ki ginti likhen.']);
+        }
+        PaperFormat::create([
+            'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => trim($d['exam_title']),
+            'duration' => trim($d['duration']), 'medium' => $d['medium'] ?? null,
+            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'counts' => $counts,
+        ]);
+
+        return back()->with('success', 'Format save ho gaya. Ab "Aasaan tareeqa" mein ye format dikhega.');
+    }
+
+    /** Remember the layout of a paper that was already made (counts per type, time, title, language). */
+    public function saveFormatFromPaper(Request $request, GeneratedPaper $paper)
+    {
+        $d = $request->validate(['name' => 'required|string|max:100']);
+        $paper->load('items.question');
+        $counts = [];
+        foreach ($paper->items as $it) {
+            $t = $it->question?->type;
+            if ($t) {
+                $counts[$t] = ($counts[$t] ?? 0) + 1;
+            }
+        }
+        if (! $counts) {
+            return back()->withErrors(['format' => 'Is paper mein koi sawal nahi.']);
+        }
+        PaperFormat::create([
+            'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => $paper->exam_title,
+            'duration' => $paper->duration, 'medium' => $paper->medium, 'instructions' => $paper->instructions, 'counts' => $counts,
+        ]);
+
+        return back()->with('success', 'Is paper ka format "'.trim($d['name']).'" naam se save ho gaya.');
+    }
+
+    public function destroyFormat(Request $request, PaperFormat $format)
+    {
+        $u = $request->user();
+        abort_unless($u->role === 'admin' || (int) $format->created_by === (int) $u->id, 403, 'Ye format kisi aur ne banaya hai.');
+        $format->delete();
+
+        return back()->with('success', 'Format hata diya gaya.');
+    }
+
+    /** @return array<string,int> */
+    private function countsFrom(array $d): array
+    {
+        $counts = [];
+        foreach (array_keys(PaperFormats::TYPES) as $t) {
+            if ((int) ($d[$t.'_count'] ?? 0) > 0) {
+                $counts[$t] = (int) $d[$t.'_count'];
+            }
+        }
+
+        return $counts;
+    }
+
     public function importQuestions(Request $request)
     {
         $meta = $request->validate([
@@ -273,6 +376,7 @@ class PaperGeneratorController extends Controller
             'written_type' => 'required|in:short,long,fill_blank,true_false',
             'marks' => 'required|numeric|min:0.5|max:50',
             'text' => 'required|string|max:60000',
+            'format_name' => 'nullable|string|max:100',
         ]);
 
         $parsed = QuestionImporter::parse($meta['text']);
@@ -300,7 +404,20 @@ class PaperGeneratorController extends Controller
             ]);
         }
 
-        $back = back()->with('success', count($parsed['items']).' sawal bank mein save hue.');
+        $msg = count($parsed['items']).' sawal bank mein save hue.';
+        if (filled($meta['format_name'] ?? null) && $parsed['items']) {
+            $counts = [];
+            foreach ($parsed['items'] as $it) {
+                $t = $it['options'] !== null ? 'mcq' : $meta['written_type'];
+                $counts[$t] = ($counts[$t] ?? 0) + 1;
+            }
+            PaperFormat::create([
+                'name' => trim($meta['format_name']), 'created_by' => $request->user()->id, 'exam_title' => trim($meta['format_name']),
+                'duration' => '1 Hour', 'counts' => $counts,
+            ]);
+            $msg .= ' Is purane paper ka format "'.trim($meta['format_name']).'" naam se bhi save ho gaya.';
+        }
+        $back = back()->with('success', $msg);
 
         return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
     }
