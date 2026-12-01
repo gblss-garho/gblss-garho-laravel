@@ -1,0 +1,534 @@
+diff --git a/app/Console/Commands/SeedTerminalDateSheet.php b/app/Console/Commands/SeedTerminalDateSheet.php
+index daa1d79..158fa4d 100644
+--- a/app/Console/Commands/SeedTerminalDateSheet.php
++++ b/app/Console/Commands/SeedTerminalDateSheet.php
+@@ -10,22 +10,29 @@ class SeedTerminalDateSheet extends Command
+ {
+     private const TITLE = 'Terminal Examination 2026-2027';
+ 
+-    protected $signature = 'datesheet:seed-terminal';
++    protected $signature = 'datesheet:seed-terminal {--fresh : maujooda sheet ke papers mita kar DSE wale papers dobara daalen}';
+     protected $description = 'Publish the Terminal Examination 2026-27 date sheet for Classes VI, VII and VIII (safe to re-run)';
+ 
+     public function handle(): int
+     {
+-        if (DB::table('date_sheets')->where('title', self::TITLE)->exists()) {
+-            $this->info('Pehle se maujood hai.');
++        $now = now();
++        $existing = DB::table('date_sheets')->where('title', self::TITLE)->first();
++        if ($existing && ! $this->option('fresh')) {
++            $this->info('Pehle se maujood hai. DSE wale papers se badalne ke liye --fresh ke saath chalaen.');
+ 
+             return self::SUCCESS;
+         }
+-        $now = now();
+-        $id = DB::table('date_sheets')->insertGetId([
+-            'title' => self::TITLE,
+-            'notes' => 'Rescheduled by Directorate of Schools Education, Hyderabad Region: 07 December 2026 to 15 December 2026.',
+-            'published' => true, 'created_at' => $now, 'updated_at' => $now,
+-        ]);
++        if ($existing) {
++            DB::table('date_sheet_entries')->where('date_sheet_id', $existing->id)->delete();
++            DB::table('date_sheets')->where('id', $existing->id)->update(['published' => true, 'updated_at' => $now]);
++            $id = $existing->id;
++        } else {
++            $id = DB::table('date_sheets')->insertGetId([
++                'title' => self::TITLE,
++                'notes' => 'Rescheduled by Directorate of Schools Education, Hyderabad Region: 07 December 2026 to 15 December 2026.',
++                'published' => true, 'created_at' => $now, 'updated_at' => $now,
++            ]);
++        }
+         $am = '9:00 AM to 11:00 AM';
+         $pm = '11:30 AM to 1:30 PM';
+         $rows = [
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 1eeaf2e..c696b79 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -8,6 +8,7 @@ use App\Models\PaperChapter;
+ use App\Models\PaperFormat;
+ use App\Models\PaperQuestion;
+ use App\Support\PaperFormats;
++use App\Support\PastPaperReader;
+ use App\Services\QuestionDrafter;
+ use App\Support\QuestionImporter;
+ use Illuminate\Support\Facades\Cache;
+@@ -422,6 +423,64 @@ class PaperGeneratorController extends Controller
+         return $parsed['errors'] ? $back->with('import_errors', $parsed['errors']) : $back;
+     }
+ 
++    /** Old paper (file or pasted text) -> questions in the bank + a format of the same shape. */
++    public function importPastPaper(Request $request)
++    {
++        $d = $request->validate([
++            'class_name' => 'required|in:'.implode(',', $this->classes),
++            'subject' => 'required|string|max:120',
++            'format_name' => 'nullable|string|max:100',
++            'paper_file' => 'nullable|file|mimes:txt,docx|max:3072',
++            'text' => 'nullable|string|max:60000',
++        ]);
++        $text = (string) ($d['text'] ?? '');
++        if ($request->hasFile('paper_file')) {
++            $read = PastPaperReader::textFrom($request->file('paper_file'));
++            if ($read === null) {
++                return back()->withInput()->withErrors(['past' => 'File padhi nahi gayi. Word (.docx) ya .txt file den, ya paper ka matn neeche paste karen.']);
++            }
++            $text = $read;
++        }
++        if (trim($text) === '') {
++            return back()->withInput()->withErrors(['past' => 'Paper ki file den ya uska matn paste karen.']);
++        }
++
++        $parsed = PastPaperReader::parse($text);
++        if (! $parsed['items']) {
++            return back()->withInput()->withErrors(['past' => $parsed['errors'][0]]);
++        }
++        if (count($parsed['items']) > 200) {
++            return back()->withInput()->withErrors(['past' => 'Ek baar mein 200 se zyada sawal nahi.']);
++        }
++
++        $subject = trim($d['subject']);
++        $counts = [];
++        foreach ($parsed['items'] as $it) {
++            $isMcq = $it['type'] === 'mcq';
++            $opts = null;
++            if ($isMcq) {
++                $opts = [];
++                foreach ($it['options'] as $i => $o) {
++                    $opts[chr(97 + $i)] = $o;
++                }
++            }
++            PaperQuestion::create([
++                'class_name' => $d['class_name'], 'subject' => $subject, 'type' => $it['type'], 'difficulty' => 'medium',
++                'source' => 'past_paper', 'question_text' => $it['text'], 'options' => $opts, 'correct_answer' => null,
++                'default_marks' => $it['marks'],
++            ]);
++            $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
++        }
++
++        $name = trim((string) ($d['format_name'] ?? '')) ?: 'Purana paper - '.$subject.' '.$d['class_name'];
++        $format = PaperFormat::create([
++            'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $name,
++            'duration' => PastPaperReader::duration($text) ?? '1 Hour', 'counts' => $counts,
++        ]);
++
++        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein ye format chun kar paper banayen. MCQ ka sahi jawab bank mein khud lagana hoga.');
++    }
++
+     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
+     public function aiDraft(Request $request, QuestionDrafter $drafter)
+     {
+diff --git a/app/Support/PastPaperReader.php b/app/Support/PastPaperReader.php
+new file mode 100644
+index 0000000..edbfb7a
+--- /dev/null
++++ b/app/Support/PastPaperReader.php
+@@ -0,0 +1,130 @@
++<?php
++
++namespace App\Support;
++
++use Illuminate\Http\UploadedFile;
++use ZipArchive;
++
++/**
++ * Reads an old question paper (.docx or .txt, or pasted text) and splits it into questions by its section headings
++ * (MCQ / Fill in the blanks / True-False / Short / Long). Wrong guesses are fixed by the teacher in the question bank.
++ */
++class PastPaperReader
++{
++    public const MARKS = ['mcq' => 1, 'fill_blank' => 1, 'true_false' => 1, 'short' => 2, 'long' => 5];
++
++    /** Plain text of an uploaded .txt or .docx; null when the file cannot be read. */
++    public static function textFrom(UploadedFile $file): ?string
++    {
++        $ext = strtolower($file->getClientOriginalExtension());
++        if ($ext === 'txt') {
++            $t = (string) file_get_contents($file->getRealPath());
++
++            return mb_check_encoding($t, 'UTF-8') ? $t : mb_convert_encoding($t, 'UTF-8', 'Windows-1252');
++        }
++        if ($ext !== 'docx') {
++            return null;
++        }
++        $zip = new ZipArchive;
++        if ($zip->open($file->getRealPath()) !== true) {
++            return null;
++        }
++        $xml = $zip->getFromName('word/document.xml');
++        $zip->close();
++        if (! is_string($xml)) {
++            return null;
++        }
++        $xml = preg_replace('#</w:p>|<w:br\s*/>|</w:tc>#', "\n", $xml);
++        $xml = preg_replace('#<w:tab\s*/>#', ' ', $xml);
++
++        return html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8');
++    }
++
++    /** "Time: 2 Hours" style line -> "2 Hours", else null. */
++    public static function duration(string $text): ?string
++    {
++        return preg_match('/\btime(?:\s+allowed)?\s*[:\-]\s*([0-9][^\n]{0,24}?)(?=\s{2,}|\s+marks|\s*$|\s*[,;|])/im', $text, $m) ? trim($m[1]) : null;
++    }
++
++    private static function headingType(string $line): ?string
++    {
++        if (mb_strlen($line) > 110 || str_ends_with($line, '?') || str_contains($line, '___')) {
++            return null;
++        }
++        if (preg_match('/multiple\s*choice|\bmcqs?\b|choose the (?:correct|right)/i', $line)) {
++            return 'mcq';
++        }
++        if (preg_match('/fill\s*in|blanks?\b/i', $line)) {
++            return 'fill_blank';
++        }
++        if (preg_match('/true\s*(?:or|\/|and|&)?\s*false|tick\s*\(?.?\)?\s*(?:the\s*)?(?:true|correct)/i', $line)) {
++            return 'true_false';
++        }
++        if (preg_match('/long\s*(?:answer|question)|in\s+detail|detailed|essay/i', $line)) {
++            return 'long';
++        }
++        if (preg_match('/short\s*(?:answer|question)|answer the following|brief(?:ly)?\b|write short/i', $line)) {
++            return 'short';
++        }
++
++        return null;
++    }
++
++    /** @return array{items: array<int, array{type:string,text:string,options:?array,marks:float}>, errors: string[]} */
++    public static function parse(string $raw): array
++    {
++        $items = [];
++        $cur = null;
++        $section = null;
++        $flush = function () use (&$items, &$cur, &$section) {
++            if ($cur && trim($cur['text']) !== '') {
++                $opts = $cur['options'];
++                $type = count($opts) >= 2 ? 'mcq' : ($cur['type'] === 'mcq' ? 'short' : $cur['type']);
++                $items[] = [
++                    'type' => $type, 'text' => trim(preg_replace('/\s+/u', ' ', $cur['text'])),
++                    'options' => $type === 'mcq' ? array_values($opts) : null, 'marks' => (float) self::MARKS[$type],
++                ];
++            }
++            $cur = null;
++        };
++
++        foreach (preg_split('/\R/u', $raw) as $line) {
++            $line = trim(preg_replace('/\s+/u', ' ', str_replace("\u{00A0}", ' ', $line)));
++            if ($line === '') {
++                continue;
++            }
++            $head = self::headingType($line);
++            $isBoundary = $head !== null || preg_match('/^(?:section\b|time\b|marks\b|total\b|note\b|name\b|roll\b|class\b|date\b|subject\b)/i', $line);
++            if ($isBoundary && ! preg_match('/^(?:Q\.?\s*)?\(?\d{1,3}[\.\)]\s*\S/i', $line) || $head !== null) {
++                $flush();
++                if ($head !== null) {
++                    $section = $head;
++                }
++                continue;
++            }
++            // several options on one line: "a) x  b) y  c) z  d) w"
++            if ($cur && preg_match_all('/(?:^|\s)\(?([a-dA-D])[\)\.]\s/u', ' '.$line.' ', $mm) >= 3 && ! preg_match('/^\d/', $line)) {
++                $parts = preg_split('/(?:^|\s)\(?[a-dA-D][\)\.]\s+/u', $line, -1, PREG_SPLIT_NO_EMPTY);
++                foreach ($parts as $p) {
++                    $cur['options'][] = trim($p);
++                }
++                continue;
++            }
++            if ($cur && preg_match('/^\(?([a-dA-D])[\)\.\:]\s*(.+)$/u', $line, $m)) {
++                $cur['options'][] = trim($m[2]);
++                continue;
++            }
++            if (preg_match('/^(?:Q\.?\s*)?\(?(?:\d{1,3}|[ivx]{1,4})[\.\)\:\-]\s*(.+)$/iu', $line, $m)) {
++                $flush();
++                $cur = ['type' => $section ?? 'short', 'text' => $m[1], 'options' => []];
++                continue;
++            }
++            if ($cur && ! $cur['options']) {
++                $cur['text'] .= ' '.$line;
++            }
++        }
++        $flush();
++
++        return ['items' => $items, 'errors' => $items ? [] : ['Is paper mein se sawal nahi pehchane. Sawal 1. 2. 3. ke number se likhe hon aur section ke naam (jaise "Short Questions") maujood hon.']];
++    }
++}
+diff --git a/resources/views/admin/datesheets/show.blade.php b/resources/views/admin/datesheets/show.blade.php
+index ff581ab..50cef74 100644
+--- a/resources/views/admin/datesheets/show.blade.php
++++ b/resources/views/admin/datesheets/show.blade.php
+@@ -56,6 +56,13 @@
+         </form>
+     </div>
+ 
++    <div class="lk-card">
++        <div class="lk-title">Time table ka nazara (jaisa website par dikhega)</div>
++        @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => null, 'today' => now('Asia/Karachi')->toDateString()])
++    </div>
++
++    <details style="margin-top:12px">
++    <summary style="cursor:pointer"><b>Class ke hisab se papers (hatane ke liye)</b></summary>
+     @foreach ($classes as $c)
+         <h3>Class {{ $c }}</h3>
+         <div style="overflow-x:auto">
+@@ -77,6 +84,7 @@
+         </table>
+         </div>
+     @endforeach
++    </details>
+ 
+     <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('Poori date sheet hamesha ke liye delete hogi. Pakka?')" style="margin-top:16px">
+         @csrf @method('DELETE')
+diff --git a/resources/views/pages/_datesheet-grid.blade.php b/resources/views/pages/_datesheet-grid.blade.php
+new file mode 100644
+index 0000000..9457e42
+--- /dev/null
++++ b/resources/views/pages/_datesheet-grid.blade.php
+@@ -0,0 +1,35 @@
++{{-- expects $sheet, $classes, $class (null = all), $today --}}
++    @php
++        $show = array_values(array_filter($classes, fn ($c) => $class === null || $class === $c));
++        $by = $sheet->entries->groupBy('class_name');
++        // one row per (date, time); one column per class, merged into "VI-VIII" when every class has the same papers
++        $slots = $sheet->entries->filter(fn ($e) => in_array($e->class_name, $show, true))
++            ->sortBy(fn ($e) => $e->paper_date->toDateString().'-'.str_pad((string) $e->id, 9, '0', STR_PAD_LEFT))
++            ->map(fn ($e) => $e->paper_date->toDateString().'|'.$e->time_text)->unique()->values();
++        $cell = fn ($c, $slot) => ($by[$c] ?? collect())->first(fn ($e) => $e->paper_date->toDateString().'|'.$e->time_text === $slot);
++        $text = fn ($c, $slot) => ($e = $cell($c, $slot)) ? $e->subject.($e->note ? ' ('.$e->note.')' : '') : '';
++        $same = count($show) > 1 && collect($slots)->every(fn ($sl) => collect($show)->map(fn ($c) => $text($c, $sl))->unique()->count() === 1);
++        $cols = $same ? [implode('-', [$show[0], end($show)]) => $show[0]] : array_combine($show, $show);
++    @endphp
++    @if ($slots->isEmpty())
++        <p style="color:#666">Is class ke papers abhi shamil nahi hue.</p>
++    @else
++        <div style="text-align:center;font-weight:bold;margin:6px 0 10px;text-transform:uppercase">TIME TABLE {{ $sheet->title }}<br>CLASS - {{ count($show) > 1 ? $show[0].' TO '.end($show) : $show[0] }}</div>
++        <div style="overflow-x:auto">
++        <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;text-align:center">
++            <tr><th>Date &amp; Day</th><th>Time</th>@foreach ($cols as $label => $c)<th>{{ $label }}</th>@endforeach</tr>
++            @php $perDate = $slots->map(fn ($sl) => explode('|', $sl)[0])->countBy(); $printed = []; @endphp
++            @foreach ($slots as $slot)
++                @php [$d, $t] = explode('|', $slot); $dt = \Illuminate\Support\Carbon::parse($d); $past = $d < $today; @endphp
++                <tr style="{{ $past ? 'opacity:.55' : '' }}">
++                    @if (! isset($printed[$d]))
++                        @php $printed[$d] = true; @endphp
++                        <td rowspan="{{ $perDate[$d] }}" style="white-space:nowrap"><b>{{ $dt->format('l') }}</b><br>{{ $dt->format('d-m-Y') }}</td>
++                    @endif
++                    <td>{{ $t }}</td>
++                    @foreach ($cols as $label => $c)<td>{{ $text($c, $slot) }}</td>@endforeach
++                </tr>
++            @endforeach
++        </table>
++        </div>
++    @endif
+diff --git a/resources/views/pages/date-sheet.blade.php b/resources/views/pages/date-sheet.blade.php
+index 4c08c0a..189f39d 100644
+--- a/resources/views/pages/date-sheet.blade.php
++++ b/resources/views/pages/date-sheet.blade.php
+@@ -20,39 +20,7 @@
+         <div class="lk-card">
+             <div class="lk-title">{{ $sheet->title }}</div>
+             @if ($sheet->notes)<p dir="auto" style="font-size:14px">{{ $sheet->notes }}</p>@endif
+-            @php
+-                $show = array_values(array_filter($classes, fn ($c) => $class === null || $class === $c));
+-                $by = $sheet->entries->groupBy('class_name');
+-                // one row per (date, time); one column per class, merged into "VI-VIII" when every class has the same papers
+-                $slots = $sheet->entries->filter(fn ($e) => in_array($e->class_name, $show, true))
+-                    ->map(fn ($e) => $e->paper_date->toDateString().'|'.$e->time_text)->unique()->sort()->values();
+-                $cell = fn ($c, $slot) => ($by[$c] ?? collect())->first(fn ($e) => $e->paper_date->toDateString().'|'.$e->time_text === $slot);
+-                $text = fn ($c, $slot) => ($e = $cell($c, $slot)) ? $e->subject.($e->note ? ' ('.$e->note.')' : '') : '';
+-                $same = count($show) > 1 && collect($slots)->every(fn ($sl) => collect($show)->map(fn ($c) => $text($c, $sl))->unique()->count() === 1);
+-                $cols = $same ? [implode('-', [$show[0], end($show)]) => $show[0]] : array_combine($show, $show);
+-            @endphp
+-            @if ($slots->isEmpty())
+-                <p style="color:#666">Is class ke papers abhi shamil nahi hue.</p>
+-            @else
+-                <div style="text-align:center;font-weight:bold;margin:6px 0 10px;text-transform:uppercase">TIME TABLE {{ $sheet->title }}<br>CLASS - {{ implode('-', [$show[0], end($show)]) }}</div>
+-                <div style="overflow-x:auto">
+-                <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;text-align:center">
+-                    <tr><th>Date &amp; Day</th><th>Time</th>@foreach ($cols as $label => $c)<th>{{ $label }}</th>@endforeach</tr>
+-                    @php $perDate = $slots->map(fn ($sl) => explode('|', $sl)[0])->countBy(); $printed = []; @endphp
+-                    @foreach ($slots as $slot)
+-                        @php [$d, $t] = explode('|', $slot); $dt = \Illuminate\Support\Carbon::parse($d); $past = $d < $today; @endphp
+-                        <tr style="{{ $past ? 'opacity:.55' : '' }}">
+-                            @if (! isset($printed[$d]))
+-                                @php $printed[$d] = true; @endphp
+-                                <td rowspan="{{ $perDate[$d] }}" style="white-space:nowrap"><b>{{ $dt->format('l') }}</b><br>{{ $dt->format('d-m-Y') }}</td>
+-                            @endif
+-                            <td>{{ $t }}</td>
+-                            @foreach ($cols as $label => $c)<td>{{ $text($c, $slot) }}</td>@endforeach
+-                        </tr>
+-                    @endforeach
+-                </table>
+-                </div>
+-            @endif
++            @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => $class, 'today' => $today])
+         </div>
+     @empty
+         <div class="lk-card">Abhi koi date sheet jari nahi hui.</div>
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+index 1ea7a47..a33a961 100644
+--- a/resources/views/papers/index.blade.php
++++ b/resources/views/papers/index.blade.php
+@@ -79,10 +79,27 @@
+         </form>
+     </div>
+ 
++    <!-- 0a. Purana paper upload -->
++    <div class="card" style="border:2px solid #0f766e">
++        <h2>Purana paper upload karen</h2>
++        <p style="font-size:13px;margin-top:0">Purane paper ki Word (.docx) ya .txt file den (ya neeche matn paste karen). Sawal bank mein chale jayenge aur us paper ki shakal (kis qisam ke kitne sawal, time) ka <b>format</b> khud ban jayega. Phir upar "Naya paper" mein wo format chun kar usi shakal ka naya paper banayen.</p>
++        <form method="POST" action="{{ route('papers.pastpaper') }}" enctype="multipart/form-data">
++            @csrf
++            <div class="grid">
++                <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
++                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
++                <div><label>Format ka naam (optional)</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}" placeholder="Jaise: Annual 2025 VII"></div>
++                <div><label>Paper ki file (.docx / .txt)</label><input type="file" name="paper_file" accept=".docx,.txt"></div>
++            </div>
++            <div style="margin-top:10px"><label>Ya paper ka matn yahan paste karen</label><textarea name="text" rows="5" dir="auto">{{ old('text') }}</textarea></div>
++            <button type="submit">Paper add karen</button>
++        </form>
++    </div>
++
+     <!-- 0b. Saved formats -->
+     <div class="card">
+         <h2>Formats aur purane papers</h2>
+-        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper neeche "Bohat saare sawal" mein daalen aur "Format bhi save karen" mein naam likhen, to uski shakal ka format ban jayega. Ya kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
++        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper upar "Purana paper upload karen" se daalen to uska format khud ban jata hai. Kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
+         <table>
+             <thead><tr><th>Naam</th><th>Sawal</th><th>Time</th><th></th></tr></thead>
+             <tbody>
+diff --git a/routes/web.php b/routes/web.php
+index 4eb816e..4f826cb 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -284,6 +284,7 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::post('/papers/questions', [$pg, 'storeQuestion'])->name('papers.questions.store');
+     Route::post('/papers/generate', [$pg, 'generate'])->name('papers.generate');
+     Route::post('/papers/import', [$pg, 'importQuestions'])->name('papers.import');
++    Route::post('/papers/past-paper', [$pg, 'importPastPaper'])->name('papers.pastpaper');
+     Route::post('/papers/quick', [$pg, 'quick'])->name('papers.quick');
+     Route::post('/papers/formats', [$pg, 'storeFormat'])->name('papers.formats.store');
+     Route::delete('/papers/formats/{format}', [$pg, 'destroyFormat'])->whereNumber('format')->name('papers.formats.destroy');
+diff --git a/tests/Feature/PastPaperUploadTest.php b/tests/Feature/PastPaperUploadTest.php
+new file mode 100644
+index 0000000..a562cb2
+--- /dev/null
++++ b/tests/Feature/PastPaperUploadTest.php
+@@ -0,0 +1,74 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\GeneratedPaper;
++use App\Models\PaperFormat;
++use App\Models\PaperQuestion;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Http\UploadedFile;
++use Tests\TestCase;
++
++class PastPaperUploadTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private const PAPER = "GOVT SCHOOL\nTime: 2 Hours   Marks: 50\nQ.1 Choose the correct option.\n1. Capital of Pakistan?\na) Karachi\nb) Islamabad\nc) Lahore\nd) Quetta\n2. Sun rises in the\n(a) East (b) West (c) North (d) South\nQ.2 Fill in the blanks.\n1. Water boils at ____ degrees.\nQ.3 True or False\n1. Earth is flat.\nQ.4 Answer the following short questions.\n1. What is a noun?\n2. Define verb.\nQ.5 Write a detailed answer.\n1. Explain photosynthesis.\n";
++
++    private function teacher(): User
++    {
++        return User::factory()->create(['role' => 'teacher']);
++    }
++
++    public function test_pasted_old_paper_fills_bank_and_makes_a_format(): void
++    {
++        $this->actingAs($this->teacher())->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English', 'text' => self::PAPER, 'format_name' => 'Annual Purana'])
++            ->assertRedirect()->assertSessionHas('success');
++
++        $this->assertSame(7, PaperQuestion::where('source', 'past_paper')->count());
++        $this->assertSame(2, PaperQuestion::where('type', 'mcq')->count());
++        $f = PaperFormat::first();
++        $this->assertSame('Annual Purana', $f->name);
++        $this->assertSame('2 Hours', $f->duration);
++        $this->assertSame(['mcq' => 2, 'fill_blank' => 1, 'true_false' => 1, 'short' => 2, 'long' => 1], $f->counts);
++    }
++
++    public function test_txt_and_docx_files_are_read(): void
++    {
++        $t = $this->teacher();
++        $this->actingAs($t)->post('/papers/past-paper', ['class_name' => 'VI', 'subject' => 'Science', 'paper_file' => UploadedFile::fake()->createWithContent('old.txt', self::PAPER)])->assertRedirect();
++        $this->assertSame(7, PaperQuestion::count());
++        $this->assertSame('Purana paper - Science VI', PaperFormat::first()->name);
++
++        $docx = tempnam(sys_get_temp_dir(), 'pp').'.docx';
++        $z = new \ZipArchive;
++        $z->open($docx, \ZipArchive::CREATE);
++        $body = '';
++        foreach (explode("\n", self::PAPER) as $l) {
++            $body .= '<w:p><w:r><w:t>'.htmlspecialchars($l, ENT_XML1).'</w:t></w:r></w:p>';
++        }
++        $z->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="x"><w:body>'.$body.'</w:body></w:document>');
++        $z->close();
++        $this->actingAs($t)->post('/papers/past-paper', ['class_name' => 'VIII', 'subject' => 'Science', 'paper_file' => new UploadedFile($docx, 'old.docx', null, null, true)])->assertRedirect();
++        $this->assertSame(7, PaperQuestion::where('class_name', 'VIII')->count());
++    }
++
++    public function test_bad_input_and_login(): void
++    {
++        $this->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English', 'text' => self::PAPER])->assertRedirect();
++        $this->assertSame(0, PaperQuestion::count());
++        $this->actingAs($this->teacher())->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English'])->assertSessionHasErrors('past');
++        $this->actingAs($this->teacher())->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English', 'text' => 'kuch bhi'])->assertSessionHasErrors('past');
++    }
++
++    public function test_new_paper_can_be_made_from_the_uploaded_format_and_page_shows_upload_card(): void
++    {
++        $t = $this->teacher();
++        $this->actingAs($t)->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English', 'text' => self::PAPER]);
++        $f = PaperFormat::first();
++        $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'f:'.$f->id])->assertRedirect();
++        $this->assertSame(1, GeneratedPaper::count());
++        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('Purana paper upload karen')->assertSee('paper_file', false);
++    }
++}
+diff --git a/tests/Feature/TerminalDateSheetSeedTest.php b/tests/Feature/TerminalDateSheetSeedTest.php
+index 7e428a5..3bdd818 100644
+--- a/tests/Feature/TerminalDateSheetSeedTest.php
++++ b/tests/Feature/TerminalDateSheetSeedTest.php
+@@ -27,4 +27,36 @@ class TerminalDateSheetSeedTest extends TestCase
+         $this->artisan('datesheet:seed-terminal');
+         $this->get('/date-sheet?class=VII')->assertOk()->assertSee('CLASS - VII')->assertSee('Arabic');
+     }
++
++    public function test_public_grid_lists_morning_paper_before_afternoon_paper(): void
++    {
++        $this->artisan('datesheet:seed-terminal');
++        $html = $this->get('/date-sheet')->assertOk()->getContent();
++        $html = substr($html, strpos($html, '<table'));
++        $this->assertLessThan(strpos($html, 'Drawing'), strpos($html, 'English'));
++        $this->assertLessThan(strpos($html, 'Arabic'), strpos($html, 'Social Studies'));
++    }
++
++    public function test_admin_sheet_page_shows_the_combined_vi_viii_table(): void
++    {
++        $this->artisan('datesheet:seed-terminal');
++        $admin = \App\Models\User::factory()->create(['role' => 'admin']);
++        $id = \App\Models\DateSheet::first()->id;
++        $this->actingAs($admin)->get("/admin/date-sheets/{$id}")->assertOk()
++            ->assertSee('CLASS - VI TO VIII')->assertSee('<th>VI-VIII</th>', false)->assertSee('Computer Education');
++    }
++
++    public function test_fresh_replaces_a_hand_made_sheet_with_the_official_papers(): void
++    {
++        $id = \DB::table('date_sheets')->insertGetId(['title' => 'Terminal Examination 2026-2027', 'published' => true, 'created_at' => now(), 'updated_at' => now()]);
++        \DB::table('date_sheet_entries')->insert(['date_sheet_id' => $id, 'class_name' => 'VI', 'paper_date' => '2026-12-10', 'subject' => 'Mathematics', 'time_text' => '09:00am', 'created_at' => now(), 'updated_at' => now()]);
++
++        $this->artisan('datesheet:seed-terminal')->assertSuccessful();
++        $this->assertSame(1, \App\Models\DateSheetEntry::count());
++
++        $this->artisan('datesheet:seed-terminal --fresh')->assertSuccessful();
++        $this->assertSame(1, \App\Models\DateSheet::count());
++        $this->assertSame(33, \App\Models\DateSheetEntry::count());
++        $this->get('/date-sheet')->assertOk()->assertSee('<th>VI-VIII</th>', false)->assertDontSee('Mathematics');
++    }
+ }
