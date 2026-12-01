@@ -80,9 +80,20 @@ class PastPaperReader
             if ($cur && trim($cur['text']) !== '') {
                 $opts = $cur['options'];
                 $type = count($opts) >= 2 ? 'mcq' : ($cur['type'] === 'mcq' ? 'short' : $cur['type']);
+                $text = trim(preg_replace('/\s+/u', ' ', $cur['text']));
+                $marks = (float) self::MARKS[$type];
+                // "(4 Marks)" / "Marks: 05" written inside the question: use it as the marks and drop it from the text.
+                if (preg_match('/\(?\s*(?:marks?\s*[:\-]\s*(\d{1,2})|(\d{1,2})\s*marks?)\s*\)?/i', $text, $mk)) {
+                    $n = (float) ($mk[1] !== '' ? $mk[1] : $mk[2]);
+                    if ($n > 0 && $n <= 50) {
+                        $marks = $n;
+                        $clean = trim(preg_replace('/\s+/u', ' ', str_replace($mk[0], ' ', $text)));
+                        $text = $clean !== '' ? $clean : $text;
+                    }
+                }
                 $items[] = [
-                    'type' => $type, 'text' => trim(preg_replace('/\s+/u', ' ', $cur['text'])),
-                    'options' => $type === 'mcq' ? array_values($opts) : null, 'marks' => (float) self::MARKS[$type],
+                    'type' => $type, 'text' => $text,
+                    'options' => $type === 'mcq' ? array_values($opts) : null, 'marks' => $marks,
                 ];
             }
             $cur = null;

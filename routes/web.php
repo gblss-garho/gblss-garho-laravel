@@ -292,6 +292,10 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::post('/papers/ai-draft', [$pg, 'aiDraft'])->middleware('throttle:10,1')->name('papers.ai-draft');
     Route::delete('/papers/questions/{question}', [$pg, 'destroyQuestion'])->whereNumber('question')->name('papers.questions.destroy');
     Route::delete('/papers/{paper}', [$pg, 'destroyPaper'])->whereNumber('paper')->name('papers.destroy');
+    Route::post('/papers/{paper}/items', [$pg, 'addItem'])->whereNumber('paper')->name('papers.items.add');
+    Route::post('/papers/{paper}/items/{item}/swap', [$pg, 'swapItem'])->whereNumber(['paper', 'item'])->name('papers.items.swap');
+    Route::put('/papers/{paper}/items/{item}', [$pg, 'updateItem'])->whereNumber(['paper', 'item'])->name('papers.items.update');
+    Route::delete('/papers/{paper}/items/{item}', [$pg, 'removeItem'])->whereNumber(['paper', 'item'])->name('papers.items.destroy');
     Route::get('/papers/{paper}/print', [$pg, 'printView'])->whereNumber('paper')->name('papers.print');
 
     // Not under /results: that address belongs to the public result page.

@@ -9,7 +9,13 @@ class PaperFormat extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['counts' => 'array'];
+    protected $casts = ['counts' => 'array', 'question_ids' => 'array'];
+
+    /** A past paper kept as reference: its own questions, in order. */
+    public function hasReference(): bool
+    {
+        return ! empty($this->question_ids);
+    }
 
     /** "5 MCQ + 4 Short" style summary. */
     public function summary(): string

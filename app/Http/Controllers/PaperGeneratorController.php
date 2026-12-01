@@ -21,6 +21,9 @@ class PaperGeneratorController extends Controller
 
     private array $classes = ['VI', 'VII', 'VIII'];
 
+    /** Set only by quick(): the questions of a saved past paper. */
+    private $reference = null;
+
     private function detectMediumAndDirection(string $subject): array
     {
         $lower = mb_strtolower(trim($subject));
@@ -136,66 +139,77 @@ class PaperGeneratorController extends Controller
             'long_count' => 'nullable|integer|min:0|max:60',
         ]);
 
-        $query = PaperQuestion::where('class_name', $data['class_name'])
-            ->whereRaw('lower(trim(subject)) = ?', [mb_strtolower(trim($data['subject']))]);
-
-        if (!empty($data['chapter_ids'])) {
-            $query->whereIn('paper_chapter_id', $data['chapter_ids']);
-        }
-        if (!empty($data['difficulty'])) {
-            $query->where('difficulty', $data['difficulty']);
-        }
-        if (!empty($data['source'])) {
-            $query->where('source', $data['source']);
-        }
-
-        $pool = $query->get();
-        if ($pool->isEmpty()) {
-            return back()->withErrors(['generate' => 'No matching questions found in bank for selected filters.']);
-        }
-
-        $pool = $pool->shuffle();
-
-        $counts = [];
-        foreach (self::TYPES as $type) {
-            $n = (int) ($data[$type.'_count'] ?? 0);
-            if ($n > 0) {
-                $counts[$type] = $n;
-            }
-        }
-
         $warnings = [];
-        if ($counts) {
-            // Count mode: N questions of each type, mixing easy / medium / hard when no level was chosen.
-            $selected = collect();
-            foreach ($counts as $type => $n) {
-                $picked = $this->pickBalanced($pool->where('type', $type)->values(), $n);
-                if ($picked->count() < $n) {
-                    $warnings[] = strtoupper($type).': '.$n.' chahiye the, bank mein sirf '.$picked->count().' mile.';
-                }
-                $selected = $selected->merge($picked);
-            }
-            if ($selected->isEmpty()) {
-                return back()->withInput()->withErrors(['generate' => 'In ginti ke mutabiq bank mein koi sawal nahi mila.']);
-            }
+        if ($this->reference !== null) {
+            // Made from a saved past paper: same questions, same order (changes are made on the print page).
+            $selected = $this->reference;
             $data['total_marks'] = (float) $selected->sum(fn ($q) => (float) $q->default_marks);
         } else {
-            // Marks mode (original): keep adding random questions until the total marks are reached.
-            $selected = collect();
-            $runningMarks = 0;
-            $targetMarks = (float) $data['total_marks'];
-            foreach ($pool as $q) {
-                $qMarks = (float) $q->default_marks;
-                if ($runningMarks + $qMarks <= $targetMarks || $selected->isEmpty()) {
-                    $selected->push($q);
-                    $runningMarks += $qMarks;
+            $query = PaperQuestion::where('class_name', $data['class_name'])
+                ->whereRaw('lower(trim(subject)) = ?', [mb_strtolower(trim($data['subject']))]);
+
+            if (!empty($data['chapter_ids'])) {
+                $query->whereIn('paper_chapter_id', $data['chapter_ids']);
+            }
+            if (!empty($data['difficulty'])) {
+                $query->where('difficulty', $data['difficulty']);
+            }
+            if (!empty($data['source'])) {
+                $query->where('source', $data['source']);
+            }
+
+            $pool = $query->get();
+            if ($pool->isEmpty()) {
+                return back()->withErrors(['generate' => 'No matching questions found in bank for selected filters.']);
+            }
+
+            $pool = $pool->shuffle();
+
+            $counts = [];
+            foreach (self::TYPES as $type) {
+                $n = (int) ($data[$type.'_count'] ?? 0);
+                if ($n > 0) {
+                    $counts[$type] = $n;
                 }
-                if ($runningMarks >= $targetMarks) {
-                    break;
+            }
+
+            if ($counts) {
+                // Count mode: N questions of each type, mixing easy / medium / hard when no level was chosen.
+                $selected = collect();
+                foreach ($counts as $type => $n) {
+                    $picked = $this->pickBalanced($pool->where('type', $type)->values(), $n);
+                    if ($picked->count() < $n) {
+                        $warnings[] = strtoupper($type).': '.$n.' chahiye the, bank mein sirf '.$picked->count().' mile.';
+                    }
+                    $selected = $selected->merge($picked);
+                }
+                if ($selected->isEmpty()) {
+                    return back()->withInput()->withErrors(['generate' => 'In ginti ke mutabiq bank mein koi sawal nahi mila.']);
+                }
+                $data['total_marks'] = (float) $selected->sum(fn ($q) => (float) $q->default_marks);
+            } else {
+                // Marks mode (original): keep adding random questions until the total marks are reached.
+                $selected = collect();
+                $runningMarks = 0;
+                $targetMarks = (float) $data['total_marks'];
+                foreach ($pool as $q) {
+                    $qMarks = (float) $q->default_marks;
+                    if ($runningMarks + $qMarks <= $targetMarks || $selected->isEmpty()) {
+                        $selected->push($q);
+                        $runningMarks += $qMarks;
+                    }
+                    if ($runningMarks >= $targetMarks) {
+                        break;
+                    }
                 }
             }
         }
 
+        return $this->makePapers($data, $selected, $warnings);
+    }
+
+    private function makePapers(array $data, $selected, array $warnings)
+    {
         [$medium, $direction] = $this->detectMediumAndDirection($data['subject']);
         if (in_array($data['medium'] ?? 'auto', ['english', 'sindhi', 'urdu'], true)) {
             $medium = $data['medium'];
@@ -266,18 +280,39 @@ class PaperGeneratorController extends Controller
         return $out;
     }
 
-    /** One-step paper: class + subject + a layout (ready-made or saved). Everything else gets sensible defaults. */
+    /** One-step paper: class + subject + a layout (ready-made or saved), or a saved past paper used as the reference. */
     public function quick(Request $request)
     {
         $d = $request->validate([
-            'class_name' => 'required|string|max:20',
-            'subject' => 'required|string|max:120',
-            'format' => ['required', 'string', 'max:20'],
+            'reference' => 'nullable|integer',
+            'class_name' => 'required_without:reference|nullable|string|max:20',
+            'subject' => 'required_without:reference|nullable|string|max:120',
+            'format' => ['required_without:reference', 'nullable', 'string', 'max:20'],
             'medium' => 'nullable|in:auto,english,sindhi,urdu',
             'sets' => 'nullable|integer|min:1|max:4',
             'exam_date' => 'nullable|date',
         ]);
-        $f = PaperFormats::resolve($d['format']);
+
+        if (filled($d['reference'] ?? null)) {
+            $ref = PaperFormat::find((int) $d['reference']);
+            $questions = $ref && $ref->hasReference()
+                ? PaperQuestion::whereIn('id', $ref->question_ids)->get()->sortBy(fn ($q) => array_search($q->id, $ref->question_ids, true))->values()
+                : collect();
+            if (! $ref || $questions->isEmpty()) {
+                return back()->withInput()->withErrors(['generate' => 'Ye purana paper ya uske sawal nahi mile (shayad hata diye gaye). Dobara upload karen.']);
+            }
+            $this->reference = $questions;
+            $request->merge([
+                'class_name' => $questions->first()->class_name, 'subject' => $questions->first()->subject,
+                'exam_title' => $ref->exam_title, 'version_label' => 'Set A', 'duration' => $ref->duration, 'total_marks' => 1,
+                'instructions' => $ref->instructions,
+                'medium' => ($d['medium'] ?? 'auto') !== 'auto' ? $d['medium'] : ($ref->medium ?: 'auto'),
+            ]);
+
+            return $this->generate($request);
+        }
+
+        $f = PaperFormats::resolve((string) $d['format']);
         if (! $f) {
             return back()->withInput()->withErrors(['generate' => 'Ye format nahi mila. Dobara chunen.']);
         }
@@ -455,6 +490,7 @@ class PaperGeneratorController extends Controller
 
         $subject = trim($d['subject']);
         $counts = [];
+        $ids = [];
         foreach ($parsed['items'] as $it) {
             $isMcq = $it['type'] === 'mcq';
             $opts = null;
@@ -464,11 +500,12 @@ class PaperGeneratorController extends Controller
                     $opts[chr(97 + $i)] = $o;
                 }
             }
-            PaperQuestion::create([
-                'class_name' => $d['class_name'], 'subject' => $subject, 'type' => $it['type'], 'difficulty' => 'medium',
-                'source' => 'past_paper', 'question_text' => $it['text'], 'options' => $opts, 'correct_answer' => null,
-                'default_marks' => $it['marks'],
-            ]);
+            // Uploading the same paper again re-uses its questions (no duplicates in the bank).
+            $made = PaperQuestion::updateOrCreate(
+                ['class_name' => $d['class_name'], 'subject' => $subject, 'source' => 'past_paper', 'question_text' => $it['text']],
+                ['type' => $it['type'], 'difficulty' => 'medium', 'options' => $opts, 'default_marks' => $it['marks']]
+            );
+            $ids[] = $made->id;
             $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
         }
 
@@ -476,9 +513,10 @@ class PaperGeneratorController extends Controller
         $format = PaperFormat::create([
             'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $name,
             'duration' => PastPaperReader::duration($text) ?? '1 Hour', 'counts' => $counts,
+            'class_name' => $d['class_name'], 'subject' => $subject, 'question_ids' => $ids,
         ]);
 
-        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein ye format chun kar paper banayen. MCQ ka sahi jawab bank mein khud lagana hoga.');
+        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
     }
 
     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
@@ -530,6 +568,111 @@ class PaperGeneratorController extends Controller
         $paper->delete();
 
         return redirect()->route('papers.index')->with('success', 'Paper delete ho gaya.');
+    }
+
+    // ---------- change a made paper: swap / edit / remove / add a question ----------
+
+    private function itemOf(GeneratedPaper $paper, int $item): GeneratedPaperItem
+    {
+        return GeneratedPaperItem::where('generated_paper_id', $paper->id)->where('id', $item)->firstOrFail();
+    }
+
+    private function refreshTotal(GeneratedPaper $paper): void
+    {
+        $paper->update(['total_marks' => (float) GeneratedPaperItem::where('generated_paper_id', $paper->id)->sum('marks')]);
+    }
+
+    /** Other questions of the same class, subject and type that are not already in this paper. */
+    private function spare(GeneratedPaper $paper, string $type)
+    {
+        $used = GeneratedPaperItem::where('generated_paper_id', $paper->id)->pluck('paper_question_id');
+
+        return PaperQuestion::where('class_name', $paper->class_name)
+            ->whereRaw('lower(trim(subject)) = ?', [mb_strtolower(trim($paper->subject))])
+            ->where('type', $type)->whereNotIn('id', $used)->get();
+    }
+
+    public function swapItem(GeneratedPaper $paper, int $item)
+    {
+        $it = $this->itemOf($paper, $item);
+        $type = $it->question?->type;
+        $new = $type ? $this->spare($paper, $type)->shuffle()->first() : null;
+        if (! $new) {
+            return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila. Pehle bank mein naye sawal daalen.']);
+        }
+        $it->update(['paper_question_id' => $new->id, 'marks' => $new->default_marks]);
+        $this->refreshTotal($paper);
+
+        return back()->with('success', 'Sawal badal diya gaya.');
+    }
+
+    public function removeItem(GeneratedPaper $paper, int $item)
+    {
+        $this->itemOf($paper, $item)->delete();
+        $this->refreshTotal($paper);
+
+        return back()->with('success', 'Sawal paper se hata diya (bank mein maujood hai).');
+    }
+
+    /** Edit the wording / options / key / marks. The bank (and the saved past paper) keep the original; a changed question becomes a new bank copy. */
+    public function updateItem(Request $request, GeneratedPaper $paper, int $item)
+    {
+        $it = $this->itemOf($paper, $item);
+        $q = $it->question;
+        $d = $request->validate([
+            'question_text' => 'required|string|max:3000',
+            'marks' => 'required|numeric|min:0|max:100',
+            'options' => 'nullable|array',
+            'options.*' => 'nullable|string|max:500',
+            'correct_answer' => 'nullable|string|max:1000',
+        ]);
+
+        $opts = null;
+        if ($q->type === 'mcq') {
+            $opts = [];
+            foreach (['a', 'b', 'c', 'd'] as $k) {
+                $v = trim((string) ($d['options'][$k] ?? ''));
+                if ($v !== '') {
+                    $opts[$k] = $v;
+                }
+            }
+            if (count($opts) < 2) {
+                return back()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
+            }
+        }
+        $text = trim($d['question_text']);
+        $key = filled($d['correct_answer'] ?? null) ? trim($d['correct_answer']) : $q->correct_answer;
+
+        $changed = $text !== $q->question_text || $key !== $q->correct_answer || ($q->type === 'mcq' && $opts !== ($q->options ?: null));
+        if ($changed) {
+            $copy = PaperQuestion::create([
+                'class_name' => $q->class_name, 'subject' => $q->subject, 'paper_chapter_id' => $q->paper_chapter_id, 'type' => $q->type,
+                'difficulty' => $q->difficulty, 'source' => 'additional', 'question_text' => $text, 'options' => $opts,
+                'correct_answer' => $key, 'default_marks' => $d['marks'],
+            ]);
+            $it->update(['paper_question_id' => $copy->id, 'marks' => $d['marks']]);
+        } else {
+            $it->update(['marks' => $d['marks']]);
+        }
+        $this->refreshTotal($paper);
+
+        return back()->with('success', 'Sawal theek ho gaya.');
+    }
+
+    public function addItem(Request $request, GeneratedPaper $paper)
+    {
+        $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES)]);
+        $new = $this->spare($paper, $d['type'])->shuffle()->first();
+        if (! $new) {
+            return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila.']);
+        }
+        GeneratedPaperItem::create([
+            'generated_paper_id' => $paper->id, 'paper_question_id' => $new->id,
+            'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $new->default_marks,
+        ]);
+        $this->refreshTotal($paper);
+
+        return back()->with('success', 'Bank se ek aur sawal shamil ho gaya.');
     }
 
     public function printView(GeneratedPaper $paper, Request $request)

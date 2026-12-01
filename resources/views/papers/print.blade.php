@@ -26,6 +26,10 @@
         .q-item { margin-bottom: 12px; page-break-inside: avoid; }
         .q-text { font-weight: 600; font-size: 16px; line-height: 1.7; }
         .opts { margin-top: 4px; padding-{{ $paper->direction === 'rtl' ? 'right' : 'left' }}: 18px; line-height: 1.6; }
+        .q-tools { gap: 6px; margin: 4px 0 0; align-items: flex-start; font-family: system-ui, sans-serif; font-size: 13px; }
+        .q-tools .btn { padding: 3px 9px; font-size: 12px; }
+        .q-edit { border: 1px solid #999; border-radius: 6px; padding: 8px; background: #fafafa; margin-top: 6px; max-width: 560px; }
+        .q-edit input[type=text], .q-edit textarea { width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #888; border-radius: 4px; margin: 2px 0 6px; }
         .ans-key { margin-top: 4px; font-size: 14px; color: #0b5ed7; font-weight: 600; }
         @media print {
             .no-print { display: none !important; }
@@ -104,6 +108,25 @@
                             @endforeach
                         </div>
                     @endif
+                    <div class="no-print q-tools">
+                        <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="Bank se isi qisam ka doosra sawal">Badlen</button></form>
+                        <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('Ye sawal paper se hata den?')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Hatayen</button></form>
+                        <details>
+                            <summary class="btn" style="display:inline-block">Edit</summary>
+                            <form method="POST" action="{{ route('papers.items.update', [$paper->id, $item->id]) }}" class="q-edit">
+                                @csrf @method('PUT')
+                                <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
+                                @if($q->type === 'mcq')
+                                    @foreach(['a', 'b', 'c', 'd'] as $k)
+                                        <label>Option {{ strtoupper($k) }}</label><input type="text" name="options[{{ $k }}]" dir="auto" value="{{ $q->options[$k] ?? '' }}">
+                                    @endforeach
+                                @endif
+                                <label>Sahi jawab / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
+                                <label>Marks</label><input type="text" name="marks" value="{{ rtrim(rtrim((string) $item->marks, '0'), '.') }}" style="width:80px">
+                                <div><button type="submit" class="btn">Save karen</button></div>
+                            </form>
+                        </details>
+                    </div>
                     @if($showKey && $q->correct_answer)
                         <div class="ans-key">{{ $L['answer'] }}: {{ ($q->type === 'mcq' && preg_match('/^[a-dA-D]$/', (string) $q->correct_answer)) ? $optLetter($q->correct_answer) : $q->correct_answer }}</div>
                     @endif
@@ -111,5 +134,11 @@
             @endforeach
         @endif
     @endforeach
+    <form method="POST" action="{{ route('papers.items.add', $paper->id) }}" class="no-print" style="margin-top:18px;align-items:center;font-family:system-ui,sans-serif">
+        @csrf
+        <b>Sawal shamil karen (bank se):</b>
+        <select name="type" style="padding:6px">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
+        <button type="submit" class="btn">+ Add</button>
+    </form>
 </body>
 </html>

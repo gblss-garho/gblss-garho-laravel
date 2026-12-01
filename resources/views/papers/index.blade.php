@@ -45,9 +45,22 @@
     <div class="card" style="border-color:#075C42">
         <h2>Naya paper: aasaan tareeqa</h2>
         <p style="font-size:13px;margin-top:0">Sirf class, subject aur format chunen, baaqi sab khud ho jayega. Sawal bank se mil kar aate hain.</p>
-        <form method="POST" action="{{ route('papers.quick') }}">
+        <form method="POST" action="{{ route('papers.quick') }}" id="quick-form">
             @csrf
-            <div class="grid">
+            @php $refs = $formats->filter(fn ($f) => $f->hasReference()); @endphp
+            @if($refs->isNotEmpty())
+                <div style="margin-bottom:10px;padding:10px;background:#ecfdf5;border-radius:8px">
+                    <label><b>Purane paper se shuru karen</b> (optional)</label>
+                    <select name="reference" id="quick-ref" onchange="quickRef(this)">
+                        <option value="">-- Nahi, bank se naya paper --</option>
+                        @foreach($refs as $f)
+                            <option value="{{ $f->id }}" @selected((string) old('reference') === (string) $f->id)>{{ $f->name }} ({{ $f->class_name }} {{ $f->subject }}: {{ $f->summary() }})</option>
+                        @endforeach
+                    </select>
+                    <div style="font-size:12px;margin-top:4px">Isse purane paper ke wahi sawal naye paper mein aa jayenge. Phir print page par har sawal "Badlen" (bank se doosra), "Edit" ya "Hatayen" kar sakte hain.</div>
+                </div>
+            @endif
+            <div class="grid" id="quick-fields">
                 <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
                 <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" placeholder="bank wala subject chunen" required></div>
                 <div><label>Format (kitne sawal)</label>
@@ -77,6 +90,16 @@
             </div>
             <button type="submit">Paper banayen</button>
         </form>
+        <script>
+            function quickRef(sel) {
+                var on = sel.value !== '';
+                ['class_name', 'subject', 'format'].forEach(function (n) {
+                    var el = document.querySelector('#quick-fields [name="' + n + '"]');
+                    if (el) { el.disabled = on; el.closest('div').style.opacity = on ? .4 : 1; }
+                });
+            }
+            (function () { var s = document.getElementById('quick-ref'); if (s) quickRef(s); })();
+        </script>
     </div>
 
     <!-- 0a. Purana paper upload -->
@@ -105,10 +128,16 @@
             <tbody>
                 @forelse($formats as $f)
                     <tr>
-                        <td>{{ $f->name }}</td>
+                        <td>{{ $f->name }}@if($f->hasReference())<br><small>{{ $f->class_name }} {{ $f->subject }} &middot; purana paper (reference)</small>@endif</td>
                         <td>{{ $f->summary() }}</td>
                         <td>{{ $f->duration }}</td>
                         <td>
+                            @if($f->hasReference())
+                                <form method="POST" action="{{ route('papers.quick') }}" style="margin:0 0 4px">
+                                    @csrf<input type="hidden" name="reference" value="{{ $f->id }}">
+                                    <button type="submit" style="margin:0;padding:4px 8px">Isi jaisa paper banayen</button>
+                                </form>
+                            @endif
                             @if(auth()->user()->role === 'admin' || (int) $f->created_by === (int) auth()->id())
                                 <form method="POST" action="{{ route('papers.formats.destroy', $f->id) }}" onsubmit="return confirm('Ye format hata den?')" style="margin:0">
                                     @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">Hatayen</button>
