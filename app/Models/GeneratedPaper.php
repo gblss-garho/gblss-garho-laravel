@@ -20,12 +20,14 @@ class GeneratedPaper extends Model
         'total_marks',
         'passing_marks',
         'instructions',
+        'layout',
     ];
 
     protected $casts = [
         'exam_date' => 'date',
         'total_marks' => 'decimal:2',
         'passing_marks' => 'decimal:2',
+        'layout' => 'array',
     ];
 
     public function items(): HasMany

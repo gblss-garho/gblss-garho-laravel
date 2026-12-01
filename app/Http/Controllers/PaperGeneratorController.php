@@ -622,13 +622,15 @@ class PaperGeneratorController extends Controller
         $d = $request->validate([
             'question_text' => 'required|string|max:3000',
             'marks' => 'required|numeric|min:0|max:100',
+            'type' => 'nullable|in:'.implode(',', self::TYPES),
             'options' => 'nullable|array',
             'options.*' => 'nullable|string|max:500',
             'correct_answer' => 'nullable|string|max:1000',
         ]);
+        $newType = $d['type'] ?? $q->type;
 
         $opts = null;
-        if ($q->type === 'mcq') {
+        if ($newType === 'mcq') {
             $opts = [];
             foreach (['a', 'b', 'c', 'd'] as $k) {
                 $v = trim((string) ($d['options'][$k] ?? ''));
@@ -643,10 +645,10 @@ class PaperGeneratorController extends Controller
         $text = trim($d['question_text']);
         $key = filled($d['correct_answer'] ?? null) ? trim($d['correct_answer']) : $q->correct_answer;
 
-        $changed = $text !== $q->question_text || $key !== $q->correct_answer || ($q->type === 'mcq' && $opts !== ($q->options ?: null));
+        $changed = $text !== $q->question_text || $key !== $q->correct_answer || $newType !== $q->type || ($newType === 'mcq' && $opts !== ($q->options ?: null));
         if ($changed) {
             $copy = PaperQuestion::create([
-                'class_name' => $q->class_name, 'subject' => $q->subject, 'paper_chapter_id' => $q->paper_chapter_id, 'type' => $q->type,
+                'class_name' => $q->class_name, 'subject' => $q->subject, 'paper_chapter_id' => $q->paper_chapter_id, 'type' => $newType,
                 'difficulty' => $q->difficulty, 'source' => 'additional', 'question_text' => $text, 'options' => $opts,
                 'correct_answer' => $key, 'default_marks' => $d['marks'],
             ]);
@@ -673,6 +675,109 @@ class PaperGeneratorController extends Controller
         $this->refreshTotal($paper);
 
         return back()->with('success', 'Bank se ek aur sawal shamil ho gaya.');
+    }
+
+    /** Edit the paper itself: title, class, subject, time, date, language, instructions, total marks, section headings and notes. */
+    public function updatePaper(Request $request, GeneratedPaper $paper)
+    {
+        $d = $request->validate([
+            'exam_title' => 'required|string|max:150',
+            'version_label' => 'required|string|max:30',
+            'class_name' => 'required|in:'.implode(',', $this->classes),
+            'subject' => 'required|string|max:120',
+            'duration' => 'required|string|max:50',
+            'exam_date' => 'nullable|date',
+            'medium' => 'required|in:english,sindhi,urdu',
+            'total_marks' => 'nullable|numeric|min:0|max:1000',
+            'instructions' => 'nullable|string|max:1500',
+            'titles' => 'nullable|array',
+            'titles.*' => 'nullable|string|max:100',
+            'notes' => 'nullable|array',
+            'notes.*' => 'nullable|string|max:400',
+        ]);
+        $layout = ['titles' => [], 'notes' => []];
+        foreach (array_keys(\App\Support\PaperLabels::SECTIONS) as $k) {
+            foreach (['titles', 'notes'] as $f) {
+                $v = trim((string) ($d[$f][$k] ?? ''));
+                if ($v !== '') {
+                    $layout[$f][$k] = $v;
+                }
+            }
+        }
+        $paper->update([
+            'exam_title' => trim($d['exam_title']), 'version_label' => trim($d['version_label']), 'class_name' => $d['class_name'],
+            'subject' => trim($d['subject']), 'duration' => trim($d['duration']), 'exam_date' => $d['exam_date'] ?? null,
+            'medium' => $d['medium'], 'direction' => $d['medium'] === 'english' ? 'ltr' : 'rtl',
+            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'layout' => $layout,
+        ]);
+        if (filled($d['total_marks'] ?? null)) {
+            $paper->update(['total_marks' => (float) $d['total_marks']]);
+        } else {
+            $this->refreshTotal($paper);
+        }
+
+        return back()->with('success', 'Paper ki settings save ho gayin.');
+    }
+
+    /** Move a question up or down among the questions of the same type. */
+    public function moveItem(Request $request, GeneratedPaper $paper, int $item)
+    {
+        $dir = $request->validate(['dir' => 'required|in:up,down'])['dir'];
+        $it = $this->itemOf($paper, $item);
+        $type = $it->question?->type;
+        $same = GeneratedPaperItem::with('question')->where('generated_paper_id', $paper->id)->orderBy('sort_order')->orderBy('id')->get()
+            ->filter(fn ($i) => $i->question?->type === $type)->values();
+        $pos = $same->search(fn ($i) => $i->id === $it->id);
+        $other = $same->get($dir === 'up' ? $pos - 1 : $pos + 1);
+        if ($pos === 0 && $dir === 'up' || ! $other) {
+            return back();
+        }
+        [$a, $b] = [$it->sort_order, $other->sort_order];
+        if ($a === $b) {
+            $b = $a + ($dir === 'up' ? -1 : 1);
+        }
+        $it->update(['sort_order' => $b]);
+        $other->update(['sort_order' => $a]);
+
+        return back();
+    }
+
+    /** Write a brand new question straight into this paper (also kept in the bank). */
+    public function addOwnItem(Request $request, GeneratedPaper $paper)
+    {
+        $d = $request->validate([
+            'type' => 'required|in:'.implode(',', self::TYPES),
+            'question_text' => 'required|string|max:3000',
+            'marks' => 'required|numeric|min:0|max:100',
+            'options' => 'nullable|array',
+            'options.*' => 'nullable|string|max:500',
+            'correct_answer' => 'nullable|string|max:1000',
+        ]);
+        $opts = null;
+        if ($d['type'] === 'mcq') {
+            $opts = [];
+            foreach (['a', 'b', 'c', 'd'] as $k) {
+                $v = trim((string) ($d['options'][$k] ?? ''));
+                if ($v !== '') {
+                    $opts[$k] = $v;
+                }
+            }
+            if (count($opts) < 2) {
+                return back()->withInput()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
+            }
+        }
+        $q = PaperQuestion::create([
+            'class_name' => $paper->class_name, 'subject' => $paper->subject, 'type' => $d['type'], 'difficulty' => 'medium',
+            'source' => 'additional', 'question_text' => trim($d['question_text']), 'options' => $opts,
+            'correct_answer' => filled($d['correct_answer'] ?? null) ? trim($d['correct_answer']) : null, 'default_marks' => $d['marks'],
+        ]);
+        GeneratedPaperItem::create([
+            'generated_paper_id' => $paper->id, 'paper_question_id' => $q->id,
+            'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $d['marks'],
+        ]);
+        $this->refreshTotal($paper);
+
+        return back()->with('success', 'Aapka sawal paper mein shamil ho gaya.');
     }
 
     public function printView(GeneratedPaper $paper, Request $request)

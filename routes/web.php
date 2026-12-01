@@ -293,6 +293,9 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::delete('/papers/questions/{question}', [$pg, 'destroyQuestion'])->whereNumber('question')->name('papers.questions.destroy');
     Route::delete('/papers/{paper}', [$pg, 'destroyPaper'])->whereNumber('paper')->name('papers.destroy');
     Route::post('/papers/{paper}/items', [$pg, 'addItem'])->whereNumber('paper')->name('papers.items.add');
+    Route::post('/papers/{paper}/items/own', [$pg, 'addOwnItem'])->whereNumber('paper')->name('papers.items.own');
+    Route::post('/papers/{paper}/items/{item}/move', [$pg, 'moveItem'])->whereNumber(['paper', 'item'])->name('papers.items.move');
+    Route::put('/papers/{paper}', [$pg, 'updatePaper'])->whereNumber('paper')->name('papers.update');
     Route::post('/papers/{paper}/items/{item}/swap', [$pg, 'swapItem'])->whereNumber(['paper', 'item'])->name('papers.items.swap');
     Route::put('/papers/{paper}/items/{item}', [$pg, 'updateItem'])->whereNumber(['paper', 'item'])->name('papers.items.update');
     Route::delete('/papers/{paper}/items/{item}', [$pg, 'removeItem'])->whereNumber(['paper', 'item'])->name('papers.items.destroy');
