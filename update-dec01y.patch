@@ -1,0 +1,762 @@
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index a310d87..17ad7b6 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -622,13 +622,15 @@ class PaperGeneratorController extends Controller
+         $d = $request->validate([
+             'question_text' => 'required|string|max:3000',
+             'marks' => 'required|numeric|min:0|max:100',
++            'type' => 'nullable|in:'.implode(',', self::TYPES),
+             'options' => 'nullable|array',
+             'options.*' => 'nullable|string|max:500',
+             'correct_answer' => 'nullable|string|max:1000',
+         ]);
++        $newType = $d['type'] ?? $q->type;
+ 
+         $opts = null;
+-        if ($q->type === 'mcq') {
++        if ($newType === 'mcq') {
+             $opts = [];
+             foreach (['a', 'b', 'c', 'd'] as $k) {
+                 $v = trim((string) ($d['options'][$k] ?? ''));
+@@ -643,10 +645,10 @@ class PaperGeneratorController extends Controller
+         $text = trim($d['question_text']);
+         $key = filled($d['correct_answer'] ?? null) ? trim($d['correct_answer']) : $q->correct_answer;
+ 
+-        $changed = $text !== $q->question_text || $key !== $q->correct_answer || ($q->type === 'mcq' && $opts !== ($q->options ?: null));
++        $changed = $text !== $q->question_text || $key !== $q->correct_answer || $newType !== $q->type || ($newType === 'mcq' && $opts !== ($q->options ?: null));
+         if ($changed) {
+             $copy = PaperQuestion::create([
+-                'class_name' => $q->class_name, 'subject' => $q->subject, 'paper_chapter_id' => $q->paper_chapter_id, 'type' => $q->type,
++                'class_name' => $q->class_name, 'subject' => $q->subject, 'paper_chapter_id' => $q->paper_chapter_id, 'type' => $newType,
+                 'difficulty' => $q->difficulty, 'source' => 'additional', 'question_text' => $text, 'options' => $opts,
+                 'correct_answer' => $key, 'default_marks' => $d['marks'],
+             ]);
+@@ -675,6 +677,109 @@ class PaperGeneratorController extends Controller
+         return back()->with('success', 'Bank se ek aur sawal shamil ho gaya.');
+     }
+ 
++    /** Edit the paper itself: title, class, subject, time, date, language, instructions, total marks, section headings and notes. */
++    public function updatePaper(Request $request, GeneratedPaper $paper)
++    {
++        $d = $request->validate([
++            'exam_title' => 'required|string|max:150',
++            'version_label' => 'required|string|max:30',
++            'class_name' => 'required|in:'.implode(',', $this->classes),
++            'subject' => 'required|string|max:120',
++            'duration' => 'required|string|max:50',
++            'exam_date' => 'nullable|date',
++            'medium' => 'required|in:english,sindhi,urdu',
++            'total_marks' => 'nullable|numeric|min:0|max:1000',
++            'instructions' => 'nullable|string|max:1500',
++            'titles' => 'nullable|array',
++            'titles.*' => 'nullable|string|max:100',
++            'notes' => 'nullable|array',
++            'notes.*' => 'nullable|string|max:400',
++        ]);
++        $layout = ['titles' => [], 'notes' => []];
++        foreach (array_keys(\App\Support\PaperLabels::SECTIONS) as $k) {
++            foreach (['titles', 'notes'] as $f) {
++                $v = trim((string) ($d[$f][$k] ?? ''));
++                if ($v !== '') {
++                    $layout[$f][$k] = $v;
++                }
++            }
++        }
++        $paper->update([
++            'exam_title' => trim($d['exam_title']), 'version_label' => trim($d['version_label']), 'class_name' => $d['class_name'],
++            'subject' => trim($d['subject']), 'duration' => trim($d['duration']), 'exam_date' => $d['exam_date'] ?? null,
++            'medium' => $d['medium'], 'direction' => $d['medium'] === 'english' ? 'ltr' : 'rtl',
++            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'layout' => $layout,
++        ]);
++        if (filled($d['total_marks'] ?? null)) {
++            $paper->update(['total_marks' => (float) $d['total_marks']]);
++        } else {
++            $this->refreshTotal($paper);
++        }
++
++        return back()->with('success', 'Paper ki settings save ho gayin.');
++    }
++
++    /** Move a question up or down among the questions of the same type. */
++    public function moveItem(Request $request, GeneratedPaper $paper, int $item)
++    {
++        $dir = $request->validate(['dir' => 'required|in:up,down'])['dir'];
++        $it = $this->itemOf($paper, $item);
++        $type = $it->question?->type;
++        $same = GeneratedPaperItem::with('question')->where('generated_paper_id', $paper->id)->orderBy('sort_order')->orderBy('id')->get()
++            ->filter(fn ($i) => $i->question?->type === $type)->values();
++        $pos = $same->search(fn ($i) => $i->id === $it->id);
++        $other = $same->get($dir === 'up' ? $pos - 1 : $pos + 1);
++        if ($pos === 0 && $dir === 'up' || ! $other) {
++            return back();
++        }
++        [$a, $b] = [$it->sort_order, $other->sort_order];
++        if ($a === $b) {
++            $b = $a + ($dir === 'up' ? -1 : 1);
++        }
++        $it->update(['sort_order' => $b]);
++        $other->update(['sort_order' => $a]);
++
++        return back();
++    }
++
++    /** Write a brand new question straight into this paper (also kept in the bank). */
++    public function addOwnItem(Request $request, GeneratedPaper $paper)
++    {
++        $d = $request->validate([
++            'type' => 'required|in:'.implode(',', self::TYPES),
++            'question_text' => 'required|string|max:3000',
++            'marks' => 'required|numeric|min:0|max:100',
++            'options' => 'nullable|array',
++            'options.*' => 'nullable|string|max:500',
++            'correct_answer' => 'nullable|string|max:1000',
++        ]);
++        $opts = null;
++        if ($d['type'] === 'mcq') {
++            $opts = [];
++            foreach (['a', 'b', 'c', 'd'] as $k) {
++                $v = trim((string) ($d['options'][$k] ?? ''));
++                if ($v !== '') {
++                    $opts[$k] = $v;
++                }
++            }
++            if (count($opts) < 2) {
++                return back()->withInput()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
++            }
++        }
++        $q = PaperQuestion::create([
++            'class_name' => $paper->class_name, 'subject' => $paper->subject, 'type' => $d['type'], 'difficulty' => 'medium',
++            'source' => 'additional', 'question_text' => trim($d['question_text']), 'options' => $opts,
++            'correct_answer' => filled($d['correct_answer'] ?? null) ? trim($d['correct_answer']) : null, 'default_marks' => $d['marks'],
++        ]);
++        GeneratedPaperItem::create([
++            'generated_paper_id' => $paper->id, 'paper_question_id' => $q->id,
++            'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $d['marks'],
++        ]);
++        $this->refreshTotal($paper);
++
++        return back()->with('success', 'Aapka sawal paper mein shamil ho gaya.');
++    }
++
+     public function printView(GeneratedPaper $paper, Request $request)
+     {
+         $paper->load('items.question.chapter');
+diff --git a/app/Models/GeneratedPaper.php b/app/Models/GeneratedPaper.php
+index e6a354a..2fe9d84 100644
+--- a/app/Models/GeneratedPaper.php
++++ b/app/Models/GeneratedPaper.php
+@@ -20,12 +20,14 @@ class GeneratedPaper extends Model
+         'total_marks',
+         'passing_marks',
+         'instructions',
++        'layout',
+     ];
+ 
+     protected $casts = [
+         'exam_date' => 'date',
+         'total_marks' => 'decimal:2',
+         'passing_marks' => 'decimal:2',
++        'layout' => 'array',
+     ];
+ 
+     public function items(): HasMany
+diff --git a/app/Support/PaperLabels.php b/app/Support/PaperLabels.php
+index 77e2677..305535b 100644
+--- a/app/Support/PaperLabels.php
++++ b/app/Support/PaperLabels.php
+@@ -12,6 +12,7 @@ class PaperLabels
+             'student' => 'Student Name', 'father' => "Father's Name", 'section' => 'Section', 'gr' => 'GR No.', 'seat' => 'Seat No.',
+             'instructions' => 'Instructions', 'part' => 'Section', 'mark' => 'mark', 'marks' => 'marks', 'answer' => 'Answer',
+             'titles' => ['mcq' => 'MCQs', 'fill_blank' => 'Fill in the Blanks', 'true_false' => 'True / False', 'short' => 'Short Questions', 'long' => 'Long Questions'],
++            'objective' => 'Objective', 'q' => 'Q.',
+             'letters' => ['A', 'B', 'C', 'D', 'E'], 'opt' => ['A', 'B', 'C', 'D'],
+         ],
+         'sindhi' => [
+@@ -20,6 +21,7 @@ class PaperLabels
+             'student' => 'شاگرد جو نالو', 'father' => 'پيءُ جو نالو', 'section' => 'سيڪشن', 'gr' => 'جي آر نمبر', 'seat' => 'سيٽ نمبر',
+             'instructions' => 'هدايتون', 'part' => 'حصو', 'mark' => 'نمبر', 'marks' => 'نمبر', 'answer' => 'جواب',
+             'titles' => ['mcq' => 'گھڻ-چونڊ سوال', 'fill_blank' => 'خالي جايون ڀريو', 'true_false' => 'صحيح يا غلط', 'short' => 'مختصر سوال', 'long' => 'تفصيلي سوال'],
++            'objective' => 'معروضي سوال', 'q' => 'سوال',
+             'letters' => ['الف', 'ب', 'ج', 'د', 'ه'], 'opt' => ['الف', 'ب', 'ج', 'د'],
+         ],
+         'urdu' => [
+@@ -28,10 +30,18 @@ class PaperLabels
+             'student' => 'طالب علم کا نام', 'father' => 'والد کا نام', 'section' => 'سیکشن', 'gr' => 'جی آر نمبر', 'seat' => 'سیٹ نمبر',
+             'instructions' => 'ہدایات', 'part' => 'حصہ', 'mark' => 'نمبر', 'marks' => 'نمبر', 'answer' => 'جواب',
+             'titles' => ['mcq' => 'کثیر الانتخابی سوالات', 'fill_blank' => 'خالی جگہ پُر کریں', 'true_false' => 'صحیح یا غلط', 'short' => 'مختصر سوالات', 'long' => 'تفصیلی سوالات'],
++            'objective' => 'معروضی سوالات', 'q' => 'سوال',
+             'letters' => ['الف', 'ب', 'ج', 'د', 'ہ'], 'opt' => ['الف', 'ب', 'ج', 'د'],
+         ],
+     ];
+ 
++    /** The three printed sections: A objective (MCQ, fill, true/false), B short, C long. */
++    public const SECTIONS = [
++        'objective' => ['mcq', 'fill_blank', 'true_false'],
++        'short' => ['short'],
++        'long' => ['long'],
++    ];
++
+     public static function for(?string $medium): array
+     {
+         return self::ALL[$medium] ?? self::ALL['english'];
+diff --git a/database/migrations/2026_12_01_110000_add_layout_to_generated_papers.php b/database/migrations/2026_12_01_110000_add_layout_to_generated_papers.php
+new file mode 100644
+index 0000000..d6e6960
+--- /dev/null
++++ b/database/migrations/2026_12_01_110000_add_layout_to_generated_papers.php
+@@ -0,0 +1,26 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        if (Schema::hasTable('generated_papers') && ! Schema::hasColumn('generated_papers', 'layout')) {
++            Schema::table('generated_papers', function (Blueprint $table) {
++                $table->json('layout')->nullable();
++            });
++        }
++    }
++
++    public function down(): void
++    {
++        if (Schema::hasTable('generated_papers') && Schema::hasColumn('generated_papers', 'layout')) {
++            Schema::table('generated_papers', function (Blueprint $table) {
++                $table->dropColumn('layout');
++            });
++        }
++    }
++};
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index ec28cb8..d425e51 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -2,143 +2,258 @@
+ <html lang="en" dir="{{ $paper->direction }}">
+ <head>
+     <meta charset="UTF-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
+     <title>{{ $paper->exam_title }} - {{ $paper->subject }} ({{ $paper->version_label }})</title>
+-    @php $L = \App\Support\PaperLabels::for($paper->medium); @endphp
++    @php
++        $L = \App\Support\PaperLabels::for($paper->medium);
++        $ltr = $paper->direction !== 'rtl';
++        $lay = (array) ($paper->layout ?? []);
++        $start = $ltr ? 'left' : 'right';
++    @endphp
+     <style>
+         @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
++        @page { size: A4 portrait; margin: 10mm 12mm; }
++        :root { --fs: 1; }
++        * { box-sizing: border-box; }
+         body {
+-            font-family: 'CustomSindhi', 'Noto Naskh Arabic', system-ui, serif;
+-            margin: 20px;
+-            color: #111;
+-            direction: {{ $paper->direction }};
+-            text-align: {{ $paper->direction === 'rtl' ? 'right' : 'left' }};
++            font-family: {!! $ltr ? "'Times New Roman', Times, 'Liberation Serif', serif" : "'CustomSindhi', 'Noto Naskh Arabic', system-ui, serif" !!};
++            margin: 0; padding: 12px; color: #111; background: #fff;
++            direction: {{ $paper->direction }}; text-align: {{ $start }};
+         }
+-        .no-print { margin-bottom: 16px; display: flex; gap: 10px; flex-wrap: wrap; direction: ltr; text-align: left; font-family: system-ui, sans-serif; }
+-        .btn { padding: 8px 14px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; font-size: 14px; border-radius: 6px; }
+-        .paper-header { border: 2px solid #075C42; padding: 12px 16px; margin-bottom: 16px; }
+-        .school-title { font-size: 20px; font-weight: bold; text-align: center; color: #075C42; }
+-        .school-sub { font-size: 13px; text-align: center; margin-bottom: 8px; }
+-        .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; border-top: 1px solid #999; padding-top: 8px; }
+-        .stu-row { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; font-family: inherit; }
++        .no-print { direction: ltr; text-align: left; font-family: system-ui, sans-serif; }
++        .tools { margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
++        .btn { padding: 7px 12px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; font-size: 14px; border-radius: 6px; font-family: system-ui, sans-serif; }
++        .box { border: 1px solid #999; border-radius: 8px; padding: 10px; background: #fafafa; margin-bottom: 10px; max-width: 760px; }
++        .box label { display: block; font-size: 12px; font-weight: 600; margin-top: 6px; }
++        .box input[type=text], .box input[type=date], .box input[type=number], .box textarea, .box select { width: 100%; padding: 6px; border: 1px solid #888; border-radius: 5px; font-size: 14px; }
++        .box .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
++        .flash { padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; }
++
++        /* the paper itself: sized in em so one number (--fs) can shrink it to fit 4 A4 pages */
++        #sheet { font-size: calc(14px * var(--fs)); line-height: 1.45; width: 100%; max-width: 186mm; margin: 0 auto; }
++        .paper-header { border: 1.5px solid #075C42; padding: 8px 12px; margin-bottom: 8px; }
++        .school-title { display: block; font-size: 1.35em; font-weight: bold; text-align: center; color: #075C42; line-height: 1.7; }
++        .school-sub { display: block; font-size: .9em; text-align: center; line-height: 1.7; margin-bottom: 3px; }
++        .meta-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; font-size: .95em; border-top: 1px solid #999; padding-top: 5px; line-height: 1.6; }
++        .stu-row { display: flex; gap: 14px; margin-top: 7px; font-size: .95em; line-height: 1.5; }
+         .stu-f { flex: 1; display: flex; align-items: flex-end; gap: 5px; white-space: nowrap; }
+-        .stu-f.fixed { flex: 0 0 auto; }
+-        .stu-f .ln { flex: 1; border-bottom: 1px solid #111; height: 1.2em; min-width: 28px; }
+-        .q-item { margin-bottom: 12px; page-break-inside: avoid; }
+-        .q-text { font-weight: 600; font-size: 16px; line-height: 1.7; }
+-        .opts { margin-top: 4px; padding-{{ $paper->direction === 'rtl' ? 'right' : 'left' }}: 18px; line-height: 1.6; }
+-        .q-tools { gap: 6px; margin: 4px 0 0; align-items: flex-start; font-family: system-ui, sans-serif; font-size: 13px; }
++        .stu-f .ln { flex: 1; border-bottom: 1px solid #111; height: 1.2em; min-width: 24px; }
++        .instr { margin-top: 6px; font-size: .92em; line-height: 1.5; }
++        .sec { display: flex; justify-content: space-between; gap: 10px; font-weight: bold; border-bottom: 1.5px solid #111; margin: 10px 0 4px; font-size: 1.05em; line-height: 1.6; break-after: avoid; page-break-after: avoid; }
++        .sec-note { font-size: .9em; margin: 0 0 3px; font-style: italic; line-height: 1.5; }
++        .grp { display: flex; justify-content: space-between; gap: 10px; font-weight: bold; margin: 6px 0 3px; font-size: 1em; line-height: 1.5; break-after: avoid; page-break-after: avoid; }
++        .q-item { margin: 0 0 5px; break-inside: avoid; page-break-inside: avoid; }
++        .q-text { font-weight: 600; line-height: 1.5; }
++        .q-text .m { font-weight: normal; font-size: .85em; }
++        .opts { display: flex; flex-wrap: wrap; column-gap: 1.6em; row-gap: 0; margin-top: 1px; padding-{{ $start }}: 1.5em; line-height: 1.45; }
++        .ans-key { margin-top: 2px; font-size: .92em; color: #0b5ed7; font-weight: 600; }
++        .q-tools { display: flex; gap: 6px; margin: 3px 0 0; align-items: flex-start; flex-wrap: wrap; font-size: 13px; }
+         .q-tools .btn { padding: 3px 9px; font-size: 12px; }
+-        .q-edit { border: 1px solid #999; border-radius: 6px; padding: 8px; background: #fafafa; margin-top: 6px; max-width: 560px; }
+-        .q-edit input[type=text], .q-edit textarea { width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #888; border-radius: 4px; margin: 2px 0 6px; }
+-        .ans-key { margin-top: 4px; font-size: 14px; color: #0b5ed7; font-weight: 600; }
++        .q-edit { border: 1px solid #999; border-radius: 6px; padding: 8px; background: #fafafa; margin-top: 6px; width: min(560px, 92vw); }
++        .q-edit label { display: block; font-size: 12px; font-weight: 600; margin-top: 4px; }
++        .q-edit input[type=text], .q-edit textarea { width: 100%; padding: 5px; border: 1px solid #888; border-radius: 4px; margin: 2px 0 4px; }
+         @media print {
+             .no-print { display: none !important; }
+-            body { margin: 0; }
++            body { margin: 0; padding: 0; }
++            #sheet { max-width: none; }
+         }
+     </style>
+ </head>
+ <body>
+-    <div class="no-print">
+-        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+-        <a href="{{ route('papers.print', ['paper' => $paper->id, 'key' => $showKey ? 0 : 1]) }}" class="btn">
+-            {{ $showKey ? 'Hide Answer Key' : 'Show Answer Key' }}
+-        </a>
++    <div class="no-print tools">
++        <button type="button" class="btn" onclick="window.print()">Print / Save PDF (A4)</button>
++        <a href="{{ route('papers.print', ['paper' => $paper->id, 'key' => $showKey ? 0 : 1]) }}" class="btn">{{ $showKey ? 'Hide Answer Key' : 'Show Answer Key' }}</a>
+         <a href="{{ route('papers.index') }}" class="btn">Back to Paper Generator</a>
+         <a href="{{ url('/') }}" class="btn">Home</a>
+-        <form method="POST" action="{{ route('papers.format.save', $paper->id) }}" style="display:flex;gap:6px;margin:0">
++        <span id="pg-info" style="font-size:13px;font-weight:600"></span>
++    </div>
++
++    @if(session('success'))<div class="no-print flash" style="background:#dcfce7;border:1px solid #16a34a">{{ session('success') }}</div>@endif
++    @if($errors->any())<div class="no-print flash" style="background:#fee2e2;border:1px solid #dc2626">{{ $errors->first() }}</div>@endif
++
++    <details class="no-print box">
++        <summary style="cursor:pointer;font-weight:700">Paper ki settings edit karen (title, time, date, zaban, sections)</summary>
++        <form method="POST" action="{{ route('papers.update', $paper->id) }}">
++            @csrf @method('PUT')
++            <div class="row">
++                <div><label>Exam ka naam</label><input type="text" name="exam_title" value="{{ $paper->exam_title }}" required></div>
++                <div><label>Set / version</label><input type="text" name="version_label" value="{{ $paper->version_label }}" required></div>
++                <div><label>Class</label><select name="class_name">@foreach(['VI', 'VII', 'VIII'] as $c)<option value="{{ $c }}" @selected($paper->class_name === $c)>{{ $c }}</option>@endforeach</select></div>
++                <div><label>Subject</label><input type="text" name="subject" value="{{ $paper->subject }}" required></div>
++                <div><label>Time</label><input type="text" name="duration" value="{{ $paper->duration }}" required></div>
++                <div><label>Tareekh</label><input type="date" name="exam_date" value="{{ $paper->exam_date?->format('Y-m-d') }}"></div>
++                <div><label>Zaban</label><select name="medium">@foreach(['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'] as $k => $v)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $v }}</option>@endforeach</select></div>
++                <div><label>Total marks (khali = sawalon ka jod)</label><input type="number" step="0.5" name="total_marks" value="{{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}"></div>
++            </div>
++            <label>Hidayat (instructions)</label><textarea name="instructions" rows="2" dir="auto">{{ $paper->instructions }}</textarea>
++            @foreach(['objective' => 'Section A (objective)', 'short' => 'Section B (short)', 'long' => 'Section C (long)'] as $k => $lab)
++                <div class="row">
++                    <div><label>{{ $lab }}: heading</label><input type="text" name="titles[{{ $k }}]" dir="auto" value="{{ $lay['titles'][$k] ?? '' }}" placeholder="khali = tayyar naam"></div>
++                    <div><label>{{ $lab }}: hidayat</label><input type="text" name="notes[{{ $k }}]" dir="auto" value="{{ $lay['notes'][$k] ?? '' }}" placeholder="jaise: Sab sawal hal karen"></div>
++                </div>
++            @endforeach
++            <div style="margin-top:8px"><button type="submit" class="btn">Settings save karen</button></div>
++        </form>
++        <form method="POST" action="{{ route('papers.format.save', $paper->id) }}" style="display:flex;gap:6px;margin:10px 0 0">
+             @csrf
+-            <input type="text" name="name" placeholder="Is paper ka format naam" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px">
++            <input type="text" name="name" placeholder="Is paper ka format naam" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px;flex:1">
+             <button type="submit" class="btn">Format save karen</button>
+         </form>
+-    </div>
+-    @if(session('success'))<div class="no-print" style="background:#dcfce7;border:1px solid #16a34a;padding:8px 12px;border-radius:6px;font-family:system-ui,sans-serif">{{ session('success') }}</div>@endif
+-    @if($errors->any())<div class="no-print" style="background:#fee2e2;border:1px solid #dc2626;padding:8px 12px;border-radius:6px;font-family:system-ui,sans-serif">{{ $errors->first() }}</div>@endif
++    </details>
+ 
+-    <div class="paper-header">
+-        <div class="school-title">{{ $L['school'] }}</div>
+-        <div class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</div>
+-        <div class="meta-grid">
+-            <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
+-            <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
+-            <div><strong>{{ $L['time'] }}:</strong> {{ $paper->duration }}</div>
+-            <div><strong>{{ $L['total'] }}:</strong> {{ rtrim(rtrim((string)$paper->total_marks, '0'), '.') }}</div>
+-            @if($paper->exam_date)
+-                <div><strong>{{ $L['date'] }}:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
++    <div id="sheet">
++        <div class="paper-header">
++            <span class="school-title">{{ $L['school'] }}</span>
++            <span class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
++            <div class="meta-grid">
++                <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
++                <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
++                <div><strong>{{ $L['time'] }}:</strong> {{ $paper->duration }}</div>
++                <div><strong>{{ $L['total'] }}:</strong> {{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}</div>
++                @if($paper->exam_date)
++                    <div><strong>{{ $L['date'] }}:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
++                @endif
++            </div>
++            <div class="stu-row">
++                <div class="stu-f"><strong>{{ $L['student'] }}:</strong><span class="ln"></span></div>
++                <div class="stu-f"><strong>{{ $L['father'] }}:</strong><span class="ln"></span></div>
++            </div>
++            <div class="stu-row">
++                <div class="stu-f"><strong>{{ $L['section'] }}:</strong><span class="ln"></span></div>
++                <div class="stu-f"><strong>{{ $L['gr'] }}:</strong><span class="ln"></span></div>
++                <div class="stu-f"><strong>{{ $L['seat'] }}:</strong><span class="ln"></span></div>
++            </div>
++            @if($paper->instructions)
++                <div class="instr"><strong>{{ $L['instructions'] }}:</strong> {{ $paper->instructions }}</div>
+             @endif
+         </div>
+-        <div class="stu-row">
+-            <div class="stu-f"><strong>{{ $L['student'] }}:</strong><span class="ln"></span></div>
+-            <div class="stu-f"><strong>{{ $L['father'] }}:</strong><span class="ln"></span></div>
+-        </div>
+-        <div class="stu-row">
+-            <div class="stu-f"><strong>{{ $L['section'] }}:</strong><span class="ln"></span></div>
+-            <div class="stu-f"><strong>{{ $L['gr'] }}:</strong><span class="ln"></span></div>
+-            <div class="stu-f"><strong>{{ $L['seat'] }}:</strong><span class="ln"></span></div>
+-        </div>
+-        @if($paper->instructions)
+-            <div style="margin-top:8px; font-size:14px;"><strong>{{ $L['instructions'] }}:</strong> {{ $paper->instructions }}</div>
+-        @endif
+-    </div>
+ 
+-    @php
+-        $titles = $L['titles'];
+-        $groups = $paper->items->filter(fn ($i) => $i->question)->groupBy(fn ($i) => $i->question->type);
+-        $secNo = 0;
+-        $optLetter = fn ($k) => $L['opt'][ord(strtolower((string) $k)) - 97] ?? strtoupper((string) $k);
+-    @endphp
+-    @foreach($titles as $type => $title)
+-        @if($groups->has($type))
+-            @php $rows = $groups[$type]; $secMarks = $rows->sum(fn ($i) => (float) $i->marks); @endphp
+-            <div style="display:flex;justify-content:space-between;font-weight:bold;border-bottom:1px solid #111;margin:14px 0 8px;font-size:15px;">
+-                <span>{{ $L['part'] }} {{ $L['letters'][$secNo] ?? $secNo + 1 }} &mdash; {{ $title }}</span>
+-                <span dir="ltr">{{ rtrim(rtrim(number_format($secMarks, 2, '.', ''), '0'), '.') }} {{ (float) $secMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
++        @php
++            $titles = $L['titles'];
++            $groups = $paper->items->filter(fn ($i) => $i->question)->groupBy(fn ($i) => $i->question->type);
++            $optLetter = fn ($k) => $L['opt'][ord(strtolower((string) $k)) - 97] ?? strtoupper((string) $k);
++            $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
++            $secNo = 0;
++            $qNo = 0;
++        @endphp
++        @foreach(\App\Support\PaperLabels::SECTIONS as $secKey => $types)
++            @php
++                $present = collect($types)->filter(fn ($t) => $groups->has($t))->values();
++                if ($present->isEmpty()) { continue; }
++                $secMarks = $present->sum(fn ($t) => $groups[$t]->sum(fn ($i) => (float) $i->marks));
++                $secTitle = $lay['titles'][$secKey] ?? ($secKey === 'objective' ? $L['objective'] : $titles[$secKey]);
++            @endphp
++            <div class="sec">
++                <span>{{ $L['part'] }} {{ $L['letters'][$secNo] ?? $secNo + 1 }} &mdash; {{ $secTitle }}</span>
++                <span dir="ltr">{{ $fmt($secMarks) }} {{ (float) $secMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
+             </div>
++            @if(! empty($lay['notes'][$secKey]))<div class="sec-note">{{ $lay['notes'][$secKey] }}</div>@endif
+             @php $secNo++; @endphp
+-            @foreach($rows->values() as $n => $item)
+-                @php $q = $item->question; @endphp
+-                <div class="q-item">
+-                    <div class="q-text">
+-                        {{ $n + 1 }}. {{ $q->question_text }}
+-                        <span style="font-size:13px;">({{ rtrim(rtrim((string)$item->marks, '0'), '.') }})</span>
+-                    </div>
+-                    @if($q->type === 'mcq' && is_array($q->options))
+-                        <div class="opts">
+-                            @foreach($q->options as $key => $val)
+-                                <div>({{ $optLetter($key) }}) {{ $val }}</div>
+-                            @endforeach
+-                        </div>
+-                    @endif
+-                    <div class="no-print q-tools">
+-                        <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="Bank se isi qisam ka doosra sawal">Badlen</button></form>
+-                        <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('Ye sawal paper se hata den?')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Hatayen</button></form>
+-                        <details>
+-                            <summary class="btn" style="display:inline-block">Edit</summary>
+-                            <form method="POST" action="{{ route('papers.items.update', [$paper->id, $item->id]) }}" class="q-edit">
+-                                @csrf @method('PUT')
+-                                <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
+-                                @if($q->type === 'mcq')
++            @foreach($present as $type)
++                @php $rows = $groups[$type]->values(); $gMarks = $rows->sum(fn ($i) => (float) $i->marks); $qNo++; @endphp
++                <div class="grp">
++                    <span>{{ $L['q'] }}{{ $qNo }} &mdash; {{ $titles[$type] }}</span>
++                    <span dir="ltr" style="font-weight:normal">{{ $fmt($gMarks) }} {{ (float) $gMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
++                </div>
++                @foreach($rows as $n => $item)
++                    @php $q = $item->question; @endphp
++                    <div class="q-item">
++                        <div class="q-text">{{ $n + 1 }}. {{ $q->question_text }} <span class="m">({{ $fmt($item->marks) }})</span></div>
++                        @if($q->type === 'mcq' && is_array($q->options))
++                            <div class="opts">
++                                @foreach($q->options as $key => $val)
++                                    <div>({{ $optLetter($key) }}) {{ $val }}</div>
++                                @endforeach
++                            </div>
++                        @endif
++                        @if($showKey && $q->correct_answer)
++                            <div class="ans-key">{{ $L['answer'] }}: {{ ($q->type === 'mcq' && preg_match('/^[a-dA-D]$/', (string) $q->correct_answer)) ? $optLetter($q->correct_answer) : $q->correct_answer }}</div>
++                        @endif
++                        <div class="no-print q-tools">
++                            <form method="POST" action="{{ route('papers.items.move', [$paper->id, $item->id]) }}" style="margin:0;display:flex;gap:3px">@csrf
++                                <button type="submit" name="dir" value="up" class="btn" title="Upar">&uarr;</button><button type="submit" name="dir" value="down" class="btn" title="Neeche">&darr;</button>
++                            </form>
++                            <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="Bank se isi qisam ka doosra sawal">Badlen</button></form>
++                            <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('Ye sawal paper se hata den?')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Hatayen</button></form>
++                            <details>
++                                <summary class="btn" style="display:inline-block">Edit</summary>
++                                <form method="POST" action="{{ route('papers.items.update', [$paper->id, $item->id]) }}" class="q-edit">
++                                    @csrf @method('PUT')
++                                    <label>Qisam (section isi se tay hota hai)</label>
++                                    <select name="type" style="width:auto;padding:5px">@foreach(\App\Support\PaperFormats::TYPES as $tk => $tl)<option value="{{ $tk }}" @selected($q->type === $tk)>{{ $tl }}</option>@endforeach</select>
++                                    <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
++                                    <label>MCQ ho to options (warna khali chhor den)</label>
+                                     @foreach(['a', 'b', 'c', 'd'] as $k)
+-                                        <label>Option {{ strtoupper($k) }}</label><input type="text" name="options[{{ $k }}]" dir="auto" value="{{ $q->options[$k] ?? '' }}">
++                                        <input type="text" name="options[{{ $k }}]" dir="auto" value="{{ $q->options[$k] ?? '' }}" placeholder="Option {{ strtoupper($k) }}">
+                                     @endforeach
+-                                @endif
+-                                <label>Sahi jawab / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
+-                                <label>Marks</label><input type="text" name="marks" value="{{ rtrim(rtrim((string) $item->marks, '0'), '.') }}" style="width:80px">
+-                                <div><button type="submit" class="btn">Save karen</button></div>
+-                            </form>
+-                        </details>
++                                    <label>Sahi jawab / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
++                                    <label>Marks</label><input type="text" name="marks" value="{{ $fmt($item->marks) }}" style="width:80px">
++                                    <div style="margin-top:6px"><button type="submit" class="btn">Save karen</button></div>
++                                </form>
++                            </details>
++                        </div>
+                     </div>
+-                    @if($showKey && $q->correct_answer)
+-                        <div class="ans-key">{{ $L['answer'] }}: {{ ($q->type === 'mcq' && preg_match('/^[a-dA-D]$/', (string) $q->correct_answer)) ? $optLetter($q->correct_answer) : $q->correct_answer }}</div>
+-                    @endif
+-                </div>
++                @endforeach
+             @endforeach
+-        @endif
+-    @endforeach
+-    <form method="POST" action="{{ route('papers.items.add', $paper->id) }}" class="no-print" style="margin-top:18px;align-items:center;font-family:system-ui,sans-serif">
+-        @csrf
+-        <b>Sawal shamil karen (bank se):</b>
+-        <select name="type" style="padding:6px">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
+-        <button type="submit" class="btn">+ Add</button>
+-    </form>
++        @endforeach
++    </div>
++
++    <div class="no-print box" style="margin-top:14px">
++        <form method="POST" action="{{ route('papers.items.add', $paper->id) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
++            @csrf
++            <b>Bank se sawal shamil karen:</b>
++            <select name="type" style="padding:6px;width:auto">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
++            <button type="submit" class="btn">+ Add</button>
++        </form>
++        <details style="margin-top:10px">
++            <summary style="cursor:pointer;font-weight:700">+ Apna naya sawal likh kar shamil karen</summary>
++            <form method="POST" action="{{ route('papers.items.own', $paper->id) }}">
++                @csrf
++                <div class="row">
++                    <div><label>Qisam</label><select name="type">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></div>
++                    <div><label>Marks</label><input type="text" name="marks" value="1"></div>
++                </div>
++                <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required></textarea>
++                <div class="row">
++                    @foreach(['a', 'b', 'c', 'd'] as $k)<div><label>Option {{ strtoupper($k) }} (sirf MCQ)</label><input type="text" name="options[{{ $k }}]" dir="auto"></div>@endforeach
++                </div>
++                <label>Sahi jawab / key (optional)</label><input type="text" name="correct_answer" dir="auto">
++                <div style="margin-top:8px"><button type="submit" class="btn">Sawal shamil karen</button></div>
++            </form>
++        </details>
++    </div>
++
++    <script>
++        // Keep the printout on A4 and within 4 pages: shrink the text a little if the paper is longer.
++        (function () {
++            var MAX_PAGES = 4, PAGE_H = (297 - 20) * 96 / 25.4, W_MM = 186, root = document.documentElement;
++            function pages() {
++                var s = document.getElementById('sheet');
++                var m = s.cloneNode(true);
++                m.removeAttribute('id');
++                m.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;max-width:none;width:' + W_MM + 'mm';
++                [].forEach.call(m.querySelectorAll('.no-print'), function (n) { n.parentNode.removeChild(n); });
++                document.body.appendChild(m);
++                var h = m.getBoundingClientRect().height;
++                document.body.removeChild(m);
++                return Math.max(1, Math.ceil(h * 1.04 / PAGE_H));
++            }
++            function fit() {
++                var fs = 1, n = pages();
++                while (n > MAX_PAGES && fs > 0.72) {
++                    fs = Math.round((fs - 0.04) * 100) / 100;
++                    root.style.setProperty('--fs', fs);
++                    n = pages();
++                }
++                var el = document.getElementById('pg-info');
++                if (el) {
++                    el.textContent = 'A4 · ' + n + ' page' + (n > 1 ? 's' : '') + ' (max ' + MAX_PAGES + ')' + (fs < 1 ? ' · text chhota kiya' : '');
++                    el.style.color = n > MAX_PAGES ? '#b91c1c' : '#166534';
++                    if (n > MAX_PAGES) { el.textContent += ' — paper lamba hai, kuch sawal hatayen'; }
++                }
++            }
++            if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); } else { window.addEventListener('load', fit); }
++        })();
++    </script>
+ </body>
+ </html>
+diff --git a/routes/web.php b/routes/web.php
+index 891bbe7..07bc2e2 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -293,6 +293,9 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::delete('/papers/questions/{question}', [$pg, 'destroyQuestion'])->whereNumber('question')->name('papers.questions.destroy');
+     Route::delete('/papers/{paper}', [$pg, 'destroyPaper'])->whereNumber('paper')->name('papers.destroy');
+     Route::post('/papers/{paper}/items', [$pg, 'addItem'])->whereNumber('paper')->name('papers.items.add');
++    Route::post('/papers/{paper}/items/own', [$pg, 'addOwnItem'])->whereNumber('paper')->name('papers.items.own');
++    Route::post('/papers/{paper}/items/{item}/move', [$pg, 'moveItem'])->whereNumber(['paper', 'item'])->name('papers.items.move');
++    Route::put('/papers/{paper}', [$pg, 'updatePaper'])->whereNumber('paper')->name('papers.update');
+     Route::post('/papers/{paper}/items/{item}/swap', [$pg, 'swapItem'])->whereNumber(['paper', 'item'])->name('papers.items.swap');
+     Route::put('/papers/{paper}/items/{item}', [$pg, 'updateItem'])->whereNumber(['paper', 'item'])->name('papers.items.update');
+     Route::delete('/papers/{paper}/items/{item}', [$pg, 'removeItem'])->whereNumber(['paper', 'item'])->name('papers.items.destroy');
+diff --git a/tests/Feature/PaperLayoutTest.php b/tests/Feature/PaperLayoutTest.php
+new file mode 100644
+index 0000000..9b4daa2
+--- /dev/null
++++ b/tests/Feature/PaperLayoutTest.php
+@@ -0,0 +1,135 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\GeneratedPaper;
++use App\Models\GeneratedPaperItem;
++use App\Models\PaperFormat;
++use App\Models\PaperQuestion;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class PaperLayoutTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private const PAPER = "Time: 2 Hours\nQ.1 Choose the correct option.\n1. Capital of Pakistan?\na) Karachi\nb) Islamabad\nc) Lahore\nd) Quetta\nQ.2 Fill in the blanks.\n1. Water boils at ____ degrees.\nQ.3 Answer the following short questions.\n1. What is a noun?\n2. Define verb.\nQ.4 Write a detailed answer.\n1. Explain photosynthesis.\n";
++
++    private function teacher(): User
++    {
++        static $n = 0;
++
++        return User::factory()->create(['role' => 'teacher', 'email' => 'lay'.(++$n).'@example.com']);
++    }
++
++    private function paper(User $t): GeneratedPaper
++    {
++        $this->actingAs($t)->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English', 'text' => self::PAPER, 'format_name' => 'Annual VII']);
++        $this->actingAs($t)->post('/papers/quick', ['reference' => PaperFormat::first()->id])->assertRedirect();
++
++        return GeneratedPaper::with('items.question')->latest('id')->first();
++    }
++
++    public function test_print_page_has_three_sections_a_b_c_on_a4(): void
++    {
++        $t = $this->teacher();
++        $paper = $this->paper($t);
++        $full = $this->actingAs($t)->get("/papers/{$paper->id}/print")->assertOk()->getContent();
++        $this->assertStringContainsString('size: A4', $full);
++        $html = substr($full, strpos($full, 'id="sheet"'));
++
++        $this->assertStringContainsString('Section A', $html);
++        $this->assertStringContainsString('Section B', $html);
++        $this->assertStringContainsString('Section C', $html);
++        $this->assertStringNotContainsString('Section D', $html);
++        // objective part holds MCQs and fill-in-the-blanks together
++        $a = strpos($html, 'Section A');
++        $b = strpos($html, 'Section B');
++        $objective = substr($html, $a, $b - $a);
++        $this->assertStringContainsString('Capital of Pakistan?', $objective);
++        $this->assertStringContainsString('Water boils at', $objective);
++        $this->assertStringNotContainsString('What is a noun?', $objective);
++    }
++
++    public function test_paper_settings_can_be_edited_including_section_headings(): void
++    {
++        $t = $this->teacher();
++        $paper = $this->paper($t);
++        $this->actingAs($t)->put("/papers/{$paper->id}", [
++            'exam_title' => 'Terminal Examination 2026', 'version_label' => 'Set B', 'class_name' => 'VIII', 'subject' => 'English',
++            'duration' => '2 Hours', 'exam_date' => '2026-12-07', 'medium' => 'english', 'total_marks' => '40',
++            'instructions' => 'Attempt all questions.', 'titles' => ['objective' => 'Objective Part'], 'notes' => ['long' => 'Attempt any one.'],
++        ])->assertSessionHasNoErrors();
++
++        $p = $paper->fresh();
++        $this->assertSame('Terminal Examination 2026', $p->exam_title);
++        $this->assertSame('VIII', $p->class_name);
++        $this->assertEquals(40, $p->total_marks);
++        $html = $this->actingAs($t)->get("/papers/{$paper->id}/print")->getContent();
++        $this->assertStringContainsString('Objective Part', $html);
++        $this->assertStringContainsString('Attempt any one.', $html);
++        $this->assertStringContainsString('07-12-2026', $html);
++
++        // blank total = sum of the questions again
++        $this->actingAs($t)->put("/papers/{$paper->id}", [
++            'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VIII', 'subject' => 'English', 'duration' => '1 Hour', 'medium' => 'sindhi', 'total_marks' => '',
++        ])->assertSessionHasNoErrors();
++        $this->assertSame('rtl', $paper->fresh()->direction);
++        $this->assertEquals(1 + 1 + 2 + 2 + 5, $paper->fresh()->total_marks);
++    }
++
++    public function test_changing_a_questions_type_moves_it_to_the_other_section(): void
++    {
++        $t = $this->teacher();
++        $paper = $this->paper($t);
++        $item = $paper->items->firstWhere(fn ($i) => $i->question->question_text === 'What is a noun?');
++
++        $this->actingAs($t)->put("/papers/{$paper->id}/items/{$item->id}", ['question_text' => 'What is a noun?', 'type' => 'long', 'marks' => 5])->assertSessionHasNoErrors();
++        $this->assertSame('long', $item->fresh()->question->type);
++        $this->assertSame('short', PaperQuestion::where('question_text', 'What is a noun?')->orderBy('id')->first()->type);
++
++        $html = $this->actingAs($t)->get("/papers/{$paper->id}/print")->getContent();
++        $html = substr($html, strpos($html, 'id="sheet"'));
++        $c = strpos($html, 'Section C');
++        $this->assertNotFalse($c);
++        $this->assertStringContainsString('What is a noun?', substr($html, $c));
++    }
++
++    public function test_questions_can_be_moved_up_and_down_within_their_type(): void
++    {
++        $t = $this->teacher();
++        $paper = $this->paper($t);
++        $shorts = fn () => GeneratedPaperItem::with('question')->where('generated_paper_id', $paper->id)->orderBy('sort_order')->orderBy('id')->get()
++            ->filter(fn ($i) => $i->question->type === 'short')->map(fn ($i) => $i->question->question_text)->values()->all();
++        $this->assertSame(['What is a noun?', 'Define verb.'], $shorts());
++
++        $second = $paper->items->firstWhere(fn ($i) => $i->question->question_text === 'Define verb.');
++        $this->actingAs($t)->post("/papers/{$paper->id}/items/{$second->id}/move", ['dir' => 'up'])->assertRedirect();
++        $this->assertSame(['Define verb.', 'What is a noun?'], $shorts());
++        $this->actingAs($t)->post("/papers/{$paper->id}/items/{$second->id}/move", ['dir' => 'up'])->assertRedirect(); // already first: no change
++        $this->assertSame(['Define verb.', 'What is a noun?'], $shorts());
++        $this->actingAs($t)->post("/papers/{$paper->id}/items/{$second->id}/move", ['dir' => 'down'])->assertRedirect();
++        $this->assertSame(['What is a noun?', 'Define verb.'], $shorts());
++    }
++
++    public function test_own_question_can_be_written_into_the_paper(): void
++    {
++        $t = $this->teacher();
++        $paper = $this->paper($t);
++        $this->actingAs($t)->post("/papers/{$paper->id}/items/own", ['type' => 'mcq', 'question_text' => 'Pick one?', 'marks' => 1, 'options' => ['a' => 'x'], 'correct_answer' => 'a'])->assertSessionHasErrors('paper');
++        $this->actingAs($t)->post("/papers/{$paper->id}/items/own", ['type' => 'mcq', 'question_text' => 'Pick one?', 'marks' => 1, 'options' => ['a' => 'x', 'b' => 'y'], 'correct_answer' => 'b'])->assertSessionHasNoErrors();
++        $this->assertSame(6, GeneratedPaperItem::where('generated_paper_id', $paper->id)->count());
++        $this->assertTrue(PaperQuestion::where('question_text', 'Pick one?')->where('source', 'additional')->exists());
++        $this->assertEquals(12, $paper->fresh()->total_marks);
++    }
++
++    public function test_guests_cannot_change_papers(): void
++    {
++        $t = $this->teacher();
++        $paper = $this->paper($t);
++        auth()->logout();
++        $this->put("/papers/{$paper->id}", ['exam_title' => 'X'])->assertRedirect();
++        $this->assertNotSame('X', $paper->fresh()->exam_title);
++    }
++}
