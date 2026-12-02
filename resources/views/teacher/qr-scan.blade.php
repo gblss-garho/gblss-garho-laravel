@@ -7,7 +7,7 @@
     <p class="sd sd-note">شاگرد جي ID ڪارڊ جو QR اسڪين ڪري حاضري لڳايو.</p>
     <p><a href="{{ route('teacher.dashboard', [], false) }}">Dashboard</a></p>
 
-    @if (! $teacher)
+    @if (! $teacher && ! ($isAdmin ?? false))
         <p style="color: red;">توهان جو لاگ ان ڪنهن ٽيچر رڪارڊ سان لنڪ ٿيل ناهي. ايڊمن کان پنهنجو AUTH EMAIL فيلڊ سيٽ ڪرايو.</p>
     @elseif (! $canScan)
         <p style="color: red;">QR attendance sirf school ke din aur waqt mein ho sakti hai.</p>
@@ -23,6 +23,12 @@
                   linear-gradient(#FCD34D,#FCD34D) bottom right / 22px 3px no-repeat, linear-gradient(#FCD34D,#FCD34D) bottom right / 3px 22px no-repeat; }
             .fs-qr[data-state=scan] .fs-aim, .fs-qr[data-state=ok] .fs-aim, .fs-qr[data-state=fail] .fs-aim { display: none; }
             .fs-qr .fs-who { font-weight: 700; font-size: 17px; min-height: 22px; margin: 10px 0 0; }
+            .sc-card { display: none; max-width: 420px; margin: 10px auto 0; padding: 10px; border-radius: 16px; background: #fff; border: 2px solid #0F5132; gap: 12px; align-items: center; text-align: left; }
+            .sc-card.on { display: flex; } .sc-card.late { border-color: #DC2626; } .sc-card.already { border-color: #D97706; }
+            .sc-card img, .sc-card .sc-ph { width: 84px; height: 100px; object-fit: cover; object-position: center 20%; border-radius: 10px; background: #E5E7EB; flex: none; display: flex; align-items: center; justify-content: center; font-size: 34px; color: #6B7280; }
+            .sc-card .n { font-weight: 800; font-size: 19px; line-height: 1.2; } .sc-card .c { font-size: 15px; margin-top: 2px; }
+            .sc-tag { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 14px; color: #fff; background: #0F5132; }
+            .sc-tag.late { background: #DC2626; } .sc-tag.already { background: #D97706; } .sc-tag.leave { background: #2563EB; }
             .qr-more { max-width: 420px; margin: 12px auto; font-size: 14px; }
             .qr-more input[type=text] { padding: 9px 10px; border: 1px solid #D9D3BD; border-radius: 12px; font: inherit; }
             .qr-more button { font: inherit; padding: 9px 14px; border: 0; border-radius: 12px; background: #0F5132; color: #fff; }
@@ -42,6 +48,7 @@
             </div>
             <p class="fs-act" id="act" lang="sd" dir="rtl" aria-live="assertive"></p>
             <p class="fs-who" id="who"></p>
+            <div class="sc-card" id="sc"></div>
             <p class="fs-msg" id="result" role="status" aria-live="polite">Camera load ho raha hai...</p>
             <div class="fs-tips"><span>&#9728; Achi roshni</span><span>15-25 cm door</span><span>QR seedha rakhein</span></div>
         </div>
@@ -73,8 +80,21 @@
             const box = document.getElementById('qrfs');
             const act = document.getElementById('act');
             const who = document.getElementById('who');
-            const MIN_PROCESS_MS = 1100, HOLD_MS = 2400;
+            const MIN_PROCESS_MS = 900, HOLD_MS = 4000;
             const SD = { marked: 'اسڪين مڪمل ٿي وئي', already_present: 'هي شاگرد اڳ ۾ ئي حاضر آهي', error: 'اسڪين ناڪام ٿي', net: 'نيٽ ورڪ جو مسئلو آهي' };
+            const sc = document.getElementById('sc');
+            function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+            function showCard(data) {
+                const st = data.student || {};
+                const tag = data.status === 'already_present' ? ['already', 'Pehle se hazri lagi hui hai'] : data.status === 'on_leave' ? ['leave', 'Leave par hai'] : ['', 'Hazir (Present)'];
+                const late = data.late ? '<span class="sc-tag late">LATE' + (data.late_minutes ? ' ' + data.late_minutes + ' min' : '') + '</span> ' : '';
+                const pic = st.photo ? '<img src="' + esc(st.photo) + '" alt="">' : '<div class="sc-ph">&#128100;</div>';
+                sc.className = 'sc-card on' + (data.late ? ' late' : '') + (data.status === 'already_present' ? ' already' : '');
+                sc.innerHTML = pic + '<div><div class="n">' + esc(st.name) + '</div><div class="c">Class ' + esc(st.class) + (st.section ? ' - ' + esc(st.section) : '') + (st.gr_number ? ' | GR ' + esc(st.gr_number) : '') + '</div>'
+                    + '<div class="c">Waqt: <b>' + esc(data.time) + '</b></div>'
+                    + '<span class="sc-tag ' + tag[0] + '">' + tag[1] + '</span> ' + late + '</div>';
+            }
+            function hideCard() { sc.className = 'sc-card'; sc.innerHTML = ''; }
             function setState(st) { box.setAttribute('data-state', st); }
             const log = document.getElementById('log');
             let busy = false, lastCode = '', lastAt = 0, lastTick = 0;
@@ -98,7 +118,7 @@
                 who.textContent = '';
                 show('Scan ho raha hai, intezar karein...');
                 const t0 = Date.now();
-                let ok = false, state = 'error', message = '', name = '';
+                let ok = false, state = 'error', message = '', name = '', card = null;
                 try {
                     const res = await fetch(SCAN_URL, {
                         method: 'POST',
@@ -111,6 +131,7 @@
                     ok = res.ok;
                     state = ok ? ((data && data.status) || 'marked') : 'error';
                     name = ok && data && data.student ? data.student.name + ' (' + data.student.class + ')' : '';
+                    card = ok ? data : null;
                 } catch (e) {
                     state = 'net'; message = 'Network masla hai, dobara try karein.';
                 }
@@ -119,12 +140,14 @@
                 setState(ok ? 'ok' : 'fail');
                 act.textContent = SD[state] || SD.error;
                 who.textContent = name;
+                if (card) { showCard(card); } else { hideCard(); }
                 show(message);
-                addLog(message);
+                addLog(message + (card && card.late ? ' (LATE)' : ''));
                 await sleep(HOLD_MS);
                 setState('idle');
                 act.textContent = '';
                 who.textContent = '';
+                hideCard();
                 show('Agla QR card camera ke saamne rakhein.');
                 lastAt = Date.now();
                 busy = false;

@@ -78,6 +78,9 @@ Route::middleware(['auth', 'role:teacher'])->group(function () {
     Route::post('/teacher/bookbank/issue', [\App\Http\Controllers\AdminBookBankController::class, 'issue'])->name('teacher.bookbank.issue');
     Route::post('/teacher/bookbank/matrix', [\App\Http\Controllers\AdminBookBankController::class, 'matrixSave'])->name('teacher.bookbank.matrix');
     Route::post('/teacher/bookbank/issues/{id}/return', [\App\Http\Controllers\AdminBookBankController::class, 'giveBack'])->name('teacher.bookbank.return');
+});
+
+Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::get('/teacher/qr-scan', [TeacherQrScanController::class, 'show'])->name('teacher.qr.scan');
     Route::post('/teacher/qr-scan', [TeacherQrScanController::class, 'store'])->name('teacher.qr.scan.store');
 });
