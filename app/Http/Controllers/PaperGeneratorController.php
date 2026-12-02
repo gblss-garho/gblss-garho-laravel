@@ -8,6 +8,7 @@ use App\Models\PaperChapter;
 use App\Models\PaperFormat;
 use App\Models\PaperQuestion;
 use App\Support\PaperFormats;
+use App\Support\PaperLayout;
 use App\Support\PastPaperReader;
 use App\Services\QuestionDrafter;
 use App\Support\QuestionImporter;
@@ -23,6 +24,9 @@ class PaperGeneratorController extends Controller
 
     /** Set only by quick(): the questions of a saved past paper. */
     private $reference = null;
+
+    /** Set only by quick(): the groups (Q1, Q2 ...) of that past paper, with the question ids of each. */
+    private ?array $refLayout = null;
 
     private function detectMediumAndDirection(string $subject): array
     {
@@ -219,9 +223,21 @@ class PaperGeneratorController extends Controller
         $sets = (int) ($data['sets'] ?? 1);
         $first = null;
 
-        DB::transaction(function () use ($data, $medium, $direction, $selected, $sets, &$first) {
+        $refLayout = $this->refLayout;
+
+        DB::transaction(function () use ($data, $medium, $direction, $selected, $sets, $refLayout, &$first) {
             for ($i = 0; $i < $sets; $i++) {
                 $label = $sets === 1 ? $data['version_label'] : 'Set '.chr(65 + $i);
+                $layout = null;
+                if ($refLayout) {
+                    $layout = array_filter([
+                        'scheme' => $refLayout['scheme'] ?? null, 'fields' => $refLayout['fields'] ?? null, 'banner' => $refLayout['banner'] ?? null,
+                        'titles' => $refLayout['titles'] ?? null, 'notes' => $refLayout['notes'] ?? null, 'long_date' => $refLayout['long_date'] ?? null,
+                        'answer_lines' => $refLayout['answer_lines'] ?? null,
+                        'total_manual' => isset($refLayout['total']) ? true : null,
+                        'groups' => PaperLayout::cleanGroups((array) $refLayout['groups'], $i > 0),
+                    ], fn ($v) => $v !== null);
+                }
                 $paper = GeneratedPaper::create([
                     'class_name' => $data['class_name'],
                     'subject' => trim($data['subject']),
@@ -234,8 +250,40 @@ class PaperGeneratorController extends Controller
                     'total_marks' => $data['total_marks'],
                     'passing_marks' => $data['passing_marks'] ?? null,
                     'instructions' => $data['instructions'] ?? null,
+                    'layout' => $layout,
                 ]);
                 $first ??= $paper;
+
+                if ($refLayout) {
+                    // A saved paper keeps its groups. Set A is exactly the old paper; other sets reshuffle the questions inside each group.
+                    $byId = $selected->keyBy('id');
+                    $rows = [];
+                    $used = [];
+                    foreach ((array) $refLayout['groups'] as $g) {
+                        $ids = array_values(array_filter((array) ($g['qids'] ?? []), fn ($id) => $byId->has($id)));
+                        if ($i > 0) {
+                            shuffle($ids);
+                        }
+                        foreach ($ids as $id) {
+                            $rows[] = [$byId[$id], $g['key']];
+                        }
+                        $used = array_merge($used, $ids);
+                    }
+                    foreach ($selected as $q) {
+                        if (! in_array($q->id, $used, true)) {
+                            $rows[] = [$q, null];
+                        }
+                    }
+                    foreach ($rows as $idx => [$q, $key]) {
+                        GeneratedPaperItem::create([
+                            'generated_paper_id' => $paper->id, 'paper_question_id' => $q->id, 'sort_order' => $idx + 1,
+                            'marks' => $q->default_marks, 'group_key' => $key,
+                        ]);
+                    }
+                    $paper->update(['total_marks' => isset($refLayout['total']) ? (float) $refLayout['total'] : PaperLayout::countedTotal($paper)]);
+
+                    continue;
+                }
 
                 // Set A keeps the order; the other sets reshuffle the questions inside each type.
                 $order = $i === 0 ? $selected->values()
@@ -302,6 +350,7 @@ class PaperGeneratorController extends Controller
                 return back()->withInput()->withErrors(['generate' => 'Ye purana paper ya uske sawal nahi mile (shayad hata diye gaye). Dobara upload karen.']);
             }
             $this->reference = $questions;
+            $this->refLayout = ! empty($ref->layout['groups']) ? (array) $ref->layout : null;
             $request->merge([
                 'class_name' => $questions->first()->class_name, 'subject' => $questions->first()->subject,
                 'exam_title' => $ref->exam_title, 'version_label' => 'Set A', 'duration' => $ref->duration, 'total_marks' => 1,
@@ -371,9 +420,36 @@ class PaperGeneratorController extends Controller
         if (! $counts) {
             return back()->withErrors(['format' => 'Is paper mein koi sawal nahi.']);
         }
+        $lay = (array) $paper->layout;
+        $ids = null;
+        $saved = null;
+        if (! empty($lay['groups'])) {
+            $built = PaperLayout::build($paper);
+            $ids = [];
+            $groups = [];
+            foreach ($built['sections'] as $sec) {
+                foreach ($sec['blocks'] as $b) {
+                    $qids = $b['items']->pluck('paper_question_id')->all();
+                    $ids = array_merge($ids, $qids);
+                    if (! $b['auto']) {
+                        $g = collect($lay['groups'])->firstWhere('key', $b['key']);
+                        $g['qids'] = $qids;
+                        $groups[] = $g;
+                    }
+                }
+            }
+            $saved = array_filter([
+                'scheme' => $lay['scheme'] ?? null, 'fields' => $lay['fields'] ?? null, 'banner' => $lay['banner'] ?? null,
+                'titles' => $lay['titles'] ?? null, 'notes' => $lay['notes'] ?? null, 'long_date' => $lay['long_date'] ?? null,
+                'answer_lines' => $lay['answer_lines'] ?? null, 'total' => ! empty($lay['total_manual']) ? (float) $paper->total_marks : null,
+                'groups' => $groups,
+            ], fn ($v) => $v !== null);
+        }
         PaperFormat::create([
             'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => $paper->exam_title,
             'duration' => $paper->duration, 'medium' => $paper->medium, 'instructions' => $paper->instructions, 'counts' => $counts,
+            'class_name' => $saved ? $paper->class_name : null, 'subject' => $saved ? $paper->subject : null,
+            'question_ids' => $ids, 'layout' => $saved,
         ]);
 
         return back()->with('success', 'Is paper ka format "'.trim($d['name']).'" naam se save ho gaya.');
@@ -482,7 +558,7 @@ class PaperGeneratorController extends Controller
 
         $parsed = PastPaperReader::parse($text);
         if (! $parsed['items']) {
-            return back()->withInput()->withErrors(['past' => $parsed['errors'][0]]);
+            return back()->withInput()->withErrors(['past' => $parsed['errors'][0] ?: 'Is paper mein sawal nahi mile.']);
         }
         if (count($parsed['items']) > 200) {
             return back()->withInput()->withErrors(['past' => 'Ek baar mein 200 se zyada sawal nahi.']);
@@ -491,6 +567,7 @@ class PaperGeneratorController extends Controller
         $subject = trim($d['subject']);
         $counts = [];
         $ids = [];
+        $groupIds = [];
         foreach ($parsed['items'] as $it) {
             $isMcq = $it['type'] === 'mcq';
             $opts = null;
@@ -506,17 +583,35 @@ class PaperGeneratorController extends Controller
                 ['type' => $it['type'], 'difficulty' => 'medium', 'options' => $opts, 'default_marks' => $it['marks']]
             );
             $ids[] = $made->id;
+            if (isset($it['group'])) {
+                $groupIds[$it['group']][] = $made->id;
+            }
             $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
         }
 
         $name = trim((string) ($d['format_name'] ?? '')) ?: 'Purana paper - '.$subject.' '.$d['class_name'];
+        $layout = null;
+        if ($parsed['groups']) {
+            $meta = $parsed['meta'];
+            $groups = [];
+            foreach ($parsed['groups'] as $gi => $g) {
+                $g['qids'] = $groupIds[$gi] ?? [];
+                $groups[] = $g;
+            }
+            $layout = array_filter([
+                'scheme' => $meta['scheme'] ?? 'classic', 'fields' => $meta['fields'] ?? null, 'banner' => $meta['title'] ?? null,
+                'long_date' => isset($meta['date']) ? true : null, 'total' => $meta['total'] ?? null, 'groups' => $groups,
+            ], fn ($v) => $v !== null);
+        }
         $format = PaperFormat::create([
-            'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $name,
+            'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $parsed['meta']['title'] ?? $name,
             'duration' => PastPaperReader::duration($text) ?? '1 Hour', 'counts' => $counts,
-            'class_name' => $d['class_name'], 'subject' => $subject, 'question_ids' => $ids,
+            'class_name' => $d['class_name'], 'subject' => $subject, 'question_ids' => $ids, 'layout' => $layout,
         ]);
 
-        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
+        $extra = $parsed['groups'] ? ' ('.count($parsed['groups']).' groups: passage, word box, "any ONE/FOUR" waghera pehchane gaye)' : '';
+
+        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye'.$extra.' aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
     }
 
     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
@@ -579,7 +674,11 @@ class PaperGeneratorController extends Controller
 
     private function refreshTotal(GeneratedPaper $paper): void
     {
-        $paper->update(['total_marks' => (float) GeneratedPaperItem::where('generated_paper_id', $paper->id)->sum('marks')]);
+        // A total typed by the teacher stays; the paper then warns when it differs from the questions.
+        if (! empty(((array) $paper->layout)['total_manual'])) {
+            return;
+        }
+        $paper->update(['total_marks' => PaperLayout::countedTotal($paper)]);
     }
 
     /** Other questions of the same class, subject and type that are not already in this paper. */
@@ -626,8 +725,12 @@ class PaperGeneratorController extends Controller
             'options' => 'nullable|array',
             'options.*' => 'nullable|string|max:500',
             'correct_answer' => 'nullable|string|max:1000',
+            'group_key' => 'nullable|string|max:20',
         ]);
         $newType = $d['type'] ?? $q->type;
+        if ($request->has('group_key')) {
+            $it->update(['group_key' => $this->validGroup($paper, $d['group_key'] ?? null)]);
+        }
 
         $opts = null;
         if ($newType === 'mcq') {
@@ -663,7 +766,7 @@ class PaperGeneratorController extends Controller
 
     public function addItem(Request $request, GeneratedPaper $paper)
     {
-        $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES)]);
+        $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES), 'group_key' => 'nullable|string|max:20']);
         $new = $this->spare($paper, $d['type'])->shuffle()->first();
         if (! $new) {
             return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila.']);
@@ -671,6 +774,7 @@ class PaperGeneratorController extends Controller
         GeneratedPaperItem::create([
             'generated_paper_id' => $paper->id, 'paper_question_id' => $new->id,
             'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $new->default_marks,
+            'group_key' => $this->validGroup($paper, $d['group_key'] ?? null),
         ]);
         $this->refreshTotal($paper);
 
@@ -694,8 +798,20 @@ class PaperGeneratorController extends Controller
             'titles.*' => 'nullable|string|max:100',
             'notes' => 'nullable|array',
             'notes.*' => 'nullable|string|max:400',
+            'scheme' => 'nullable|in:classic,board',
+            'banner' => 'nullable|string|max:150',
+            'fields' => 'nullable|array',
+            'fields.*' => 'in:'.implode(',', array_keys(PaperLayout::FIELDS)),
+            'long_date' => 'nullable|boolean',
+            'answer_lines' => 'nullable|boolean',
         ]);
-        $layout = ['titles' => [], 'notes' => []];
+        $layout = array_merge((array) $paper->layout, ['titles' => [], 'notes' => []]);
+        $layout['scheme'] = $d['scheme'] ?? 'classic';
+        $layout['banner'] = filled($d['banner'] ?? null) ? trim($d['banner']) : null;
+        $layout['fields'] = array_values($d['fields'] ?? []) ?: null;
+        $layout['long_date'] = $request->boolean('long_date');
+        $layout['answer_lines'] = $request->boolean('answer_lines');
+        $layout['total_manual'] = filled($d['total_marks'] ?? null);
         foreach (array_keys(\App\Support\PaperLabels::SECTIONS) as $k) {
             foreach (['titles', 'notes'] as $f) {
                 $v = trim((string) ($d[$f][$k] ?? ''));
@@ -708,7 +824,7 @@ class PaperGeneratorController extends Controller
             'exam_title' => trim($d['exam_title']), 'version_label' => trim($d['version_label']), 'class_name' => $d['class_name'],
             'subject' => trim($d['subject']), 'duration' => trim($d['duration']), 'exam_date' => $d['exam_date'] ?? null,
             'medium' => $d['medium'], 'direction' => $d['medium'] === 'english' ? 'ltr' : 'rtl',
-            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'layout' => $layout,
+            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'layout' => array_filter($layout, fn ($v) => $v !== null),
         ]);
         if (filled($d['total_marks'] ?? null)) {
             $paper->update(['total_marks' => (float) $d['total_marks']]);
@@ -719,14 +835,106 @@ class PaperGeneratorController extends Controller
         return back()->with('success', 'Paper ki settings save ho gayin.');
     }
 
-    /** Move a question up or down among the questions of the same type. */
+    private function validGroup(GeneratedPaper $paper, ?string $key): ?string
+    {
+        $keys = array_column((array) (((array) $paper->layout)['groups'] ?? []), 'key');
+
+        return $key && in_array($key, $keys, true) ? $key : null;
+    }
+
+    private function saveGroups(GeneratedPaper $paper, array $groups): void
+    {
+        $lay = (array) $paper->layout;
+        $lay['groups'] = array_values($groups);
+        $paper->update(['layout' => $lay]);
+        $this->refreshTotal($paper);
+    }
+
+    private function groupRules(): array
+    {
+        return [
+            'heading' => 'nullable|string|max:600',
+            'instruction' => 'nullable|string|max:600',
+            'passage' => 'nullable|string|max:6000',
+            'words' => 'nullable|string|max:600',
+            'attempt' => 'nullable|integer|min:1|max:30',
+            'marks' => 'nullable|numeric|min:0|max:500',
+            'lines' => 'nullable|integer|min:0|max:30',
+            'section' => 'required|in:'.implode(',', PaperLayout::SECTION_KEYS),
+        ];
+    }
+
+    private function groupFrom(array $d, Request $request): array
+    {
+        return [
+            'section' => $d['section'], 'heading' => trim((string) ($d['heading'] ?? '')), 'instruction' => trim((string) ($d['instruction'] ?? '')),
+            'passage' => trim((string) ($d['passage'] ?? '')), 'words' => PaperLayout::words($d['words'] ?? ''),
+            'attempt' => filled($d['attempt'] ?? null) ? (int) $d['attempt'] : null, 'choice' => $request->boolean('choice'),
+            'marks' => filled($d['marks'] ?? null) && (float) $d['marks'] > 0 ? (float) $d['marks'] : null, 'lines' => (int) ($d['lines'] ?? 0),
+        ];
+    }
+
+    /** New group (Q1, Q2 ...): instruction, passage, word box, "attempt any N", answer lines. */
+    public function storeGroup(Request $request, GeneratedPaper $paper)
+    {
+        $d = $request->validate($this->groupRules());
+        $groups = (array) (((array) $paper->layout)['groups'] ?? []);
+        $g = ['key' => PaperLayout::newKey($groups), 'type' => 'short'] + $this->groupFrom($d, $request);
+        $groups[] = $g;
+        $this->saveGroups($paper, $groups);
+
+        return back()->with('success', 'Naya group (sawal ka hissa) ban gaya. Ab sawal ke "Edit" mein usay is group mein daalen.');
+    }
+
+    public function updateGroup(Request $request, GeneratedPaper $paper, string $key)
+    {
+        $d = $request->validate($this->groupRules());
+        $groups = (array) (((array) $paper->layout)['groups'] ?? []);
+        $found = false;
+        foreach ($groups as $i => $g) {
+            if (($g['key'] ?? null) === $key) {
+                $groups[$i] = array_merge($g, $this->groupFrom($d, $request));
+                $found = true;
+            }
+        }
+        abort_unless($found, 404);
+        $this->saveGroups($paper, $groups);
+
+        return back()->with('success', 'Group theek ho gaya.');
+    }
+
+    public function destroyGroup(GeneratedPaper $paper, string $key)
+    {
+        $groups = array_values(array_filter((array) (((array) $paper->layout)['groups'] ?? []), fn ($g) => ($g['key'] ?? null) !== $key));
+        GeneratedPaperItem::where('generated_paper_id', $paper->id)->where('group_key', $key)->update(['group_key' => null]);
+        $this->saveGroups($paper, $groups);
+
+        return back()->with('success', 'Group hata diya gaya (uske sawal paper mein baqi hain).');
+    }
+
+    public function moveGroup(Request $request, GeneratedPaper $paper, string $key)
+    {
+        $dir = $request->validate(['dir' => 'required|in:up,down'])['dir'];
+        $groups = array_values((array) (((array) $paper->layout)['groups'] ?? []));
+        $pos = array_search($key, array_column($groups, 'key'), true);
+        $to = $dir === 'up' ? $pos - 1 : $pos + 1;
+        if ($pos === false || ! isset($groups[$to])) {
+            return back();
+        }
+        [$groups[$pos], $groups[$to]] = [$groups[$to], $groups[$pos]];
+        $this->saveGroups($paper, $groups);
+
+        return back();
+    }
+
+    /** Move a question up or down among the questions of the same group (or the same type when it has no group). */
     public function moveItem(Request $request, GeneratedPaper $paper, int $item)
     {
         $dir = $request->validate(['dir' => 'required|in:up,down'])['dir'];
         $it = $this->itemOf($paper, $item);
         $type = $it->question?->type;
         $same = GeneratedPaperItem::with('question')->where('generated_paper_id', $paper->id)->orderBy('sort_order')->orderBy('id')->get()
-            ->filter(fn ($i) => $i->question?->type === $type)->values();
+            ->filter(fn ($i) => $it->group_key ? $i->group_key === $it->group_key : (! $i->group_key && $i->question?->type === $type))->values();
         $pos = $same->search(fn ($i) => $i->id === $it->id);
         $other = $same->get($dir === 'up' ? $pos - 1 : $pos + 1);
         if ($pos === 0 && $dir === 'up' || ! $other) {
@@ -752,6 +960,7 @@ class PaperGeneratorController extends Controller
             'options' => 'nullable|array',
             'options.*' => 'nullable|string|max:500',
             'correct_answer' => 'nullable|string|max:1000',
+            'group_key' => 'nullable|string|max:20',
         ]);
         $opts = null;
         if ($d['type'] === 'mcq') {
@@ -774,6 +983,7 @@ class PaperGeneratorController extends Controller
         GeneratedPaperItem::create([
             'generated_paper_id' => $paper->id, 'paper_question_id' => $q->id,
             'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $d['marks'],
+            'group_key' => $this->validGroup($paper, $d['group_key'] ?? null),
         ]);
         $this->refreshTotal($paper);
 
@@ -784,7 +994,8 @@ class PaperGeneratorController extends Controller
     {
         $paper->load('items.question.chapter');
         $showKey = $request->boolean('key', false);
+        $built = PaperLayout::build($paper);
 
-        return view('papers.print', compact('paper', 'showKey'));
+        return view('papers.print', compact('paper', 'showKey', 'built'));
     }
 }

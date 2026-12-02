@@ -299,6 +299,10 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::post('/papers/{paper}/items/{item}/swap', [$pg, 'swapItem'])->whereNumber(['paper', 'item'])->name('papers.items.swap');
     Route::put('/papers/{paper}/items/{item}', [$pg, 'updateItem'])->whereNumber(['paper', 'item'])->name('papers.items.update');
     Route::delete('/papers/{paper}/items/{item}', [$pg, 'removeItem'])->whereNumber(['paper', 'item'])->name('papers.items.destroy');
+    Route::post('/papers/{paper}/groups', [$pg, 'storeGroup'])->whereNumber('paper')->name('papers.groups.store');
+    Route::put('/papers/{paper}/groups/{key}', [$pg, 'updateGroup'])->whereNumber('paper')->name('papers.groups.update');
+    Route::delete('/papers/{paper}/groups/{key}', [$pg, 'destroyGroup'])->whereNumber('paper')->name('papers.groups.destroy');
+    Route::post('/papers/{paper}/groups/{key}/move', [$pg, 'moveGroup'])->whereNumber('paper')->name('papers.groups.move');
     Route::get('/papers/{paper}/print', [$pg, 'printView'])->whereNumber('paper')->name('papers.print');
 
     // Not under /results: that address belongs to the public result page.

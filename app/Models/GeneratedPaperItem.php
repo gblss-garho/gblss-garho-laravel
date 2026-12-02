@@ -12,6 +12,7 @@ class GeneratedPaperItem extends Model
         'paper_question_id',
         'sort_order',
         'marks',
+        'group_key',
     ];
 
     protected $casts = [
