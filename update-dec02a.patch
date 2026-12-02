@@ -1,0 +1,1556 @@
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 17ad7b6..16cdbc6 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -8,6 +8,7 @@ use App\Models\PaperChapter;
+ use App\Models\PaperFormat;
+ use App\Models\PaperQuestion;
+ use App\Support\PaperFormats;
++use App\Support\PaperLayout;
+ use App\Support\PastPaperReader;
+ use App\Services\QuestionDrafter;
+ use App\Support\QuestionImporter;
+@@ -24,6 +25,9 @@ class PaperGeneratorController extends Controller
+     /** Set only by quick(): the questions of a saved past paper. */
+     private $reference = null;
+ 
++    /** Set only by quick(): the groups (Q1, Q2 ...) of that past paper, with the question ids of each. */
++    private ?array $refLayout = null;
++
+     private function detectMediumAndDirection(string $subject): array
+     {
+         $lower = mb_strtolower(trim($subject));
+@@ -219,9 +223,21 @@ class PaperGeneratorController extends Controller
+         $sets = (int) ($data['sets'] ?? 1);
+         $first = null;
+ 
+-        DB::transaction(function () use ($data, $medium, $direction, $selected, $sets, &$first) {
++        $refLayout = $this->refLayout;
++
++        DB::transaction(function () use ($data, $medium, $direction, $selected, $sets, $refLayout, &$first) {
+             for ($i = 0; $i < $sets; $i++) {
+                 $label = $sets === 1 ? $data['version_label'] : 'Set '.chr(65 + $i);
++                $layout = null;
++                if ($refLayout) {
++                    $layout = array_filter([
++                        'scheme' => $refLayout['scheme'] ?? null, 'fields' => $refLayout['fields'] ?? null, 'banner' => $refLayout['banner'] ?? null,
++                        'titles' => $refLayout['titles'] ?? null, 'notes' => $refLayout['notes'] ?? null, 'long_date' => $refLayout['long_date'] ?? null,
++                        'answer_lines' => $refLayout['answer_lines'] ?? null,
++                        'total_manual' => isset($refLayout['total']) ? true : null,
++                        'groups' => PaperLayout::cleanGroups((array) $refLayout['groups'], $i > 0),
++                    ], fn ($v) => $v !== null);
++                }
+                 $paper = GeneratedPaper::create([
+                     'class_name' => $data['class_name'],
+                     'subject' => trim($data['subject']),
+@@ -234,9 +250,41 @@ class PaperGeneratorController extends Controller
+                     'total_marks' => $data['total_marks'],
+                     'passing_marks' => $data['passing_marks'] ?? null,
+                     'instructions' => $data['instructions'] ?? null,
++                    'layout' => $layout,
+                 ]);
+                 $first ??= $paper;
+ 
++                if ($refLayout) {
++                    // A saved paper keeps its groups. Set A is exactly the old paper; other sets reshuffle the questions inside each group.
++                    $byId = $selected->keyBy('id');
++                    $rows = [];
++                    $used = [];
++                    foreach ((array) $refLayout['groups'] as $g) {
++                        $ids = array_values(array_filter((array) ($g['qids'] ?? []), fn ($id) => $byId->has($id)));
++                        if ($i > 0) {
++                            shuffle($ids);
++                        }
++                        foreach ($ids as $id) {
++                            $rows[] = [$byId[$id], $g['key']];
++                        }
++                        $used = array_merge($used, $ids);
++                    }
++                    foreach ($selected as $q) {
++                        if (! in_array($q->id, $used, true)) {
++                            $rows[] = [$q, null];
++                        }
++                    }
++                    foreach ($rows as $idx => [$q, $key]) {
++                        GeneratedPaperItem::create([
++                            'generated_paper_id' => $paper->id, 'paper_question_id' => $q->id, 'sort_order' => $idx + 1,
++                            'marks' => $q->default_marks, 'group_key' => $key,
++                        ]);
++                    }
++                    $paper->update(['total_marks' => isset($refLayout['total']) ? (float) $refLayout['total'] : PaperLayout::countedTotal($paper)]);
++
++                    continue;
++                }
++
+                 // Set A keeps the order; the other sets reshuffle the questions inside each type.
+                 $order = $i === 0 ? $selected->values()
+                     : $selected->groupBy('type')->flatMap(fn ($g) => $g->shuffle())->values();
+@@ -302,6 +350,7 @@ class PaperGeneratorController extends Controller
+                 return back()->withInput()->withErrors(['generate' => 'Ye purana paper ya uske sawal nahi mile (shayad hata diye gaye). Dobara upload karen.']);
+             }
+             $this->reference = $questions;
++            $this->refLayout = ! empty($ref->layout['groups']) ? (array) $ref->layout : null;
+             $request->merge([
+                 'class_name' => $questions->first()->class_name, 'subject' => $questions->first()->subject,
+                 'exam_title' => $ref->exam_title, 'version_label' => 'Set A', 'duration' => $ref->duration, 'total_marks' => 1,
+@@ -371,9 +420,36 @@ class PaperGeneratorController extends Controller
+         if (! $counts) {
+             return back()->withErrors(['format' => 'Is paper mein koi sawal nahi.']);
+         }
++        $lay = (array) $paper->layout;
++        $ids = null;
++        $saved = null;
++        if (! empty($lay['groups'])) {
++            $built = PaperLayout::build($paper);
++            $ids = [];
++            $groups = [];
++            foreach ($built['sections'] as $sec) {
++                foreach ($sec['blocks'] as $b) {
++                    $qids = $b['items']->pluck('paper_question_id')->all();
++                    $ids = array_merge($ids, $qids);
++                    if (! $b['auto']) {
++                        $g = collect($lay['groups'])->firstWhere('key', $b['key']);
++                        $g['qids'] = $qids;
++                        $groups[] = $g;
++                    }
++                }
++            }
++            $saved = array_filter([
++                'scheme' => $lay['scheme'] ?? null, 'fields' => $lay['fields'] ?? null, 'banner' => $lay['banner'] ?? null,
++                'titles' => $lay['titles'] ?? null, 'notes' => $lay['notes'] ?? null, 'long_date' => $lay['long_date'] ?? null,
++                'answer_lines' => $lay['answer_lines'] ?? null, 'total' => ! empty($lay['total_manual']) ? (float) $paper->total_marks : null,
++                'groups' => $groups,
++            ], fn ($v) => $v !== null);
++        }
+         PaperFormat::create([
+             'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => $paper->exam_title,
+             'duration' => $paper->duration, 'medium' => $paper->medium, 'instructions' => $paper->instructions, 'counts' => $counts,
++            'class_name' => $saved ? $paper->class_name : null, 'subject' => $saved ? $paper->subject : null,
++            'question_ids' => $ids, 'layout' => $saved,
+         ]);
+ 
+         return back()->with('success', 'Is paper ka format "'.trim($d['name']).'" naam se save ho gaya.');
+@@ -482,7 +558,7 @@ class PaperGeneratorController extends Controller
+ 
+         $parsed = PastPaperReader::parse($text);
+         if (! $parsed['items']) {
+-            return back()->withInput()->withErrors(['past' => $parsed['errors'][0]]);
++            return back()->withInput()->withErrors(['past' => $parsed['errors'][0] ?: 'Is paper mein sawal nahi mile.']);
+         }
+         if (count($parsed['items']) > 200) {
+             return back()->withInput()->withErrors(['past' => 'Ek baar mein 200 se zyada sawal nahi.']);
+@@ -491,6 +567,7 @@ class PaperGeneratorController extends Controller
+         $subject = trim($d['subject']);
+         $counts = [];
+         $ids = [];
++        $groupIds = [];
+         foreach ($parsed['items'] as $it) {
+             $isMcq = $it['type'] === 'mcq';
+             $opts = null;
+@@ -506,17 +583,35 @@ class PaperGeneratorController extends Controller
+                 ['type' => $it['type'], 'difficulty' => 'medium', 'options' => $opts, 'default_marks' => $it['marks']]
+             );
+             $ids[] = $made->id;
++            if (isset($it['group'])) {
++                $groupIds[$it['group']][] = $made->id;
++            }
+             $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
+         }
+ 
+         $name = trim((string) ($d['format_name'] ?? '')) ?: 'Purana paper - '.$subject.' '.$d['class_name'];
++        $layout = null;
++        if ($parsed['groups']) {
++            $meta = $parsed['meta'];
++            $groups = [];
++            foreach ($parsed['groups'] as $gi => $g) {
++                $g['qids'] = $groupIds[$gi] ?? [];
++                $groups[] = $g;
++            }
++            $layout = array_filter([
++                'scheme' => $meta['scheme'] ?? 'classic', 'fields' => $meta['fields'] ?? null, 'banner' => $meta['title'] ?? null,
++                'long_date' => isset($meta['date']) ? true : null, 'total' => $meta['total'] ?? null, 'groups' => $groups,
++            ], fn ($v) => $v !== null);
++        }
+         $format = PaperFormat::create([
+-            'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $name,
++            'name' => $name, 'created_by' => $request->user()->id, 'exam_title' => $parsed['meta']['title'] ?? $name,
+             'duration' => PastPaperReader::duration($text) ?? '1 Hour', 'counts' => $counts,
+-            'class_name' => $d['class_name'], 'subject' => $subject, 'question_ids' => $ids,
++            'class_name' => $d['class_name'], 'subject' => $subject, 'question_ids' => $ids, 'layout' => $layout,
+         ]);
+ 
+-        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
++        $extra = $parsed['groups'] ? ' ('.count($parsed['groups']).' groups: passage, word box, "any ONE/FOUR" waghera pehchane gaye)' : '';
++
++        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye'.$extra.' aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
+     }
+ 
+     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
+@@ -579,7 +674,11 @@ class PaperGeneratorController extends Controller
+ 
+     private function refreshTotal(GeneratedPaper $paper): void
+     {
+-        $paper->update(['total_marks' => (float) GeneratedPaperItem::where('generated_paper_id', $paper->id)->sum('marks')]);
++        // A total typed by the teacher stays; the paper then warns when it differs from the questions.
++        if (! empty(((array) $paper->layout)['total_manual'])) {
++            return;
++        }
++        $paper->update(['total_marks' => PaperLayout::countedTotal($paper)]);
+     }
+ 
+     /** Other questions of the same class, subject and type that are not already in this paper. */
+@@ -626,8 +725,12 @@ class PaperGeneratorController extends Controller
+             'options' => 'nullable|array',
+             'options.*' => 'nullable|string|max:500',
+             'correct_answer' => 'nullable|string|max:1000',
++            'group_key' => 'nullable|string|max:20',
+         ]);
+         $newType = $d['type'] ?? $q->type;
++        if ($request->has('group_key')) {
++            $it->update(['group_key' => $this->validGroup($paper, $d['group_key'] ?? null)]);
++        }
+ 
+         $opts = null;
+         if ($newType === 'mcq') {
+@@ -663,7 +766,7 @@ class PaperGeneratorController extends Controller
+ 
+     public function addItem(Request $request, GeneratedPaper $paper)
+     {
+-        $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES)]);
++        $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES), 'group_key' => 'nullable|string|max:20']);
+         $new = $this->spare($paper, $d['type'])->shuffle()->first();
+         if (! $new) {
+             return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila.']);
+@@ -671,6 +774,7 @@ class PaperGeneratorController extends Controller
+         GeneratedPaperItem::create([
+             'generated_paper_id' => $paper->id, 'paper_question_id' => $new->id,
+             'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $new->default_marks,
++            'group_key' => $this->validGroup($paper, $d['group_key'] ?? null),
+         ]);
+         $this->refreshTotal($paper);
+ 
+@@ -694,8 +798,20 @@ class PaperGeneratorController extends Controller
+             'titles.*' => 'nullable|string|max:100',
+             'notes' => 'nullable|array',
+             'notes.*' => 'nullable|string|max:400',
++            'scheme' => 'nullable|in:classic,board',
++            'banner' => 'nullable|string|max:150',
++            'fields' => 'nullable|array',
++            'fields.*' => 'in:'.implode(',', array_keys(PaperLayout::FIELDS)),
++            'long_date' => 'nullable|boolean',
++            'answer_lines' => 'nullable|boolean',
+         ]);
+-        $layout = ['titles' => [], 'notes' => []];
++        $layout = array_merge((array) $paper->layout, ['titles' => [], 'notes' => []]);
++        $layout['scheme'] = $d['scheme'] ?? 'classic';
++        $layout['banner'] = filled($d['banner'] ?? null) ? trim($d['banner']) : null;
++        $layout['fields'] = array_values($d['fields'] ?? []) ?: null;
++        $layout['long_date'] = $request->boolean('long_date');
++        $layout['answer_lines'] = $request->boolean('answer_lines');
++        $layout['total_manual'] = filled($d['total_marks'] ?? null);
+         foreach (array_keys(\App\Support\PaperLabels::SECTIONS) as $k) {
+             foreach (['titles', 'notes'] as $f) {
+                 $v = trim((string) ($d[$f][$k] ?? ''));
+@@ -708,7 +824,7 @@ class PaperGeneratorController extends Controller
+             'exam_title' => trim($d['exam_title']), 'version_label' => trim($d['version_label']), 'class_name' => $d['class_name'],
+             'subject' => trim($d['subject']), 'duration' => trim($d['duration']), 'exam_date' => $d['exam_date'] ?? null,
+             'medium' => $d['medium'], 'direction' => $d['medium'] === 'english' ? 'ltr' : 'rtl',
+-            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'layout' => $layout,
++            'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'layout' => array_filter($layout, fn ($v) => $v !== null),
+         ]);
+         if (filled($d['total_marks'] ?? null)) {
+             $paper->update(['total_marks' => (float) $d['total_marks']]);
+@@ -719,14 +835,106 @@ class PaperGeneratorController extends Controller
+         return back()->with('success', 'Paper ki settings save ho gayin.');
+     }
+ 
+-    /** Move a question up or down among the questions of the same type. */
++    private function validGroup(GeneratedPaper $paper, ?string $key): ?string
++    {
++        $keys = array_column((array) (((array) $paper->layout)['groups'] ?? []), 'key');
++
++        return $key && in_array($key, $keys, true) ? $key : null;
++    }
++
++    private function saveGroups(GeneratedPaper $paper, array $groups): void
++    {
++        $lay = (array) $paper->layout;
++        $lay['groups'] = array_values($groups);
++        $paper->update(['layout' => $lay]);
++        $this->refreshTotal($paper);
++    }
++
++    private function groupRules(): array
++    {
++        return [
++            'heading' => 'nullable|string|max:600',
++            'instruction' => 'nullable|string|max:600',
++            'passage' => 'nullable|string|max:6000',
++            'words' => 'nullable|string|max:600',
++            'attempt' => 'nullable|integer|min:1|max:30',
++            'marks' => 'nullable|numeric|min:0|max:500',
++            'lines' => 'nullable|integer|min:0|max:30',
++            'section' => 'required|in:'.implode(',', PaperLayout::SECTION_KEYS),
++        ];
++    }
++
++    private function groupFrom(array $d, Request $request): array
++    {
++        return [
++            'section' => $d['section'], 'heading' => trim((string) ($d['heading'] ?? '')), 'instruction' => trim((string) ($d['instruction'] ?? '')),
++            'passage' => trim((string) ($d['passage'] ?? '')), 'words' => PaperLayout::words($d['words'] ?? ''),
++            'attempt' => filled($d['attempt'] ?? null) ? (int) $d['attempt'] : null, 'choice' => $request->boolean('choice'),
++            'marks' => filled($d['marks'] ?? null) && (float) $d['marks'] > 0 ? (float) $d['marks'] : null, 'lines' => (int) ($d['lines'] ?? 0),
++        ];
++    }
++
++    /** New group (Q1, Q2 ...): instruction, passage, word box, "attempt any N", answer lines. */
++    public function storeGroup(Request $request, GeneratedPaper $paper)
++    {
++        $d = $request->validate($this->groupRules());
++        $groups = (array) (((array) $paper->layout)['groups'] ?? []);
++        $g = ['key' => PaperLayout::newKey($groups), 'type' => 'short'] + $this->groupFrom($d, $request);
++        $groups[] = $g;
++        $this->saveGroups($paper, $groups);
++
++        return back()->with('success', 'Naya group (sawal ka hissa) ban gaya. Ab sawal ke "Edit" mein usay is group mein daalen.');
++    }
++
++    public function updateGroup(Request $request, GeneratedPaper $paper, string $key)
++    {
++        $d = $request->validate($this->groupRules());
++        $groups = (array) (((array) $paper->layout)['groups'] ?? []);
++        $found = false;
++        foreach ($groups as $i => $g) {
++            if (($g['key'] ?? null) === $key) {
++                $groups[$i] = array_merge($g, $this->groupFrom($d, $request));
++                $found = true;
++            }
++        }
++        abort_unless($found, 404);
++        $this->saveGroups($paper, $groups);
++
++        return back()->with('success', 'Group theek ho gaya.');
++    }
++
++    public function destroyGroup(GeneratedPaper $paper, string $key)
++    {
++        $groups = array_values(array_filter((array) (((array) $paper->layout)['groups'] ?? []), fn ($g) => ($g['key'] ?? null) !== $key));
++        GeneratedPaperItem::where('generated_paper_id', $paper->id)->where('group_key', $key)->update(['group_key' => null]);
++        $this->saveGroups($paper, $groups);
++
++        return back()->with('success', 'Group hata diya gaya (uske sawal paper mein baqi hain).');
++    }
++
++    public function moveGroup(Request $request, GeneratedPaper $paper, string $key)
++    {
++        $dir = $request->validate(['dir' => 'required|in:up,down'])['dir'];
++        $groups = array_values((array) (((array) $paper->layout)['groups'] ?? []));
++        $pos = array_search($key, array_column($groups, 'key'), true);
++        $to = $dir === 'up' ? $pos - 1 : $pos + 1;
++        if ($pos === false || ! isset($groups[$to])) {
++            return back();
++        }
++        [$groups[$pos], $groups[$to]] = [$groups[$to], $groups[$pos]];
++        $this->saveGroups($paper, $groups);
++
++        return back();
++    }
++
++    /** Move a question up or down among the questions of the same group (or the same type when it has no group). */
+     public function moveItem(Request $request, GeneratedPaper $paper, int $item)
+     {
+         $dir = $request->validate(['dir' => 'required|in:up,down'])['dir'];
+         $it = $this->itemOf($paper, $item);
+         $type = $it->question?->type;
+         $same = GeneratedPaperItem::with('question')->where('generated_paper_id', $paper->id)->orderBy('sort_order')->orderBy('id')->get()
+-            ->filter(fn ($i) => $i->question?->type === $type)->values();
++            ->filter(fn ($i) => $it->group_key ? $i->group_key === $it->group_key : (! $i->group_key && $i->question?->type === $type))->values();
+         $pos = $same->search(fn ($i) => $i->id === $it->id);
+         $other = $same->get($dir === 'up' ? $pos - 1 : $pos + 1);
+         if ($pos === 0 && $dir === 'up' || ! $other) {
+@@ -752,6 +960,7 @@ class PaperGeneratorController extends Controller
+             'options' => 'nullable|array',
+             'options.*' => 'nullable|string|max:500',
+             'correct_answer' => 'nullable|string|max:1000',
++            'group_key' => 'nullable|string|max:20',
+         ]);
+         $opts = null;
+         if ($d['type'] === 'mcq') {
+@@ -774,6 +983,7 @@ class PaperGeneratorController extends Controller
+         GeneratedPaperItem::create([
+             'generated_paper_id' => $paper->id, 'paper_question_id' => $q->id,
+             'sort_order' => (int) GeneratedPaperItem::where('generated_paper_id', $paper->id)->max('sort_order') + 1, 'marks' => $d['marks'],
++            'group_key' => $this->validGroup($paper, $d['group_key'] ?? null),
+         ]);
+         $this->refreshTotal($paper);
+ 
+@@ -784,7 +994,8 @@ class PaperGeneratorController extends Controller
+     {
+         $paper->load('items.question.chapter');
+         $showKey = $request->boolean('key', false);
++        $built = PaperLayout::build($paper);
+ 
+-        return view('papers.print', compact('paper', 'showKey'));
++        return view('papers.print', compact('paper', 'showKey', 'built'));
+     }
+ }
+diff --git a/app/Models/GeneratedPaperItem.php b/app/Models/GeneratedPaperItem.php
+index 9a1a7fd..fea9d1e 100644
+--- a/app/Models/GeneratedPaperItem.php
++++ b/app/Models/GeneratedPaperItem.php
+@@ -12,6 +12,7 @@ class GeneratedPaperItem extends Model
+         'paper_question_id',
+         'sort_order',
+         'marks',
++        'group_key',
+     ];
+ 
+     protected $casts = [
+diff --git a/app/Models/PaperFormat.php b/app/Models/PaperFormat.php
+index ccc7175..dc080a5 100644
+--- a/app/Models/PaperFormat.php
++++ b/app/Models/PaperFormat.php
+@@ -9,7 +9,7 @@ class PaperFormat extends Model
+ {
+     protected $guarded = [];
+ 
+-    protected $casts = ['counts' => 'array', 'question_ids' => 'array'];
++    protected $casts = ['counts' => 'array', 'question_ids' => 'array', 'layout' => 'array'];
+ 
+     /** A past paper kept as reference: its own questions, in order. */
+     public function hasReference(): bool
+diff --git a/app/Support/PaperLabels.php b/app/Support/PaperLabels.php
+index 305535b..a98ea52 100644
+--- a/app/Support/PaperLabels.php
++++ b/app/Support/PaperLabels.php
+@@ -13,6 +13,9 @@ class PaperLabels
+             'instructions' => 'Instructions', 'part' => 'Section', 'mark' => 'mark', 'marks' => 'marks', 'answer' => 'Answer',
+             'titles' => ['mcq' => 'MCQs', 'fill_blank' => 'Fill in the Blanks', 'true_false' => 'True / False', 'short' => 'Short Questions', 'long' => 'Long Questions'],
+             'objective' => 'Objective', 'q' => 'Q.',
++            'surname' => 'Surname', 'roll' => 'Roll No.', 'each' => 'Each', 'or' => 'OR', 'page' => 'Page', 'of' => 'of',
++            'board' => ['objective' => 'Multiple Choice Questions (MCQs)', 'short' => 'Constructed Response Questions (CRQs)', 'long' => 'Extended Response Questions (ERQs)'],
++            'instr' => ['mcq' => 'Choose the correct answer from the given options.', 'fill_blank' => 'Fill in the blanks.', 'true_false' => 'Write True or False.', 'short' => 'Answer the following questions briefly.', 'long' => 'Answer the following questions in detail.'],
+             'letters' => ['A', 'B', 'C', 'D', 'E'], 'opt' => ['A', 'B', 'C', 'D'],
+         ],
+         'sindhi' => [
+@@ -22,6 +25,9 @@ class PaperLabels
+             'instructions' => 'هدايتون', 'part' => 'حصو', 'mark' => 'نمبر', 'marks' => 'نمبر', 'answer' => 'جواب',
+             'titles' => ['mcq' => 'گھڻ-چونڊ سوال', 'fill_blank' => 'خالي جايون ڀريو', 'true_false' => 'صحيح يا غلط', 'short' => 'مختصر سوال', 'long' => 'تفصيلي سوال'],
+             'objective' => 'معروضي سوال', 'q' => 'سوال',
++            'surname' => 'ذات', 'roll' => 'رول نمبر', 'each' => 'هر هڪ', 'or' => 'يا', 'page' => 'صفحو', 'of' => 'مان',
++            'board' => ['objective' => 'گھڻ-چونڊ سوال', 'short' => 'مختصر جواب وارا سوال', 'long' => 'تفصيلي جواب وارا سوال'],
++            'instr' => ['mcq' => 'ڏنل چونڊن مان صحيح جواب چونڊيو.', 'fill_blank' => 'خالي جايون ڀريو.', 'true_false' => 'صحيح يا غلط لکو.', 'short' => 'هيٺين سوالن جا مختصر جواب ڏيو.', 'long' => 'هيٺين سوالن جا تفصيلي جواب ڏيو.'],
+             'letters' => ['الف', 'ب', 'ج', 'د', 'ه'], 'opt' => ['الف', 'ب', 'ج', 'د'],
+         ],
+         'urdu' => [
+@@ -31,6 +37,9 @@ class PaperLabels
+             'instructions' => 'ہدایات', 'part' => 'حصہ', 'mark' => 'نمبر', 'marks' => 'نمبر', 'answer' => 'جواب',
+             'titles' => ['mcq' => 'کثیر الانتخابی سوالات', 'fill_blank' => 'خالی جگہ پُر کریں', 'true_false' => 'صحیح یا غلط', 'short' => 'مختصر سوالات', 'long' => 'تفصیلی سوالات'],
+             'objective' => 'معروضی سوالات', 'q' => 'سوال',
++            'surname' => 'ذات', 'roll' => 'رول نمبر', 'each' => 'ہر ایک', 'or' => 'یا', 'page' => 'صفحہ', 'of' => 'از',
++            'board' => ['objective' => 'کثیر الانتخابی سوالات', 'short' => 'مختصر جواب والے سوالات', 'long' => 'تفصیلی جواب والے سوالات'],
++            'instr' => ['mcq' => 'دیے گئے اختیارات میں سے درست جواب منتخب کریں۔', 'fill_blank' => 'خالی جگہ پُر کریں۔', 'true_false' => 'صحیح یا غلط لکھیں۔', 'short' => 'درج ذیل سوالات کے مختصر جواب دیں۔', 'long' => 'درج ذیل سوالات کے تفصیلی جواب دیں۔'],
+             'letters' => ['الف', 'ب', 'ج', 'د', 'ہ'], 'opt' => ['الف', 'ب', 'ج', 'د'],
+         ],
+     ];
+diff --git a/app/Support/PaperLayout.php b/app/Support/PaperLayout.php
+new file mode 100644
+index 0000000..2afb639
+--- /dev/null
++++ b/app/Support/PaperLayout.php
+@@ -0,0 +1,185 @@
++<?php
++
++namespace App\Support;
++
++use App\Models\GeneratedPaper;
++
++/**
++ * How a made paper is laid out: sections (A/B/C) holding numbered question groups (Q1, Q2 ...).
++ * A group can carry an instruction, a reading passage, a word box, "attempt any N" and blank answer lines.
++ * Questions without a group (older papers, questions added from the bank) fall into one automatic group per type.
++ */
++class PaperLayout
++{
++    public const SECTION_KEYS = ['objective', 'short', 'long'];
++
++    public const TYPE_ORDER = ['mcq', 'fill_blank', 'true_false', 'short', 'long'];
++
++    public const FIELDS = ['student' => 'Student Name', 'father' => "Father's Name", 'surname' => 'Surname', 'section' => 'Section', 'roll' => 'Roll No.', 'gr' => 'GR No.', 'seat' => 'Seat No.'];
++
++    public const DEFAULT_FIELDS = ['student', 'father', 'section', 'gr', 'seat'];
++
++    /** Number words used in "any FOUR". */
++    public const NUMBER_WORDS = ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'five' => 5, 'six' => 6, 'seven' => 7, 'eight' => 8, 'nine' => 9, 'ten' => 10];
++
++    public static function sectionOfType(string $type): string
++    {
++        foreach (PaperLabels::SECTIONS as $sec => $types) {
++            if (in_array($type, $types, true)) {
++                return $sec;
++            }
++        }
++
++        return 'short';
++    }
++
++    /** Header fields to print (student name, father, surname ...). */
++    public static function fields(array $lay): array
++    {
++        $f = array_values(array_filter((array) ($lay['fields'] ?? []), fn ($k) => isset(self::FIELDS[$k])));
++
++        return $f ?: self::DEFAULT_FIELDS;
++    }
++
++    /** Words in the word box, comma / line separated -> clean list. */
++    public static function words(?string $raw): array
++    {
++        return array_values(array_filter(array_map('trim', preg_split('/[,\n;،]+/u', (string) $raw)), fn ($w) => $w !== ''));
++    }
++
++    public static function fmt(float|int|string|null $n): string
++    {
++        return rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
++    }
++
++    /** Marks that count for a group: its own marks if set, "any N" times a question's marks, else the sum. */
++    public static function countedMarks(array $g, $items): float
++    {
++        $n = $items->count();
++        $sum = (float) $items->sum(fn ($i) => (float) $i->marks);
++        $explicit = (float) ($g['marks'] ?? 0);
++        if ($explicit > 0) {
++            return $explicit;
++        }
++        $attempt = (int) ($g['attempt'] ?? 0);
++        if ($attempt > 0 && $n > $attempt) {
++            return $attempt * ($sum / $n);
++        }
++
++        return $sum;
++    }
++
++    /**
++     * @return array{sections: array<string,array>, warnings: string[], total: float}
++     */
++    public static function build(GeneratedPaper $paper): array
++    {
++        $L = PaperLabels::for($paper->medium);
++        $lay = (array) ($paper->layout ?? []);
++        $board = ($lay['scheme'] ?? 'classic') === 'board';
++        $items = $paper->items->filter(fn ($i) => $i->question)->sortBy('sort_order')->values();
++
++        $groups = [];
++        foreach ((array) ($lay['groups'] ?? []) as $g) {
++            if (is_array($g) && ! empty($g['key'])) {
++                $groups[$g['key']] = $g;
++            }
++        }
++        $byKey = $items->groupBy(fn ($i) => (string) ($i->group_key ?? ''));
++
++        $blocks = [];
++        foreach ($groups as $key => $g) {
++            $g += ['choice' => false, 'attempt' => null, 'marks' => null, 'lines' => 0, 'passage' => '', 'words' => [], 'heading' => '', 'instruction' => '', 'section' => 'short', 'type' => 'short'];
++            $g['items'] = $byKey->get($key, collect())->values();
++            $g['auto'] = false;
++            $blocks[] = $g;
++        }
++        $loose = $items->filter(fn ($i) => ! isset($groups[(string) $i->group_key]))->groupBy(fn ($i) => $i->question->type);
++        foreach (self::TYPE_ORDER as $t) {
++            if ($loose->has($t)) {
++                $blocks[] = [
++                    'key' => null, 'auto' => true, 'section' => self::sectionOfType($t), 'type' => $t,
++                    'heading' => $L['titles'][$t], 'instruction' => $L['instr'][$t] ?? '', 'passage' => '', 'words' => [],
++                    'attempt' => null, 'choice' => false, 'marks' => null, 'lines' => 0, 'items' => $loose[$t]->values(),
++                ];
++            }
++        }
++
++        $sections = [];
++        $warnings = [];
++        $total = 0.0;
++        $qNo = 0;
++        foreach (self::SECTION_KEYS as $sec) {
++            $rows = [];
++            foreach ($blocks as $b) {
++                if (($b['section'] ?? 'short') !== $sec) {
++                    continue;
++                }
++                $has = $b['items']->isNotEmpty() || (int) ($b['lines'] ?? 0) > 0 || ! empty($b['words']) || filled($b['passage'] ?? '') || (float) ($b['marks'] ?? 0) > 0;
++                if (! $has) {
++                    continue;
++                }
++                $qNo++;
++                $b['no'] = $qNo;
++                $b['words'] = (array) ($b['words'] ?? []);
++                $n = $b['items']->count();
++                $sum = (float) $b['items']->sum(fn ($i) => (float) $i->marks);
++                $b['counted'] = self::countedMarks($b, $b['items']);
++                $marks = $b['items']->map(fn ($i) => round((float) $i->marks, 2))->unique();
++                $b['each'] = ($n > 1 && ! (int) ($b['attempt'] ?? 0) && ! $b['choice'] && $marks->count() === 1) ? (float) $marks->first() : null;
++                if ((float) ($b['marks'] ?? 0) > 0 && $n > 0 && ! (int) ($b['attempt'] ?? 0) && abs((float) $b['marks'] - $sum) > 0.01) {
++                    $warnings[] = $L['q'].$qNo.': heading mein '.self::fmt($b['marks']).' marks hain lekin sawalon ke marks ka jod '.self::fmt($sum).' hai.';
++                }
++                $total += $b['counted'];
++                $rows[] = $b;
++            }
++            if (! $rows) {
++                continue;
++            }
++            $title = $lay['titles'][$sec] ?? ($board ? $L['board'][$sec] : ($sec === 'objective' ? $L['objective'] : $L['titles'][$sec]));
++            $sections[$sec] = ['title' => $title, 'marks' => array_sum(array_column($rows, 'counted')), 'blocks' => $rows];
++        }
++
++        if (! empty($lay['total_manual']) && (float) $paper->total_marks > 0 && abs((float) $paper->total_marks - $total) > 0.01) {
++            array_unshift($warnings, 'Header mein Total Marks '.self::fmt($paper->total_marks).' likha hai lekin sawalon ke marks ka jod '.self::fmt($total).' hai. Marks theek karen ya Total khali chhor den.');
++        }
++
++        return ['sections' => $sections, 'warnings' => $warnings, 'total' => $total];
++    }
++
++    public static function countedTotal(GeneratedPaper $paper): float
++    {
++        $paper->unsetRelation('items');
++        $paper->load('items.question');
++
++        return self::build($paper)['total'];
++    }
++
++    /** Group definitions for a new paper: drop the question ids; optionally shuffle the word box (sets B, C, D). */
++    public static function cleanGroups(array $groups, bool $shuffleWords = false): array
++    {
++        $out = [];
++        foreach ($groups as $g) {
++            unset($g['qids']);
++            if ($shuffleWords && count($g['words'] ?? []) > 1) {
++                $w = $g['words'];
++                shuffle($w);
++                $g['words'] = $w;
++            }
++            $out[] = $g;
++        }
++
++        return $out;
++    }
++
++    public static function newKey(array $groups): string
++    {
++        $n = 1;
++        $keys = array_column($groups, 'key');
++        while (in_array('g'.$n, $keys, true)) {
++            $n++;
++        }
++
++        return 'g'.$n;
++    }
++}
+diff --git a/app/Support/PastPaperReader.php b/app/Support/PastPaperReader.php
+index 4bfeb5f..86bd101 100644
+--- a/app/Support/PastPaperReader.php
++++ b/app/Support/PastPaperReader.php
+@@ -43,7 +43,7 @@ class PastPaperReader
+     /** "Time: 2 Hours" style line -> "2 Hours", else null. */
+     public static function duration(string $text): ?string
+     {
+-        return preg_match('/\btime(?:\s+allowed)?\s*[:\-]\s*([0-9][^\n]{0,24}?)(?=\s{2,}|\s+marks|\s*$|\s*[,;|])/im', $text, $m) ? trim($m[1]) : null;
++        return preg_match('/\b(?:time(?:\s+allowed)?|duration)\s*[:\-]\s*([0-9][^\n]{0,24}?)(?=\s{2,}|\s+marks|\s*$|\s*[,;|])/im', $text, $m) ? trim($m[1]) : null;
+     }
+ 
+     private static function headingType(string $line): ?string
+@@ -70,8 +70,253 @@ class PastPaperReader
+         return null;
+     }
+ 
+-    /** @return array{items: array<int, array{type:string,text:string,options:?array,marks:float}>, errors: string[]} */
++    /**
++     * Reads a paper. Papers written as "Q1: ... Q2: ..." come back as groups (instruction, passage, word box,
++     * "attempt any N", answer lines) plus their questions; plain papers come back as flat questions.
++     *
++     * @return array{items: array, groups: array, meta: array, errors: string[]}
++     */
+     public static function parse(string $raw): array
++    {
++        $norm = str_replace("\u{00A0}", ' ', $raw);
++        // two Word paragraphs run together: "[40 Marks]Q5:" or "...]Section C:"
++        $norm = preg_replace('/(?<=[\]\)\.\?])[ \t]*(?=Q\.?\s*\d{1,2}\s*:)/u', "\n", $norm);
++        $norm = preg_replace('/(?<=\])[ \t]*(?=Section\s+[A-D]\s*:)/iu', "\n", $norm);
++        if (preg_match_all('/^\s*Q(?:uestion)?\.?\s*\d{1,2}\s*[:\-]/imu', $norm) >= 2) {
++            $r = self::parseGroups($norm);
++            if ($r['items'] || $r['groups']) {
++                return $r;
++            }
++        }
++
++        return self::parseFlat($raw);
++    }
++
++    private static function headerComplete(string $t): bool
++    {
++        return (bool) preg_match('/[\(\[]\s*\d+(?:\.\d+)?\s*marks?[^\)\]]*[\)\]]/i', $t);
++    }
++
++    private static function numberOf(string $w): int
++    {
++        $w = strtolower($w);
++
++        return ctype_digit($w) ? (int) $w : (PaperLayout::NUMBER_WORDS[$w] ?? 0);
++    }
++
++    private static function meta(string $text): array
++    {
++        $m = ['scheme' => 'classic'];
++        $pre = preg_split('/^\s*(?:Q(?:uestion)?\.?\s*\d{1,2}\s*[:\-]|Section\s+[A-D]\s*[:\-])/imu', $text, 2)[0];
++        foreach (preg_split('/\R/u', $pre) as $l) {
++            $l = trim($l);
++            if ($l !== '' && preg_match('/\b(test|exam|examination|assessment|paper)\b/i', $l) && ! preg_match('/school|\bsemis\b|:/i', $l)) {
++                $m['title'] = mb_substr($l, 0, 150);
++                break;
++            }
++        }
++        if (preg_match('/\bclass\s*[:\-]\s*([IVX]+|\d+)\b/i', $pre, $x)) {
++            $m['class_name'] = strtoupper($x[1]);
++        }
++        if (preg_match('/\bsubject\s*[:\-]\s*([^\n]+?)\s*$/im', $pre, $x)) {
++            $m['subject'] = trim($x[1]);
++        }
++        if (preg_match('/total\s*marks?\s*[:\-]\s*(\d+(?:\.\d+)?)/i', $pre, $x)) {
++            $m['total'] = (float) $x[1];
++        }
++        if (preg_match('/\bdate\s*[:\-]\s*([^\n]+?)\s*$/im', $pre, $x)) {
++            $d = preg_replace('/(\d)(?:st|nd|rd|th)\b/i', '$1', $x[1]);
++            $ts = strtotime(trim($d));
++            if ($ts) {
++                $m['date'] = date('Y-m-d', $ts);
++            }
++        }
++        $f = [];
++        foreach ([['student', '/(full|student)?\s*name\s*:\s*_/i'], ['father', '/father/i'], ['surname', '/surname\s*:/i'], ['section', '/\bsection\s*:\s*_/i'], ['roll', '/roll/i'], ['gr', '/g\.?\s?r\.?\s*(no|number)/i'], ['seat', '/seat/i']] as [$k, $re]) {
++            if (preg_match($re, $pre)) {
++                $f[] = $k;
++            }
++        }
++        if ($f) {
++            $m['fields'] = $f;
++        }
++
++        return $m;
++    }
++
++    private static function parseGroups(string $raw): array
++    {
++        $meta = self::meta($raw);
++        $secMap = ['A' => 'objective', 'B' => 'short', 'C' => 'long'];
++        $groups = [];
++        $items = [];
++        $sec = null;
++        $g = null;     // working group
++        $cur = null;   // working question
++        $curItems = [];
++        $headLines = 0;
++
++        $flushItem = function () use (&$cur, &$curItems) {
++            if ($cur && trim($cur['text']) !== '') {
++                $cur['text'] = trim(preg_replace('/\s+/u', ' ', $cur['text']));
++                $curItems[] = $cur;
++            }
++            $cur = null;
++        };
++        $finishGroup = function () use (&$g, &$groups, &$items, &$curItems, &$sec, &$flushItem, &$cur) {
++            $flushItem();
++            if (! $g) {
++                return;
++            }
++            $head = trim(preg_replace('/\s+/u', ' ', $g['head']));
++            $each = null;
++            $marks = null;
++            if (preg_match_all('/[\(\[]\s*(\d+(?:\.\d+)?)\s*marks?\s*(each)?\s*[\)\]]/i', $head, $mm, PREG_SET_ORDER)) {
++                foreach ($mm as $one) {
++                    if (! empty($one[2])) {
++                        $each = (float) $one[1];
++                    } else {
++                        $marks = (float) $one[1];
++                    }
++                    $head = str_replace($one[0], ' ', $head);
++                }
++            }
++            $words = $g['words'];
++            if (preg_match('/\(([^()]*,[^()]*)\)/u', $head, $wm) && count(PaperLayout::words($wm[1])) >= 3) {
++                $words = $words ?: PaperLayout::words($wm[1]);
++                $head = str_replace($wm[0], ' ', $head);
++            }
++            $head = trim(preg_replace('/\s+/u', ' ', $head), " \t:.-");
++            $attempt = null;
++            if (preg_match('/\bany\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i', $head, $am)) {
++                $attempt = self::numberOf($am[1]) ?: null;
++            }
++            if ($g['choice'] && ! $attempt) {
++                $attempt = 1;
++            }
++            $hasMcq = collect($curItems)->contains(fn ($i) => count($i['options']) >= 2);
++            $blob = $head.' '.implode(' ', array_column($curItems, 'text'));
++            $type = $hasMcq ? 'mcq'
++                : (preg_match('/fill\s*in|blanks?\b/i', $head) ? 'fill_blank'
++                : (preg_match('/true\s*(?:or|\/|and|&)?\s*false/i', $head) ? 'true_false'
++                : (preg_match('/essay|application|letter|dialogue|paragraph|story|\blong\b|in detail|detailed/i', $blob) ? 'long' : 'short')));
++            $gi = count($groups);
++            $n = count($curItems);
++            $given = collect($curItems)->filter(fn ($i) => $i['marks'] !== null)->count();
++            foreach ($curItems as $ci) {
++                $isMcq = count($ci['options']) >= 2;
++                $t = $isMcq ? 'mcq' : ($type === 'mcq' ? 'short' : $type);
++                $m = $ci['marks'];
++                if ($m === null) {
++                    $m = $each ?? ($marks ? $marks / max(1, $attempt ?: $n) : (float) self::MARKS[$t]);
++                }
++                $items[] = ['type' => $t, 'text' => $ci['text'], 'options' => $isMcq ? array_values($ci['options']) : null, 'marks' => (float) $m, 'group' => $gi];
++            }
++            $groups[] = [
++                'key' => 'g'.($gi + 1), 'section' => $g['section'] ?? PaperLayout::sectionOfType($type), 'type' => $type, 'heading' => $head,
++                'instruction' => '', 'passage' => trim(preg_replace('/[ \t]+/u', ' ', $g['passage']), " \t\n\"'“”‘’"),
++                'words' => $words, 'attempt' => $attempt, 'choice' => (bool) $g['choice'], 'marks' => $marks, 'lines' => $g['lines'],
++            ];
++            $curItems = [];
++            $g = null;
++        };
++
++        foreach (preg_split('/\R/u', $raw) as $line) {
++            $line = trim(preg_replace('/\s+/u', ' ', $line));
++            if ($line === '' || preg_match('/^[_\-\.=\s]{4,}$/u', $line)) {
++                continue;
++            }
++            if (preg_match('/^section\s+([A-D])\s*[:\-\.]\s*(.*)$/iu', $line, $m)) {
++                $finishGroup();
++                $sec = $secMap[strtoupper($m[1])];
++                if (preg_match('/\b(CRQs?|ERQs?)\b|constructed|extended/i', $m[2])) {
++                    $meta['scheme'] = 'board';
++                }
++                continue;
++            }
++            if (preg_match('/^Q(?:uestion)?\.?\s*(\d{1,2})\s*[:\.\)\-]\s*(.*)$/iu', $line, $m)) {
++                $finishGroup();
++                $g = ['head' => $m[2], 'passage' => '', 'words' => [], 'choice' => false, 'lines' => 0, 'section' => $sec];
++                $headLines = 0;
++                continue;
++            }
++            if (! $g) {
++                continue;
++            }
++            $isItemStart = preg_match('/^(?:\d{1,2}[\.\)]|words?\s*[:\-]|OR$)/iu', $line);
++            if (! self::headerComplete($g['head']) && ! $curItems && ! $cur && ! $isItemStart && $headLines < 2) {
++                $g['head'] .= ' '.$line;
++                $headLines++;
++
++                continue;
++            }
++            if (preg_match('/^words?\s*[:\-]\s*(.+)$/iu', $line, $m)) {
++                $g['words'] = PaperLayout::words($m[1]);
++
++                continue;
++            }
++            if (preg_match('/^OR$/iu', $line)) {
++                $g['choice'] = true;
++
++                continue;
++            }
++            // several numbered topics on one line: "1. My School 2. Pollution 3. My Introduction"
++            if (preg_match('/^\d/u', $line) && preg_match_all('/(?:^|\s)\d{1,2}[\.\)]\s+\S/u', $line) >= 2 && ! ($cur && $cur['options'])) {
++                $flushItem();
++                foreach (preg_split('/(?:^|\s)\d{1,2}[\.\)]\s+/u', $line, -1, PREG_SPLIT_NO_EMPTY) as $topic) {
++                    $curItems[] = ['text' => trim($topic), 'options' => [], 'marks' => null];
++                }
++
++                continue;
++            }
++            if (preg_match('/^(?:\d{1,2}[\.\)]|(?:ii|iii|iv|vi{0,3}|ix|x)[\.\)])\s*(.*)$/iu', $line, $m) && ! preg_match('/^[a-dA-D][\.\)]/u', $line)) {
++                $flushItem();
++                if (trim($m[1]) === '') {
++                    $g['lines']++;
++
++                    continue;
++                }
++                $cur = ['text' => $m[1], 'options' => [], 'marks' => null];
++                if (preg_match('/[\(\[]\s*(\d+(?:\.\d+)?)\s*marks?\s*[\)\]]/i', $cur['text'], $mk)) {
++                    $cur['marks'] = (float) $mk[1];
++                    $cur['text'] = str_replace($mk[0], ' ', $cur['text']);
++                }
++
++                continue;
++            }
++            // A. ... OR B. ...: lettered choices (capital letters, when the instruction says "attempt / any")
++            if (preg_match('/^([A-D])[\.\)]\s+(.+)$/u', $line, $m) && ($g['choice'] || preg_match('/attempt|\bany\b/i', $g['head'])) && ! ($cur && $cur['options'])) {
++                $flushItem();
++                $g['choice'] = true;
++                $cur = ['text' => $m[2], 'options' => [], 'marks' => null];
++
++                continue;
++            }
++            if ($cur && preg_match_all('/(?:^|\s)\(?([a-dA-D])[\)\.]\s/u', ' '.$line.' ', $mm) >= 2 && preg_match('/^\(?[a-dA-D][\)\.]\s/u', $line)) {
++                foreach (preg_split('/(?:^|\s)\(?[a-dA-D][\)\.]\s+/u', $line, -1, PREG_SPLIT_NO_EMPTY) as $p) {
++                    $cur['options'][] = trim($p);
++                }
++
++                continue;
++            }
++            if ($cur && preg_match('/^\(?([a-dA-D])[\)\.\:]\s*(.+)$/u', $line, $m)) {
++                $cur['options'][] = trim($m[2]);
++
++                continue;
++            }
++            if ($cur && ! $cur['options']) {
++                $cur['text'] .= ' '.$line;
++            } elseif (! $cur && ! $curItems) {
++                $g['passage'] .= ($g['passage'] === '' ? '' : ' ').$line;
++            }
++        }
++        $finishGroup();
++
++        return ['items' => $items, 'groups' => $groups, 'meta' => $meta, 'errors' => ($items || $groups) ? [] : ['Is paper mein se sawal nahi pehchane.']];
++    }
++
++    /** Old flat parser: questions under section headings, no Q1/Q2 groups. */
++    private static function parseFlat(string $raw): array
+     {
+         $items = [];
+         $cur = null;
+@@ -136,6 +381,6 @@ class PastPaperReader
+         }
+         $flush();
+ 
+-        return ['items' => $items, 'errors' => $items ? [] : ['Is paper mein se sawal nahi pehchane. Sawal 1. 2. 3. ke number se likhe hon aur section ke naam (jaise "Short Questions") maujood hon.']];
++        return ['items' => $items, 'groups' => [], 'meta' => [], 'errors' => $items ? [] : ['Is paper mein se sawal nahi pehchane. Sawal 1. 2. 3. ke number se likhe hon aur section ke naam (jaise "Short Questions") maujood hon.']];
+     }
+ }
+diff --git a/database/migrations/2026_12_02_100000_add_groups_to_papers.php b/database/migrations/2026_12_02_100000_add_groups_to_papers.php
+new file mode 100644
+index 0000000..f7eae16
+--- /dev/null
++++ b/database/migrations/2026_12_02_100000_add_groups_to_papers.php
+@@ -0,0 +1,32 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        if (Schema::hasTable('generated_paper_items') && ! Schema::hasColumn('generated_paper_items', 'group_key')) {
++            Schema::table('generated_paper_items', function (Blueprint $table) {
++                $table->string('group_key', 20)->nullable();
++            });
++        }
++        if (Schema::hasTable('paper_formats') && ! Schema::hasColumn('paper_formats', 'layout')) {
++            Schema::table('paper_formats', function (Blueprint $table) {
++                $table->json('layout')->nullable();
++            });
++        }
++    }
++
++    public function down(): void
++    {
++        if (Schema::hasColumn('generated_paper_items', 'group_key')) {
++            Schema::table('generated_paper_items', fn (Blueprint $t) => $t->dropColumn('group_key'));
++        }
++        if (Schema::hasColumn('paper_formats', 'layout')) {
++            Schema::table('paper_formats', fn (Blueprint $t) => $t->dropColumn('layout'));
++        }
++    }
++};
+diff --git a/resources/views/papers/_group-fields.blade.php b/resources/views/papers/_group-fields.blade.php
+new file mode 100644
+index 0000000..cfca923
+--- /dev/null
++++ b/resources/views/papers/_group-fields.blade.php
+@@ -0,0 +1,14 @@
++@php $w = is_array($g['words'] ?? null) ? implode(', ', $g['words']) : ($g['words'] ?? ''); @endphp
++<label>Sawal ka unwan / hidayat (jaise "Fill in the blanks using the words in the box")</label>
++<textarea name="heading" rows="2" dir="auto">{{ $g['heading'] ?? '' }}</textarea>
++<label>Extra hidayat (optional)</label><input type="text" name="instruction" dir="auto" value="{{ $g['instruction'] ?? '' }}">
++<label>Passage (parha hua matn, optional)</label><textarea name="passage" rows="3" dir="auto">{{ $g['passage'] ?? '' }}</textarea>
++<label>Word box (comma se alag, optional)</label><input type="text" name="words" dir="auto" value="{{ $w }}">
++<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
++    <div><label>Kitne hal karen (any N)</label><input type="text" name="attempt" value="{{ $g['attempt'] ?? '' }}" placeholder="khali = sab"></div>
++    <div><label>Group ke marks</label><input type="text" name="marks" value="{{ ! empty($g['marks']) ? \App\Support\PaperLayout::fmt($g['marks']) : '' }}" placeholder="khali = jod"></div>
++    <div><label>Khali numbered lines</label><input type="text" name="lines" value="{{ $g['lines'] ?? 0 }}"></div>
++</div>
++<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="choice" value="1" @checked(! empty($g['choice'])) style="width:auto"> A / B (OR) ka intekhab: sawalon ke beech "OR" likhen</label>
++<label>Section</label>
++<select name="section" style="width:auto;padding:5px">@foreach(['objective' => 'Section A', 'short' => 'Section B', 'long' => 'Section C'] as $k => $l)<option value="{{ $k }}" @selected(($g['section'] ?? 'short') === $k)>{{ $l }}</option>@endforeach</select>
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index d425e51..f7d0b97 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -9,10 +9,14 @@
+         $ltr = $paper->direction !== 'rtl';
+         $lay = (array) ($paper->layout ?? []);
+         $start = $ltr ? 'left' : 'right';
++        $fmt = fn ($n) => \App\Support\PaperLayout::fmt($n);
++        $groupOpts = collect($built['sections'])->flatMap(fn ($sec) => $sec['blocks'])->filter(fn ($b) => ! $b['auto'])
++            ->map(fn ($b) => ['key' => $b['key'], 'label' => $L['q'].$b['no'].' - '.\Illuminate\Support\Str::limit($b['heading'] ?: 'group', 40)])->values();
+     @endphp
+     <style>
+         @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
+-        @page { size: A4 portrait; margin: 10mm 12mm; }
++        @page { size: A4 portrait; margin: 10mm 12mm 15mm;
++            @bottom-center { content: "{{ $L['page'] }} " counter(page) " {{ $L['of'] }} " counter(pages); font-size: 9pt; color: #444; font-family: {!! $ltr ? "'Times New Roman', serif" : "'CustomSindhi', serif" !!}; } }
+         :root { --fs: 1; }
+         * { box-sizing: border-box; }
+         body {
+@@ -42,6 +46,14 @@
+         .sec { display: flex; justify-content: space-between; gap: 10px; font-weight: bold; border-bottom: 1.5px solid #111; margin: 10px 0 4px; font-size: 1.05em; line-height: 1.6; break-after: avoid; page-break-after: avoid; }
+         .sec-note { font-size: .9em; margin: 0 0 3px; font-style: italic; line-height: 1.5; }
+         .grp { display: flex; justify-content: space-between; gap: 10px; font-weight: bold; margin: 6px 0 3px; font-size: 1em; line-height: 1.5; break-after: avoid; page-break-after: avoid; }
++        .banner { display: block; text-align: center; font-weight: bold; font-size: 1.15em; letter-spacing: .04em; margin-bottom: 2px; }
++        .gins { font-size: .92em; font-style: italic; margin: 0 0 3px; line-height: 1.5; }
++        .passage { border: 1px solid #888; border-radius: 3px; padding: 5px 8px; margin: 3px 0 5px; font-size: .96em; line-height: 1.55; text-align: justify; break-inside: avoid; page-break-inside: avoid; }
++        .wbox { border: 1.2px solid #111; padding: 3px 8px; margin: 3px 0 5px; text-align: center; font-weight: 600; line-height: 1.6; break-inside: avoid; page-break-inside: avoid; }
++        .or-row { text-align: center; font-weight: bold; margin: 2px 0 4px; }
++        .al { margin-top: 2px; } .al-line { border-bottom: 1px solid #777; height: 1.75em; }
++        .nl { display: flex; align-items: flex-end; gap: 5px; height: 1.9em; margin-bottom: 2px; } .nl .ln { flex: 1; border-bottom: 1px solid #777; height: 1.2em; }
++        .g-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; margin: 2px 0 6px; font-size: 13px; }
+         .q-item { margin: 0 0 5px; break-inside: avoid; page-break-inside: avoid; }
+         .q-text { font-weight: 600; line-height: 1.5; }
+         .q-text .m { font-weight: normal; font-size: .85em; }
+@@ -85,6 +97,17 @@
+                 <div><label>Zaban</label><select name="medium">@foreach(['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'] as $k => $v)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $v }}</option>@endforeach</select></div>
+                 <div><label>Total marks (khali = sawalon ka jod)</label><input type="number" step="0.5" name="total_marks" value="{{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}"></div>
+             </div>
++            <div class="row">
++                <div><label>Section ke naam</label><select name="scheme"><option value="classic" @selected(($lay['scheme'] ?? 'classic') === 'classic')>Objective / Short / Long</option><option value="board" @selected(($lay['scheme'] ?? '') === 'board')>MCQs / CRQs / ERQs (board style)</option></select></div>
++                <div><label>Paper ka banner (upar bara naam, jaise MONTHLY TEST OCTOBER 2026)</label><input type="text" name="banner" dir="auto" value="{{ $lay['banner'] ?? '' }}"></div>
++            </div>
++            <label>Header mein kaun se khane chhapen</label>
++            <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">
++                @php $on = \App\Support\PaperLayout::fields($lay); @endphp
++                @foreach(\App\Support\PaperLayout::FIELDS as $fk => $fl)<label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="fields[]" value="{{ $fk }}" @checked(in_array($fk, $on, true))> {{ $fl }}</label>@endforeach
++                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="long_date" value="1" @checked(! empty($lay['long_date']))> Lambi tareekh (Monday, 19 October 2026)</label>
++                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="answer_lines" value="1" @checked(! empty($lay['answer_lines']))> Short/Long ke neeche marks ke hisab se jawab ki lines</label>
++            </div>
+             <label>Hidayat (instructions)</label><textarea name="instructions" rows="2" dir="auto">{{ $paper->instructions }}</textarea>
+             @foreach(['objective' => 'Section A (objective)', 'short' => 'Section B (short)', 'long' => 'Section C (long)'] as $k => $lab)
+                 <div class="row">
+@@ -101,8 +124,16 @@
+         </form>
+     </details>
+ 
++    @if(! empty($built['warnings']))
++        <div class="no-print flash" style="background:#fef3c7;border:1px solid #d97706;max-width:760px">
++            <b>Marks ka hisab:</b>
++            @foreach($built['warnings'] as $w)<div>&bull; {{ $w }}</div>@endforeach
++        </div>
++    @endif
++
+     <div id="sheet">
+         <div class="paper-header">
++            @if(! empty($lay['banner']))<span class="banner">{{ $lay['banner'] }}</span>@endif
+             <span class="school-title">{{ $L['school'] }}</span>
+             <span class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
+             <div class="meta-grid">
+@@ -111,54 +142,49 @@
+                 <div><strong>{{ $L['time'] }}:</strong> {{ $paper->duration }}</div>
+                 <div><strong>{{ $L['total'] }}:</strong> {{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}</div>
+                 @if($paper->exam_date)
+-                    <div><strong>{{ $L['date'] }}:</strong> {{ $paper->exam_date->format('d-m-Y') }}</div>
++                    <div><strong>{{ $L['date'] }}:</strong> {{ ! empty($lay['long_date']) ? $paper->exam_date->format('l, d F Y') : $paper->exam_date->format('d-m-Y') }}</div>
+                 @endif
+             </div>
+-            <div class="stu-row">
+-                <div class="stu-f"><strong>{{ $L['student'] }}:</strong><span class="ln"></span></div>
+-                <div class="stu-f"><strong>{{ $L['father'] }}:</strong><span class="ln"></span></div>
+-            </div>
+-            <div class="stu-row">
+-                <div class="stu-f"><strong>{{ $L['section'] }}:</strong><span class="ln"></span></div>
+-                <div class="stu-f"><strong>{{ $L['gr'] }}:</strong><span class="ln"></span></div>
+-                <div class="stu-f"><strong>{{ $L['seat'] }}:</strong><span class="ln"></span></div>
+-            </div>
++            @php $flds = \App\Support\PaperLayout::fields($lay); $rows = array_merge([array_slice($flds, 0, 2)], array_chunk(array_slice($flds, 2), 3)); @endphp
++            @foreach($rows as $row)
++                @if($row)
++                <div class="stu-row">
++                    @foreach($row as $f)<div class="stu-f"><strong>{{ $L[$f] }}:</strong><span class="ln"></span></div>@endforeach
++                </div>
++                @endif
++            @endforeach
+             @if($paper->instructions)
+                 <div class="instr"><strong>{{ $L['instructions'] }}:</strong> {{ $paper->instructions }}</div>
+             @endif
+         </div>
+ 
+-        @php
+-            $titles = $L['titles'];
+-            $groups = $paper->items->filter(fn ($i) => $i->question)->groupBy(fn ($i) => $i->question->type);
+-            $optLetter = fn ($k) => $L['opt'][ord(strtolower((string) $k)) - 97] ?? strtoupper((string) $k);
+-            $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
+-            $secNo = 0;
+-            $qNo = 0;
+-        @endphp
+-        @foreach(\App\Support\PaperLabels::SECTIONS as $secKey => $types)
+-            @php
+-                $present = collect($types)->filter(fn ($t) => $groups->has($t))->values();
+-                if ($present->isEmpty()) { continue; }
+-                $secMarks = $present->sum(fn ($t) => $groups[$t]->sum(fn ($i) => (float) $i->marks));
+-                $secTitle = $lay['titles'][$secKey] ?? ($secKey === 'objective' ? $L['objective'] : $titles[$secKey]);
+-            @endphp
++        @php $optLetter = fn ($k) => $L['opt'][ord(strtolower((string) $k)) - 97] ?? strtoupper((string) $k); $secNo = 0; @endphp
++        @foreach($built['sections'] as $secKey => $sec)
+             <div class="sec">
+-                <span>{{ $L['part'] }} {{ $L['letters'][$secNo] ?? $secNo + 1 }} &mdash; {{ $secTitle }}</span>
+-                <span dir="ltr">{{ $fmt($secMarks) }} {{ (float) $secMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
++                <span>{{ $L['part'] }} {{ $L['letters'][$secNo] ?? $secNo + 1 }} &mdash; {{ $sec['title'] }}</span>
++                <span dir="ltr">{{ $fmt($sec['marks']) }} {{ (float) $sec['marks'] === 1.0 ? $L['mark'] : $L['marks'] }}</span>
+             </div>
+             @if(! empty($lay['notes'][$secKey]))<div class="sec-note">{{ $lay['notes'][$secKey] }}</div>@endif
+             @php $secNo++; @endphp
+-            @foreach($present as $type)
+-                @php $rows = $groups[$type]->values(); $gMarks = $rows->sum(fn ($i) => (float) $i->marks); $qNo++; @endphp
++            @foreach($sec['blocks'] as $b)
++                @php
++                    $hide = $b['each'] !== null || (int) ($b['attempt'] ?? 0) > 0 || $b['choice'];
++                    $head = $b['heading'];
++                    if ((int) $b['attempt'] > 0 && ! preg_match('/\bany\b|attempt/i', $head)) { $head .= ' ('.($b['choice'] ? 'Attempt ANY ONE' : 'Attempt any '.$b['attempt']).')'; }
++                    $mk = $b['each'] !== null ? '('.$fmt($b['each']).' '.$L['marks'].' '.$L['each'].')' : '['.$fmt($b['counted']).' '.((float) $b['counted'] === 1.0 ? $L['mark'] : $L['marks']).']';
++                @endphp
+                 <div class="grp">
+-                    <span>{{ $L['q'] }}{{ $qNo }} &mdash; {{ $titles[$type] }}</span>
+-                    <span dir="ltr" style="font-weight:normal">{{ $fmt($gMarks) }} {{ (float) $gMarks === 1.0 ? $L['mark'] : $L['marks'] }}</span>
++                    <span>{{ $L['q'] }}{{ $b['no'] }}: {{ $head }}</span>
++                    <span dir="ltr" style="font-weight:normal;white-space:nowrap">{{ $mk }}</span>
+                 </div>
+-                @foreach($rows as $n => $item)
+-                    @php $q = $item->question; @endphp
++                @if(filled($b['instruction']))<div class="gins">{{ $b['instruction'] }}</div>@endif
++                @if(filled($b['passage']))<div class="passage" dir="auto">{{ $b['passage'] }}</div>@endif
++                @if(! empty($b['words']))<div class="wbox" dir="auto">{{ implode('   ·   ', $b['words']) }}</div>@endif
++                @foreach($b['items'] as $n => $item)
++                    @php $q = $item->question; $isLines = ! empty($lay['answer_lines']) && in_array($q->type, ['short', 'long'], true); @endphp
++                    @if($b['choice'] && $n > 0)<div class="or-row">{{ $L['or'] }}</div>@endif
+                     <div class="q-item">
+-                        <div class="q-text">{{ $n + 1 }}. {{ $q->question_text }} <span class="m">({{ $fmt($item->marks) }})</span></div>
++                        <div class="q-text">{{ $b['choice'] ? chr(65 + $n) : $n + 1 }}. {{ $q->question_text }} @unless($hide)<span class="m">({{ $fmt($item->marks) }} {{ (float) $item->marks === 1.0 ? $L['mark'] : $L['marks'] }})</span>@endunless</div>
+                         @if($q->type === 'mcq' && is_array($q->options))
+                             <div class="opts">
+                                 @foreach($q->options as $key => $val)
+@@ -166,6 +192,9 @@
+                                 @endforeach
+                             </div>
+                         @endif
++                        @if($isLines)
++                            <div class="al">@for($k = 0; $k < max(1, min(8, (int) round((float) $item->marks))); $k++)<div class="al-line"></div>@endfor</div>
++                        @endif
+                         @if($showKey && $q->correct_answer)
+                             <div class="ans-key">{{ $L['answer'] }}: {{ ($q->type === 'mcq' && preg_match('/^[a-dA-D]$/', (string) $q->correct_answer)) ? $optLetter($q->correct_answer) : $q->correct_answer }}</div>
+                         @endif
+@@ -179,8 +208,10 @@
+                                 <summary class="btn" style="display:inline-block">Edit</summary>
+                                 <form method="POST" action="{{ route('papers.items.update', [$paper->id, $item->id]) }}" class="q-edit">
+                                     @csrf @method('PUT')
+-                                    <label>Qisam (section isi se tay hota hai)</label>
++                                    <label>Qisam</label>
+                                     <select name="type" style="width:auto;padding:5px">@foreach(\App\Support\PaperFormats::TYPES as $tk => $tl)<option value="{{ $tk }}" @selected($q->type === $tk)>{{ $tl }}</option>@endforeach</select>
++                                    <label>Kis group (Q) mein</label>
++                                    <select name="group_key" style="width:auto;padding:5px"><option value="">Khud-ba-khud (qisam ke hisab se)</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}" @selected($item->group_key === $go['key'])>{{ $go['label'] }}</option>@endforeach</select>
+                                     <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
+                                     <label>MCQ ho to options (warna khali chhor den)</label>
+                                     @foreach(['a', 'b', 'c', 'd'] as $k)
+@@ -194,6 +225,25 @@
+                         </div>
+                     </div>
+                 @endforeach
++                @for($k = 1; $k <= (int) $b['lines']; $k++)
++                    <div class="nl"><span>{{ $k }}.</span><span class="ln"></span></div>
++                @endfor
++                @if(! $b['auto'])
++                    <div class="no-print g-tools">
++                        <form method="POST" action="{{ route('papers.groups.move', [$paper->id, $b['key']]) }}" style="margin:0;display:flex;gap:3px">@csrf
++                            <button type="submit" name="dir" value="up" class="btn" title="Group upar">&uarr; Q</button><button type="submit" name="dir" value="down" class="btn" title="Group neeche">&darr; Q</button>
++                        </form>
++                        <details>
++                            <summary class="btn" style="display:inline-block">Q{{ $b['no'] }} edit</summary>
++                            <form method="POST" action="{{ route('papers.groups.update', [$paper->id, $b['key']]) }}" class="q-edit">
++                                @csrf @method('PUT')
++                                @include('papers._group-fields', ['g' => $b])
++                                <div style="margin-top:6px"><button type="submit" class="btn">Group save karen</button></div>
++                            </form>
++                            <form method="POST" action="{{ route('papers.groups.destroy', [$paper->id, $b['key']]) }}" style="margin-top:6px" onsubmit="return confirm('Ye group hata den? (sawal paper mein rahenge)')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Group hatayen</button></form>
++                        </details>
++                    </div>
++                @endif
+             @endforeach
+         @endforeach
+     </div>
+@@ -203,8 +253,17 @@
+             @csrf
+             <b>Bank se sawal shamil karen:</b>
+             <select name="type" style="padding:6px;width:auto">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
++            <select name="group_key" style="padding:6px;width:auto"><option value="">Khud-ba-khud</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select>
+             <button type="submit" class="btn">+ Add</button>
+         </form>
++        <details style="margin-top:10px">
++            <summary style="cursor:pointer;font-weight:700">+ Naya group (Q): passage, word box, "any ONE", lines</summary>
++            <form method="POST" action="{{ route('papers.groups.store', $paper->id) }}" class="q-edit" style="width:100%">
++                @csrf
++                @include('papers._group-fields', ['g' => ['section' => 'short', 'heading' => '', 'instruction' => '', 'passage' => '', 'words' => [], 'attempt' => null, 'marks' => null, 'lines' => 0, 'choice' => false]])
++                <div style="margin-top:6px"><button type="submit" class="btn">Group banayen</button></div>
++            </form>
++        </details>
+         <details style="margin-top:10px">
+             <summary style="cursor:pointer;font-weight:700">+ Apna naya sawal likh kar shamil karen</summary>
+             <form method="POST" action="{{ route('papers.items.own', $paper->id) }}">
+@@ -212,6 +271,7 @@
+                 <div class="row">
+                     <div><label>Qisam</label><select name="type">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></div>
+                     <div><label>Marks</label><input type="text" name="marks" value="1"></div>
++                    <div><label>Group</label><select name="group_key"><option value="">Khud-ba-khud</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select></div>
+                 </div>
+                 <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required></textarea>
+                 <div class="row">
+@@ -226,7 +286,7 @@
+     <script>
+         // Keep the printout on A4 and within 4 pages: shrink the text a little if the paper is longer.
+         (function () {
+-            var MAX_PAGES = 4, PAGE_H = (297 - 20) * 96 / 25.4, W_MM = 186, root = document.documentElement;
++            var MAX_PAGES = 4, PAGE_H = (297 - 25) * 96 / 25.4, W_MM = 186, root = document.documentElement;
+             function pages() {
+                 var s = document.getElementById('sheet');
+                 var m = s.cloneNode(true);
+diff --git a/routes/web.php b/routes/web.php
+index 07bc2e2..fc88938 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -299,6 +299,10 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::post('/papers/{paper}/items/{item}/swap', [$pg, 'swapItem'])->whereNumber(['paper', 'item'])->name('papers.items.swap');
+     Route::put('/papers/{paper}/items/{item}', [$pg, 'updateItem'])->whereNumber(['paper', 'item'])->name('papers.items.update');
+     Route::delete('/papers/{paper}/items/{item}', [$pg, 'removeItem'])->whereNumber(['paper', 'item'])->name('papers.items.destroy');
++    Route::post('/papers/{paper}/groups', [$pg, 'storeGroup'])->whereNumber('paper')->name('papers.groups.store');
++    Route::put('/papers/{paper}/groups/{key}', [$pg, 'updateGroup'])->whereNumber('paper')->name('papers.groups.update');
++    Route::delete('/papers/{paper}/groups/{key}', [$pg, 'destroyGroup'])->whereNumber('paper')->name('papers.groups.destroy');
++    Route::post('/papers/{paper}/groups/{key}/move', [$pg, 'moveGroup'])->whereNumber('paper')->name('papers.groups.move');
+     Route::get('/papers/{paper}/print', [$pg, 'printView'])->whereNumber('paper')->name('papers.print');
+ 
+     // Not under /results: that address belongs to the public result page.
+diff --git a/tests/Feature/PaperGroupsTest.php b/tests/Feature/PaperGroupsTest.php
+new file mode 100644
+index 0000000..7d83f35
+--- /dev/null
++++ b/tests/Feature/PaperGroupsTest.php
+@@ -0,0 +1,204 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\GeneratedPaper;
++use App\Models\PaperFormat;
++use App\Models\User;
++use App\Support\PastPaperReader;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++/** The Monthly Test (Word paper, Q1-Q7: MCQs, passage, word box, "any FOUR", A OR B, dialogue) is the model paper. */
++class PaperGroupsTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function text(): string
++    {
++        return file_get_contents(base_path('tests/fixtures/monthly_test_oct.txt'));
++    }
++
++    private function teacher(): User
++    {
++        static $n = 0;
++
++        return User::factory()->create(['role' => 'teacher', 'email' => 'grp'.(++$n).'@example.com']);
++    }
++
++    private function paper(User $t, array $extra = []): GeneratedPaper
++    {
++        $this->actingAs($t)->post('/papers/past-paper', ['class_name' => 'VII', 'subject' => 'English', 'text' => $this->text(), 'format_name' => 'Monthly'])->assertSessionHas('success');
++        $this->actingAs($t)->post('/papers/quick', ['reference' => PaperFormat::first()->id] + $extra)->assertRedirect();
++
++        return GeneratedPaper::with('items.question')->orderBy('id')->first();
++    }
++
++    private function sheet(User $t, GeneratedPaper $p): string
++    {
++        $full = $this->actingAs($t)->get("/papers/{$p->id}/print")->assertOk()->getContent();
++
++        return substr($full, strpos($full, 'id="sheet"'));
++    }
++
++    public function test_reader_finds_groups_passage_word_box_and_choices(): void
++    {
++        $r = PastPaperReader::parse($this->text());
++        $this->assertCount(7, $r['groups']);
++        $this->assertSame(24, count($r['items']));
++        $this->assertSame('board', $r['meta']['scheme']);
++        $this->assertSame(100.0, $r['meta']['total']);
++        $this->assertSame('MONTHLY TEST OCTOBER 2026', $r['meta']['title']);
++        $this->assertStringContainsString('Ali jumped out of his bed', $r['groups'][1]['passage']);
++        $this->assertSame(15.0, $r['groups'][1]['marks']);
++        $this->assertSame(['mine', 'yours', 'his', 'hers', 'ours', 'theirs', 'its'], $r['groups'][2]['words']);
++        $this->assertSame(4, $r['groups'][3]['attempt']);
++        $this->assertSame(4, $r['groups'][3]['lines']);
++        $this->assertSame(1, $r['groups'][4]['attempt']);
++        $this->assertTrue($r['groups'][5]['choice']);
++        $this->assertSame(0, collect($r['items'])->where('group', 6)->count());
++        $this->assertSame('45 Minutes', PastPaperReader::duration($this->text()));
++        // plain "1. 2. 3." papers still read the old way
++        $this->assertSame([], PastPaperReader::parse("Q.1 Choose.\n1. Cap?\na) A\nb) B\nQ.2 Fill in the blanks.\n1. W ___\n")['groups']);
++    }
++
++    public function test_runs_together_paragraphs_are_split(): void
++    {
++        $r = PastPaperReader::parse("Q4: Write a note. (10 Marks)[40 Marks]Q5: Write a letter. (15 Marks)\nQ6: Define. (5 Marks)");
++        $this->assertCount(3, $r['groups']);
++        $this->assertSame(15.0, $r['groups'][1]['marks']);
++    }
++
++    public function test_word_paper_prints_like_the_original_and_totals_100(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $this->assertSame(100.0, (float) $p->total_marks);
++        $h = $this->sheet($t, $p);
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('MONTHLY TEST OCTOBER 2026');
++        $this->assertStringContainsString('Multiple Choice Questions (MCQs)', $h);
++        $this->assertStringContainsString('Constructed Response Questions (CRQs)', $h);
++        $this->assertStringContainsString('Extended Response Questions (ERQs)', $h);
++        $this->assertStringContainsString('20 marks', $h);
++        $this->assertSame(1, substr_count($h, '(2 marks Each)'));
++        $this->assertStringContainsString('class="passage"', $h);
++        $this->assertStringContainsString('mine   ·   yours', $h);
++        $this->assertSame(1, substr_count($h, 'class="or-row"'));
++        $this->assertSame(4, substr_count($h, 'class="nl"'));
++        $this->assertStringContainsString('Surname', $h);
++        $this->assertStringContainsString('Q.7: Write a short dialogue', $h);
++        // no per-question marks on the MCQs, but 3/4/4/4 shown in the passage group
++        $this->assertStringNotContainsString('(2 marks)', $h);
++        $this->assertStringContainsString('(4 marks)', $h);
++        $this->assertStringNotContainsString('Marks ka hisab', $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent());
++    }
++
++    public function test_page_x_of_y_and_long_date_and_header_fields(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $full = $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent();
++        $this->assertStringContainsString('counter(page)', $full);
++        $this->assertStringContainsString('counter(pages)', $full);
++
++        $this->actingAs($t)->put("/papers/{$p->id}", [
++            'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VII', 'subject' => 'English', 'duration' => '45 Minutes', 'medium' => 'english',
++            'exam_date' => '2026-10-19', 'long_date' => 1, 'scheme' => 'classic', 'fields' => ['student', 'roll'], 'banner' => 'MID TEST',
++        ])->assertRedirect();
++        $full = $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent();
++        $this->assertStringContainsString('Monday, 19 October 2026', $full);
++        $this->assertStringContainsString('Roll No.', substr($full, strpos($full, 'id="sheet"')));
++        $this->assertStringContainsString('MID TEST', $full);
++        $h = substr($full, strpos($full, 'id="sheet"'));
++        $this->assertStringNotContainsString("Father's Name", $h);
++        $this->assertStringContainsString('Objective', $h);
++    }
++
++    public function test_total_typed_by_teacher_is_checked_against_the_questions(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $this->actingAs($t)->put("/papers/{$p->id}", [
++            'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VII', 'subject' => 'English', 'duration' => '45 Minutes', 'medium' => 'english', 'total_marks' => 80,
++        ])->assertRedirect();
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Marks ka hisab')->assertSee('100');
++        $this->assertSame(80.0, (float) $p->fresh()->total_marks);
++
++        $this->actingAs($t)->put("/papers/{$p->id}", [
++            'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VII', 'subject' => 'English', 'duration' => '45 Minutes', 'medium' => 'english', 'total_marks' => '',
++        ]);
++        $this->assertSame(100.0, (float) $p->fresh()->total_marks);
++    }
++
++    public function test_group_marks_mismatch_is_flagged(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $item = $p->items->first(fn ($i) => $i->group_key === 'g2');
++        $this->actingAs($t)->put("/papers/{$p->id}/items/{$item->id}", ['question_text' => $item->question->question_text, 'marks' => 5, 'type' => 'short'])->assertRedirect();
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Q.2: heading mein 15 marks');
++    }
++
++    public function test_sets_keep_passage_and_shuffle_word_box(): void
++    {
++        $t = $this->teacher();
++        $this->paper($t, ['sets' => 2]);
++        $a = GeneratedPaper::orderBy('id')->first();
++        $b = GeneratedPaper::orderBy('id')->skip(1)->first();
++        $this->assertSame($a->layout['groups'][1]['passage'], $b->layout['groups'][1]['passage']);
++        $this->assertEqualsCanonicalizing($a->layout['groups'][2]['words'], $b->layout['groups'][2]['words']);
++        $this->assertSame(100.0, (float) $b->total_marks);
++        $this->assertSame($a->items()->count(), $b->items()->count());
++        // set A is the old paper's order, questions stay in their own group
++        $ga = $a->items->groupBy('group_key')->map->count();
++        $gb = $b->items->groupBy('group_key')->map->count();
++        $this->assertEquals($ga->all(), $gb->all());
++    }
++
++    public function test_group_tools_and_answer_lines(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $this->actingAs($t)->post("/papers/{$p->id}/groups", ['section' => 'short', 'heading' => 'Read and answer', 'passage' => 'A cat sat.', 'words' => 'cat, mat', 'attempt' => 2, 'marks' => 6, 'lines' => 2])->assertRedirect();
++        $p->refresh();
++        $this->assertSame('g8', last($p->layout['groups'])['key']);
++        // the old paper's printed total (100) is kept, and the page warns that the questions now add up to 106
++        $this->assertSame(100.0, (float) $p->total_marks);
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Marks ka hisab')->assertSee('106');
++        $h = $this->sheet($t, $p);
++        $this->assertStringContainsString('Read and answer (Attempt any 2)', $h);
++        $this->actingAs($t)->post("/papers/{$p->id}/groups/g8/move", ['dir' => 'up'])->assertRedirect();
++        $this->actingAs($t)->put("/papers/{$p->id}/groups/g8", ['section' => 'long', 'heading' => 'Changed', 'marks' => 4])->assertRedirect();
++        $this->assertSame('long', collect($p->fresh()->layout['groups'])->firstWhere('key', 'g8')['section']);
++        $this->actingAs($t)->delete("/papers/{$p->id}/groups/g8")->assertRedirect();
++        $this->assertNull(collect($p->fresh()->layout['groups'])->firstWhere('key', 'g8'));
++
++        $this->actingAs($t)->put("/papers/{$p->id}", [
++            'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VII', 'subject' => 'English', 'duration' => '45 Minutes', 'medium' => 'english', 'answer_lines' => 1,
++        ]);
++        $this->assertGreaterThan(20, substr_count($this->sheet($t, $p), 'class="al-line"'));
++    }
++
++    public function test_moving_a_question_into_another_group(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $item = $p->items->first(fn ($i) => $i->group_key === 'g1');
++        $this->actingAs($t)->put("/papers/{$p->id}/items/{$item->id}", ['question_text' => $item->question->question_text, 'marks' => 2, 'type' => 'mcq', 'options' => ['a' => 'x', 'b' => 'y'], 'group_key' => 'g3'])->assertRedirect();
++        $this->assertSame('g3', $item->fresh()->group_key);
++    }
++
++    public function test_saved_paper_keeps_groups_in_new_format(): void
++    {
++        $t = $this->teacher();
++        $p = $this->paper($t);
++        $this->actingAs($t)->post("/papers/{$p->id}/format", ['name' => 'Copy of monthly'])->assertRedirect();
++        $f = PaperFormat::where('name', 'Copy of monthly')->first();
++        $this->assertCount(7, $f->layout['groups']);
++        $this->assertTrue($f->hasReference());
++        $this->actingAs($t)->post('/papers/quick', ['reference' => $f->id])->assertRedirect();
++        $n = GeneratedPaper::orderByDesc('id')->first();
++        $this->assertSame(24, $n->items()->count());
++        $this->assertStringContainsString('class="passage"', $this->sheet($t, $n));
++    }
++}
+diff --git a/tests/fixtures/monthly_test_oct.txt b/tests/fixtures/monthly_test_oct.txt
+new file mode 100644
+index 0000000..7685aed
+--- /dev/null
++++ b/tests/fixtures/monthly_test_oct.txt
+@@ -0,0 +1,107 @@
++
++MONTHLY TEST OCTOBER 2026
++GOVERNMENT BOYS LOWER SECONDARY SCHOOL GARHO
++(SEMIS Code: 404030082)
++Class: VII
++
++
++Subject: English 
++
++Date: 19th October 2026
++
++Duration:  45 Minutes 
++
++Total Marks: 100
++
++Full Name: _____________________________________Father’s Name:_________________________________________________
++Surname: ______________________________________ G.R.  No.: ______________________ Seat No.: ______________________
++Section A: Multiple Choice Questions (MCQs) [20 Marks]
++Q1: Choose the correct answer from the given options. (2 Marks Each)
++1. Ali was eager to meet his classmates after the long ________ vacations.
++   a. Winter    b. Summer    c. Spring
++2. Ms. Sana Arif was the teacher for which subject?
++   a. Science    b. English    c. Social Studies
++3. Ms. Sana showed the class some posters on ________.
++   a. Malaria    b. Pollution    c. Sports
++4. What signal did Ms. Sana use when she wanted complete silence in the class?
++   a. Raised her hand    b. Blew a whistle    c. Tapped the desk
++5. To raise awareness about pollution, Ali and his friends distributed ________.
++   a. Books    b. Handbills    c. Sweets
++6. Saleh and Bachal discuss how to start a fight against ________.
++   a. Dengue    b. Typhoid    c. Malaria
++7. They decided to spray kerosene on ________ water to kill mosquitoes.
++   a. Drinking    b. Stagnant    c. River
++8. This is the cat's food. The food is ________.
++   a. its    b. hers    c. his
++9. The teacher gave her the pencil. The pencil was ________.
++    a. mine    b. theirs    c. hers
++10. That house belongs to us. The house is ________.
++    a. ours    b. yours    c. theirs
++Section B: Constructed Response Questions (CRQs) [40 Marks]
++Q2: Read the following passage and answer the questions briefly. (15 Marks)
++"'Eeeeeng! Ali jumped out of his bed at the sound of the alarm clock and excitedly got ready for school. He was eager to meet all his classmates and teachers after the long summer vacations. He was excited about going to his science classes. He enjoyed doing experiments during the science lessons."
++1. Why did Ali jump out of his bed excitedly? (3 Marks)
++
++
++2. Who was he eager to meet after the summer vacations? (4 Marks)
++
++3. Why was he excited about his science classes? (4 Marks)
++
++
++4. What did he enjoy doing during the science lessons? (4 Marks)
++
++
++
++Q3: Fill in the blanks with correct Possessive Pronouns 
++(mine, yours, his, hers, ours, theirs, its). (15 Marks)
++1. Adnan is the owner of the blue car. The car is ________.
++2. I have many pictures. The pictures are all ________.
++3. You received this prize. It is ________.
++4. These goats were given to them. The goats are ________.
++5. I bought this book yesterday. It is ________.
++
++Q4: Make simple sentences using any FOUR of the following words. (10 Marks)
++Words: School, Pollution, Smile, Garbage, Quiet
++1. 
++
++2. 
++
++3. 
++
++4. 
++
++Section C: Extended Response Questions (ERQs) [40 Marks]
++Q5:  Write a short essay (100-150 words) on ANY ONE of the following topics: (15 Marks)
++1. My School       2. Pollution      3. My Introduction 
++
++
++
++
++
++
++
++
++
++Q6: Attempt ANY ONE of the following. (10 Marks)
++A. Write an application to the Head Master of your school requesting three days' sick leave.
++OR
++B. Write a letter to your friend inviting him/her to your birthday party.
++
++
++
++
++
++
++
++
++_____________________________________________________________________________________________________________________
++_____________________________________________________________________________________________________________________
++Q7: Write a short dialogue between two friends discussing how to solve the problem of mosquitoes and Malaria in their area. (15 Marks)
++
++
++
++
++
++
++
++
