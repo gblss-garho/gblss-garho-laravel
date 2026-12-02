@@ -1,0 +1,281 @@
+diff --git a/app/Http/Controllers/TeacherQrScanController.php b/app/Http/Controllers/TeacherQrScanController.php
+index f6dd41d..e02c3dc 100644
+--- a/app/Http/Controllers/TeacherQrScanController.php
++++ b/app/Http/Controllers/TeacherQrScanController.php
+@@ -22,17 +22,20 @@ class TeacherQrScanController extends Controller
+     public function show(Request $request)
+     {
+         $teacher = $request->user()->teacher;
++        $isAdmin = $request->user()->role === 'admin';
+ 
+         return view('teacher.qr-scan', [
+             'teacher' => $teacher,
+-            'canScan' => $teacher && $this->schedule->isWithinSchoolHours(Carbon::now()),
++            'isAdmin' => $isAdmin,
++            'canScan' => ($teacher || $isAdmin) && $this->schedule->isWithinSchoolHours(Carbon::now()),
+         ]);
+     }
+ 
+     public function store(Request $request): JsonResponse
+     {
+         $teacher = $request->user()->teacher;
+-        if (! $teacher) {
++        $isAdmin = $request->user()->role === 'admin';
++        if (! $teacher && ! $isAdmin) {
+             return $this->error('Aapke account se koi teacher record linked nahi hai.', 403);
+         }
+ 
+@@ -58,24 +61,59 @@ class TeacherQrScanController extends Controller
+             return $this->error($student->name.' passed out hai, attendance nahi lag sakti.', 422);
+         }
+         $norm = fn ($c) => mb_strtolower(preg_replace('/\s+/', '', (string) $c));
+-        if (! in_array($norm($student->class), array_map($norm, $teacher->assigned_classes_list), true)) {
++        // Head master / admin can scan any class at the gate; a teacher only her own classes.
++        if (! $isAdmin && ! in_array($norm($student->class), array_map($norm, $teacher->assigned_classes_list), true)) {
+             return $this->error($student->name.' aapki class ka student nahi hai.', 403);
+         }
+ 
+         $record = $this->recordFor($now->toDateString(), $student->class);
+-        [$state, $message] = $this->markPresent($record, $student);
++        [$state, $message, $mark] = $this->markPresent($record, $student);
++
++        // Time and lateness come from the moment of the mark (a QR mark is the arrival time).
++        $at = $mark && $mark->updated_at ? Carbon::parse($mark->updated_at) : $now;
++        $via = $mark?->marked_via ?? 'qr_code';
++        $late = ($state !== 'on_leave' && $via === 'qr_code') ? $this->schedule->lateMinutes($at->copy()) : 0;
++        if ($state === 'already_present') {
++            $message = $student->name.' ki hazri pehle se lagi hui hai ('.($via === 'manual' ? 'manual' : 'QR').', '.$at->format('g:i A').').';
++        }
+ 
+         return response()->json([
+             'status' => $state,
+             'message' => $message,
++            'time' => $at->format('g:i A'),
++            'via' => $via,
++            'late' => $late > 0,
++            'late_minutes' => $late,
+             'student' => [
+                 'name' => $student->name,
++                'father_name' => $student->father_name,
++                'gr_number' => $student->gr_number,
+                 'class' => $student->class,
+                 'section' => $student->section,
++                'photo' => $this->photo($student),
+             ],
+         ]);
+     }
+ 
++    /** Small passport-style photo for the scan card; null when the student has none. */
++    private function photo(Student $s): ?string
++    {
++        $src = trim((string) $s->photo_url);
++        if ($src === '') {
++            return null;
++        }
++        try {
++            $small = \App\Support\PdfPhoto::small($src, 260, false, true);
++        } catch (\Throwable $e) {
++            $small = null;
++        }
++        if ($small) {
++            return $small;
++        }
++
++        return str_starts_with($src, 'data:') ? null : (preg_match('#^(https?:)?/#', $src) ? $src : '/'.$src);
++    }
++
+     /** Find or create the class's attendance record for the day. */
+     private function recordFor(string $date, string $class): AttendanceRecord
+     {
+@@ -100,7 +138,7 @@ class TeacherQrScanController extends Controller
+         }
+     }
+ 
+-    /** @return array{0: string, 1: string} [state, message] */
++    /** @return array{0: string, 1: string, 2: ?AttendanceMark} [state, message, mark] */
+     private function markPresent(AttendanceRecord $record, Student $student): array
+     {
+         $keys = ['attendance_record_id' => $record->id, 'student_id' => $student->id];
+@@ -108,9 +146,9 @@ class TeacherQrScanController extends Controller
+ 
+         if (! $mark) {
+             try {
+-                AttendanceMark::create($keys + ['status' => 'P', 'marked_via' => 'qr_code']);
++                $new = AttendanceMark::create($keys + ['status' => 'P', 'marked_via' => 'qr_code']);
+ 
+-                return ['marked', $student->name.' ki attendance lag gayi.'];
++                return ['marked', $student->name.' ki attendance lag gayi.', $new];
+             } catch (QueryException $e) {
+                 // A concurrent scan inserted the same mark; re-read it below.
+                 $mark = AttendanceMark::where($keys)->first();
+@@ -121,15 +159,15 @@ class TeacherQrScanController extends Controller
+         }
+ 
+         if ($mark->status === 'P') {
+-            return ['already_present', $student->name.' pehle se present hai.'];
++            return ['already_present', $student->name.' pehle se present hai.', $mark];
+         }
+         if ($mark->status === 'L') {
+-            return ['on_leave', $student->name.' leave par hai, attendance change nahi hui.'];
++            return ['on_leave', $student->name.' leave par hai, attendance change nahi hui.', $mark];
+         }
+ 
+         $mark->update(['status' => 'P', 'marked_via' => 'qr_code']);
+ 
+-        return ['marked', $student->name.' ki attendance lag gayi.'];
++        return ['marked', $student->name.' ki attendance lag gayi.', $mark->fresh()];
+     }
+ 
+     private function error(string $message, int $status): JsonResponse
+diff --git a/resources/views/teacher/qr-scan.blade.php b/resources/views/teacher/qr-scan.blade.php
+index 990d9f6..aef11b2 100644
+--- a/resources/views/teacher/qr-scan.blade.php
++++ b/resources/views/teacher/qr-scan.blade.php
+@@ -7,7 +7,7 @@
+     <p class="sd sd-note">شاگرد جي ID ڪارڊ جو QR اسڪين ڪري حاضري لڳايو.</p>
+     <p><a href="{{ route('teacher.dashboard', [], false) }}">Dashboard</a></p>
+ 
+-    @if (! $teacher)
++    @if (! $teacher && ! ($isAdmin ?? false))
+         <p style="color: red;">توهان جو لاگ ان ڪنهن ٽيچر رڪارڊ سان لنڪ ٿيل ناهي. ايڊمن کان پنهنجو AUTH EMAIL فيلڊ سيٽ ڪرايو.</p>
+     @elseif (! $canScan)
+         <p style="color: red;">QR attendance sirf school ke din aur waqt mein ho sakti hai.</p>
+@@ -23,6 +23,12 @@
+                   linear-gradient(#FCD34D,#FCD34D) bottom right / 22px 3px no-repeat, linear-gradient(#FCD34D,#FCD34D) bottom right / 3px 22px no-repeat; }
+             .fs-qr[data-state=scan] .fs-aim, .fs-qr[data-state=ok] .fs-aim, .fs-qr[data-state=fail] .fs-aim { display: none; }
+             .fs-qr .fs-who { font-weight: 700; font-size: 17px; min-height: 22px; margin: 10px 0 0; }
++            .sc-card { display: none; max-width: 420px; margin: 10px auto 0; padding: 10px; border-radius: 16px; background: #fff; border: 2px solid #0F5132; gap: 12px; align-items: center; text-align: left; }
++            .sc-card.on { display: flex; } .sc-card.late { border-color: #DC2626; } .sc-card.already { border-color: #D97706; }
++            .sc-card img, .sc-card .sc-ph { width: 84px; height: 100px; object-fit: cover; object-position: center 20%; border-radius: 10px; background: #E5E7EB; flex: none; display: flex; align-items: center; justify-content: center; font-size: 34px; color: #6B7280; }
++            .sc-card .n { font-weight: 800; font-size: 19px; line-height: 1.2; } .sc-card .c { font-size: 15px; margin-top: 2px; }
++            .sc-tag { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 14px; color: #fff; background: #0F5132; }
++            .sc-tag.late { background: #DC2626; } .sc-tag.already { background: #D97706; } .sc-tag.leave { background: #2563EB; }
+             .qr-more { max-width: 420px; margin: 12px auto; font-size: 14px; }
+             .qr-more input[type=text] { padding: 9px 10px; border: 1px solid #D9D3BD; border-radius: 12px; font: inherit; }
+             .qr-more button { font: inherit; padding: 9px 14px; border: 0; border-radius: 12px; background: #0F5132; color: #fff; }
+@@ -42,6 +48,7 @@
+             </div>
+             <p class="fs-act" id="act" lang="sd" dir="rtl" aria-live="assertive"></p>
+             <p class="fs-who" id="who"></p>
++            <div class="sc-card" id="sc"></div>
+             <p class="fs-msg" id="result" role="status" aria-live="polite">Camera load ho raha hai...</p>
+             <div class="fs-tips"><span>&#9728; Achi roshni</span><span>15-25 cm door</span><span>QR seedha rakhein</span></div>
+         </div>
+@@ -73,8 +80,21 @@
+             const box = document.getElementById('qrfs');
+             const act = document.getElementById('act');
+             const who = document.getElementById('who');
+-            const MIN_PROCESS_MS = 1100, HOLD_MS = 2400;
++            const MIN_PROCESS_MS = 900, HOLD_MS = 4000;
+             const SD = { marked: 'اسڪين مڪمل ٿي وئي', already_present: 'هي شاگرد اڳ ۾ ئي حاضر آهي', error: 'اسڪين ناڪام ٿي', net: 'نيٽ ورڪ جو مسئلو آهي' };
++            const sc = document.getElementById('sc');
++            function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
++            function showCard(data) {
++                const st = data.student || {};
++                const tag = data.status === 'already_present' ? ['already', 'Pehle se hazri lagi hui hai'] : data.status === 'on_leave' ? ['leave', 'Leave par hai'] : ['', 'Hazir (Present)'];
++                const late = data.late ? '<span class="sc-tag late">LATE' + (data.late_minutes ? ' ' + data.late_minutes + ' min' : '') + '</span> ' : '';
++                const pic = st.photo ? '<img src="' + esc(st.photo) + '" alt="">' : '<div class="sc-ph">&#128100;</div>';
++                sc.className = 'sc-card on' + (data.late ? ' late' : '') + (data.status === 'already_present' ? ' already' : '');
++                sc.innerHTML = pic + '<div><div class="n">' + esc(st.name) + '</div><div class="c">Class ' + esc(st.class) + (st.section ? ' - ' + esc(st.section) : '') + (st.gr_number ? ' | GR ' + esc(st.gr_number) : '') + '</div>'
++                    + '<div class="c">Waqt: <b>' + esc(data.time) + '</b></div>'
++                    + '<span class="sc-tag ' + tag[0] + '">' + tag[1] + '</span> ' + late + '</div>';
++            }
++            function hideCard() { sc.className = 'sc-card'; sc.innerHTML = ''; }
+             function setState(st) { box.setAttribute('data-state', st); }
+             const log = document.getElementById('log');
+             let busy = false, lastCode = '', lastAt = 0, lastTick = 0;
+@@ -98,7 +118,7 @@
+                 who.textContent = '';
+                 show('Scan ho raha hai, intezar karein...');
+                 const t0 = Date.now();
+-                let ok = false, state = 'error', message = '', name = '';
++                let ok = false, state = 'error', message = '', name = '', card = null;
+                 try {
+                     const res = await fetch(SCAN_URL, {
+                         method: 'POST',
+@@ -111,6 +131,7 @@
+                     ok = res.ok;
+                     state = ok ? ((data && data.status) || 'marked') : 'error';
+                     name = ok && data && data.student ? data.student.name + ' (' + data.student.class + ')' : '';
++                    card = ok ? data : null;
+                 } catch (e) {
+                     state = 'net'; message = 'Network masla hai, dobara try karein.';
+                 }
+@@ -119,12 +140,14 @@
+                 setState(ok ? 'ok' : 'fail');
+                 act.textContent = SD[state] || SD.error;
+                 who.textContent = name;
++                if (card) { showCard(card); } else { hideCard(); }
+                 show(message);
+-                addLog(message);
++                addLog(message + (card && card.late ? ' (LATE)' : ''));
+                 await sleep(HOLD_MS);
+                 setState('idle');
+                 act.textContent = '';
+                 who.textContent = '';
++                hideCard();
+                 show('Agla QR card camera ke saamne rakhein.');
+                 lastAt = Date.now();
+                 busy = false;
+diff --git a/routes/web.php b/routes/web.php
+index 07bc2e2..1a81d70 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -78,6 +78,9 @@ Route::middleware(['auth', 'role:teacher'])->group(function () {
+     Route::post('/teacher/bookbank/issue', [\App\Http\Controllers\AdminBookBankController::class, 'issue'])->name('teacher.bookbank.issue');
+     Route::post('/teacher/bookbank/matrix', [\App\Http\Controllers\AdminBookBankController::class, 'matrixSave'])->name('teacher.bookbank.matrix');
+     Route::post('/teacher/bookbank/issues/{id}/return', [\App\Http\Controllers\AdminBookBankController::class, 'giveBack'])->name('teacher.bookbank.return');
++});
++
++Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::get('/teacher/qr-scan', [TeacherQrScanController::class, 'show'])->name('teacher.qr.scan');
+     Route::post('/teacher/qr-scan', [TeacherQrScanController::class, 'store'])->name('teacher.qr.scan.store');
+ });
+diff --git a/tests/Feature/StudentQrScanTest.php b/tests/Feature/StudentQrScanTest.php
+index da7bda4..90bf7b7 100644
+--- a/tests/Feature/StudentQrScanTest.php
++++ b/tests/Feature/StudentQrScanTest.php
+@@ -38,4 +38,43 @@ class StudentQrScanTest extends TestCase
+         $this->postJson('/teacher/qr-scan', ['qr_code' => strtolower($code)])->assertOk()->assertJsonPath('status', 'marked');
+         $this->postJson('/teacher/qr-scan', ['qr_code' => 'GBLSS-GARHO-2024-012'])->assertOk()->assertJsonPath('status', 'already_present');
+     }
++
++    public function test_scan_shows_card_details_time_and_late(): void
++    {
++        [$u, $s] = $this->setup2();
++        $s->update(['father_name' => 'Aslam', 'section' => 'A', 'photo_url' => 'https://example.test/p.jpg']);
++        $this->actingAs($u);
++        $r = $this->postJson('/teacher/qr-scan', ['qr_code' => $s->ensureQrCode()])->assertOk();
++        $r->assertJsonPath('student.name', 'Ali')->assertJsonPath('student.class', 'five ')->assertJsonPath('student.gr_number', '12')
++            ->assertJsonPath('time', '9:30 AM')->assertJsonPath('late', true)->assertJsonPath('late_minutes', 30)->assertJsonPath('via', 'qr_code');
++        $this->assertNotEmpty($r->json('student.photo'));
++        // second scan: already marked, still told when and that it was late
++        $this->postJson('/teacher/qr-scan', ['qr_code' => $s->qr_code])->assertOk()->assertJsonPath('status', 'already_present')->assertJsonPath('late', true)
++            ->assertJsonPath('message', 'Ali ki hazri pehle se lagi hui hai (QR, 9:30 AM).');
++    }
++
++    public function test_on_time_scan_is_not_late(): void
++    {
++        [$u, $s] = $this->setup2();
++        Carbon::setTestNow(Carbon::parse('2026-11-18 08:45'));
++        $this->actingAs($u)->postJson('/teacher/qr-scan', ['qr_code' => $s->ensureQrCode()])->assertOk()->assertJsonPath('late', false)->assertJsonPath('late_minutes', 0);
++    }
++
++    public function test_manual_attendance_is_reported_as_already_present(): void
++    {
++        [$u, $s] = $this->setup2();
++        $rec = \App\Models\AttendanceRecord::create(['id' => 'r1', 'date' => '2026-11-18', 'class_name' => 'five ']);
++        \App\Models\AttendanceMark::create(['attendance_record_id' => 'r1', 'student_id' => $s->id, 'status' => 'P', 'marked_via' => 'manual']);
++        $this->actingAs($u)->postJson('/teacher/qr-scan', ['qr_code' => $s->ensureQrCode()])->assertOk()
++            ->assertJsonPath('status', 'already_present')->assertJsonPath('via', 'manual')->assertJsonPath('late', false);
++    }
++
++    public function test_admin_can_scan_any_class(): void
++    {
++        [$u, $s] = $this->setup2();
++        $s->update(['class' => 'Seven']);
++        $a = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++        $this->actingAs($a)->get('/teacher/qr-scan')->assertOk();
++        $this->actingAs($a)->postJson('/teacher/qr-scan', ['qr_code' => $s->ensureQrCode()])->assertOk()->assertJsonPath('status', 'marked');
++    }
+ }
