@@ -35,3 +35,7 @@
     .tt-t { font-size: 12px; }
     .tt-t th, .tt-t td { min-width: 0; padding: 10px 4px; }
 }
+
+.tt-break td { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a6d00; background: #FBF4DC; padding: 3px; }
+.tt-sports { text-align: center; vertical-align: middle; background: #E8F3EC; color: #0F5132; }
+.tt-sports small { display: block; }
