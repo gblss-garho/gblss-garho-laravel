@@ -1,0 +1,1092 @@
+diff --git a/app/Http/Controllers/AdminAwardsController.php b/app/Http/Controllers/AdminAwardsController.php
+new file mode 100644
+index 0000000..03d3356
+--- /dev/null
++++ b/app/Http/Controllers/AdminAwardsController.php
+@@ -0,0 +1,68 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Services\MonthlyAwards;
++use Carbon\Carbon;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\Cache;
++use Illuminate\Support\Facades\DB;
++
++/** Student / Teacher of the Month: see the ranking, pick a different winner, hide or recompute. */
++class AdminAwardsController extends Controller
++{
++    private function month(Request $r): string
++    {
++        $m = (string) $r->input('month', '');
++
++        return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) ? $m : MonthlyAwards::previousMonth();
++    }
++
++    public function index(Request $request, MonthlyAwards $awards)
++    {
++        $month = $this->month($request);
++        $awards->compute($month);
++        $cand = ['student' => array_slice($awards->studentCandidates($month), 0, 10), 'teacher' => array_slice($awards->teacherCandidates($month), 0, 10)];
++        $current = DB::table('monthly_awards')->where('month', $month)->get()->keyBy('kind');
++
++        return view('admin.awards', [
++            'month' => $month, 'label' => Carbon::createFromFormat('Y-m-d', $month.'-01')->format('F Y'),
++            'cand' => $cand, 'current' => $current, 'min' => MonthlyAwards::MIN_DAYS,
++        ]);
++    }
++
++    public function pick(Request $request, MonthlyAwards $awards)
++    {
++        $d = $request->validate(['kind' => 'required|in:student,teacher', 'id' => 'required|string']);
++        $month = $this->month($request);
++        $list = $d['kind'] === 'student' ? $awards->studentCandidates($month) : $awards->teacherCandidates($month);
++        $c = collect($list)->firstWhere('id', $d['id']);
++        abort_unless($c, 404);
++        $hidden = (bool) DB::table('monthly_awards')->where('kind', $d['kind'])->where('month', $month)->value('hidden');
++        $awards->save($d['kind'], $month, $c, true, $hidden);
++        Cache::forget('awards:checked:'.$month);
++
++        return back()->with('success', $c['name'].' ko '.$month.' ka winner bana diya.');
++    }
++
++    public function hide(Request $request)
++    {
++        $d = $request->validate(['kind' => 'required|in:student,teacher']);
++        $month = $this->month($request);
++        $row = DB::table('monthly_awards')->where('kind', $d['kind'])->where('month', $month)->first();
++        abort_unless($row, 404);
++        DB::table('monthly_awards')->where('id', $row->id)->update(['hidden' => ! $row->hidden]);
++
++        return back()->with('success', $row->hidden ? 'Home page par dobara dikhaya jayega.' : 'Home page se chhupa diya.');
++    }
++
++    public function recompute(Request $request, MonthlyAwards $awards)
++    {
++        $month = $this->month($request);
++        DB::table('monthly_awards')->where('month', $month)->delete();
++        $awards->compute($month);
++        Cache::forget('awards:checked:'.$month);
++
++        return back()->with('success', 'Dobara hisab ho gaya.');
++    }
++}
+diff --git a/app/Http/Controllers/AdminStudentController.php b/app/Http/Controllers/AdminStudentController.php
+index 4872bd5..7992cbc 100644
+--- a/app/Http/Controllers/AdminStudentController.php
++++ b/app/Http/Controllers/AdminStudentController.php
+@@ -20,6 +20,7 @@ class AdminStudentController extends Controller
+             'dob' => ['nullable', 'date'],
+             'class' => ['required', 'string', 'max:50'],
+             'section' => ['nullable', 'string', 'max:50'],
++            'gender' => ['nullable', 'in:M,F'],
+             'address' => ['nullable', 'string', 'max:255'],
+             'guardian_phone' => ['nullable', 'string', 'max:30'],
+             'admission_date' => ['nullable', 'date'],
+diff --git a/app/Http/Controllers/DailyAttendanceController.php b/app/Http/Controllers/DailyAttendanceController.php
+index e58670b..52c9351 100644
+--- a/app/Http/Controllers/DailyAttendanceController.php
++++ b/app/Http/Controllers/DailyAttendanceController.php
+@@ -72,11 +72,25 @@ class DailyAttendanceController extends Controller
+             't' => $this->totals($date, $class, $students), 'isAdmin' => $isAdmin,
+             'base' => route($isAdmin ? 'admin.daily-attendance' : 'teacher.daily-attendance', [], false),
+             'saveUrl' => route($isAdmin ? 'admin.daily-attendance.mark' : 'teacher.daily-attendance.mark', [], false),
++            'genderUrl' => route($isAdmin ? 'admin.daily-attendance.gender' : 'teacher.daily-attendance.gender', [], false),
+             'scanUrl' => $isAdmin ? null : route('teacher.qr.scan', [], false),
+             'back' => route($isAdmin ? 'admin.dashboard' : 'teacher.dashboard', [], false),
+         ]);
+     }
+ 
++    /** Boy / girl for a student whose gender is not set yet (teacher: own classes only). */
++    public function gender(Request $request): JsonResponse
++    {
++        $d = $request->validate(['student_id' => 'required|string', 'gender' => 'required|in:M,F']);
++        $student = Student::where('passed_out', false)->whereIn('class', $this->classes($request))->find($d['student_id']);
++        if (! $student) {
++            return response()->json(['message' => 'Student nahi mila.'], 404);
++        }
++        $student->update(['gender' => $d['gender']]);
++
++        return response()->json(['ok' => true, 'gender' => $d['gender']]);
++    }
++
+     /** Set (or clear) one student's status, or everyone's present. */
+     public function mark(Request $request): JsonResponse
+     {
+diff --git a/app/Http/Controllers/PublicHomeController.php b/app/Http/Controllers/PublicHomeController.php
+index a3dd567..402aba0 100644
+--- a/app/Http/Controllers/PublicHomeController.php
++++ b/app/Http/Controllers/PublicHomeController.php
+@@ -22,6 +22,8 @@ class PublicHomeController extends Controller
+             'notices' => \App\Models\Notice::active()->orderByDesc('pinned')->orderByDesc('date')->limit(4)->get(),
+             'events' => DB::table('calendar_events')->whereDate('date', '>=', now()->toDateString())->orderBy('date')->limit(4)->get(),
+             'papers' => \App\Models\DateSheet::upcoming(null, 6),
++            'awards' => app(\App\Services\MonthlyAwards::class)->forHome(),
++            'wotd' => \App\Support\WordOfTheDay::today(),
+             'photos' => DB::table('gallery')->orderByDesc('created_at')->limit(8)->get(),
+         ]);
+     }
+diff --git a/app/Http/Controllers/WordOfTheDayController.php b/app/Http/Controllers/WordOfTheDayController.php
+new file mode 100644
+index 0000000..c63590b
+--- /dev/null
++++ b/app/Http/Controllers/WordOfTheDayController.php
+@@ -0,0 +1,23 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Support\WordOfTheDay;
++
++class WordOfTheDayController extends Controller
++{
++    public function show()
++    {
++        $word = WordOfTheDay::today();
++        // wrong choices for the little quizzes: other words' synonyms / words (never the answer itself)
++        $others = collect(WordOfTheDay::all())->reject(fn ($w) => $w['word'] === $word['word'])->values();
++        $seed = crc32($word['date']);
++        mt_srand($seed);
++        $pick = fn (string $key) => $others->pluck($key)->reject(fn ($v) => $v === '-' || strcasecmp($v, $word[$key] ?? '') === 0)->unique()->shuffle()->take(3)->values()->all();
++        $words = $pick('word');
++        $syns = $pick('synonym');
++        mt_srand();
++
++        return view('pages.word-of-the-day', ['w' => $word, 'wrongWords' => $words, 'wrongSyns' => $syns]);
++    }
++}
+diff --git a/app/Models/Student.php b/app/Models/Student.php
+index ec9cafd..60d7fbe 100644
+--- a/app/Models/Student.php
++++ b/app/Models/Student.php
+@@ -14,7 +14,7 @@ class Student extends Model
+     public $incrementing = false;
+ 
+     protected $fillable = [
+-        'id', 'gr_number', 'name', 'father_name', 'dob', 'class', 'section',
++        'id', 'gr_number', 'name', 'father_name', 'dob', 'class', 'section', 'gender',
+         'address', 'guardian_phone', 'photo_url', 'admission_date',
+         'passed_out', 'pass_out_year', 'status', 'results_class_override', 'qr_code',
+     ];
+diff --git a/app/Services/MonthlyAwards.php b/app/Services/MonthlyAwards.php
+new file mode 100644
+index 0000000..a6f4ea7
+--- /dev/null
++++ b/app/Services/MonthlyAwards.php
+@@ -0,0 +1,162 @@
++<?php
++
++namespace App\Services;
++
++use App\Models\AttendanceMark;
++use App\Models\AttendanceRecord;
++use App\Models\Student;
++use App\Models\Teacher;
++use Carbon\Carbon;
++use Illuminate\Support\Facades\Cache;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * Student / Teacher of the Month: the most regular and punctual person of a finished month.
++ * Score = attendance % (present / (present + absent)) minus 1.5 for every late day.
++ * Leave days are not counted against anybody. Needs at least MIN_DAYS counted days.
++ */
++class MonthlyAwards
++{
++    public const MIN_DAYS = 8;
++
++    public const LATE_PENALTY = 1.5;
++
++    public function __construct(
++        protected SchoolScheduleService $schedule,
++        protected ClassAttendanceReport $classReport,
++        protected AttendanceOverview $overview,
++    ) {
++    }
++
++    public static function previousMonth(?Carbon $now = null): string
++    {
++        return ($now ?? Carbon::now())->copy()->startOfMonth()->subMonth()->format('Y-m');
++    }
++
++    private function score(int $present, int $absent, int $late): array
++    {
++        $counted = $present + $absent;
++        $pct = $counted > 0 ? $present * 100 / $counted : 0;
++
++        return [round($pct - self::LATE_PENALTY * $late, 2), (int) round($pct), $counted];
++    }
++
++    private function sorted(array $rows): array
++    {
++        usort($rows, fn ($a, $b) => [$b['score'], $a['late'], $b['present'], $a['name']] <=> [$a['score'], $b['late'], $a['present'], $b['name']]);
++
++        return $rows;
++    }
++
++    /** Ranked students of the month (best first). */
++    public function studentCandidates(string $month): array
++    {
++        $from = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay();
++        $to = $from->copy()->endOfMonth();
++
++        // late days: a QR scan after the on-time window counts as late (hand-marked days carry no arrival time)
++        $dateOf = AttendanceRecord::whereBetween('date', [$from->toDateString(), $to->toDateString()])->pluck('date', 'id');
++        $late = [];
++        if ($dateOf->isNotEmpty()) {
++            foreach (AttendanceMark::whereIn('attendance_record_id', $dateOf->keys())->where('marked_via', 'qr_code')->where('status', 'P')->get(['student_id', 'updated_at']) as $m) {
++                if ($m->updated_at && $this->schedule->lateMinutes(Carbon::parse($m->updated_at)) > 0) {
++                    $late[$m->student_id] = ($late[$m->student_id] ?? 0) + 1;
++                }
++            }
++        }
++
++        $rows = [];
++        $classes = Student::where('passed_out', false)->distinct()->pluck('class')->filter();
++        foreach ($classes as $class) {
++            foreach ($this->classReport->build($class, $from, $to, 'month')['students'] as $r) {
++                [$score, $pct, $counted] = $this->score($r['p'], $r['a'], $late[$r['student']->id] ?? 0);
++                if ($counted < self::MIN_DAYS) {
++                    continue;
++                }
++                $rows[] = [
++                    'id' => $r['student']->id, 'name' => $r['student']->name, 'label' => $class, 'score' => $score, 'pct' => $pct,
++                    'present' => $r['p'], 'absent' => $r['a'], 'leave' => $r['l'], 'late' => $late[$r['student']->id] ?? 0,
++                ];
++            }
++        }
++
++        return $this->sorted($rows);
++    }
++
++    public function teacherCandidates(string $month): array
++    {
++        $from = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay();
++        $to = $from->copy()->endOfMonth();
++        $rows = [];
++        foreach ($this->overview->staff($from, $to, Carbon::now(), 'month')['rows'] as $r) {
++            [$score, $pct, $counted] = $this->score($r['present'], $r['absent'], $r['late']);
++            if ($counted < self::MIN_DAYS) {
++                continue;
++            }
++            $rows[] = [
++                'id' => $r['teacher']->id, 'name' => $r['teacher']->name, 'label' => $r['teacher']->designation, 'score' => $score, 'pct' => $pct,
++                'present' => $r['present'], 'absent' => $r['absent'], 'leave' => $r['leave'], 'late' => $r['late'],
++            ];
++        }
++
++        return $this->sorted($rows);
++    }
++
++    /** Save the computed winners for a month (never replaces a winner the admin picked). */
++    public function compute(string $month, bool $force = false): void
++    {
++        foreach (['student' => $this->studentCandidates($month), 'teacher' => $this->teacherCandidates($month)] as $kind => $cands) {
++            $old = DB::table('monthly_awards')->where('kind', $kind)->where('month', $month)->first();
++            if ($old && ($old->manual || ! $force)) {
++                continue;
++            }
++            if (! $cands) {
++                if ($old) {
++                    DB::table('monthly_awards')->where('id', $old->id)->delete();
++                }
++
++                continue;
++            }
++            $this->save($kind, $month, $cands[0], false, $old->hidden ?? false);
++        }
++    }
++
++    public function save(string $kind, string $month, array $c, bool $manual, bool $hidden = false): void
++    {
++        $data = [
++            'subject_id' => $c['id'], 'name' => $c['name'], 'label' => $c['label'], 'manual' => $manual, 'hidden' => $hidden,
++            'stats' => json_encode(array_intersect_key($c, array_flip(['score', 'pct', 'present', 'absent', 'leave', 'late']))), 'updated_at' => now(),
++        ];
++        DB::table('monthly_awards')->updateOrInsert(['kind' => $kind, 'month' => $month], $data + ['created_at' => now()]);
++    }
++
++    /** Winners to show on the home page (last finished month). Never throws: the home page must always open. */
++    public function forHome(?Carbon $now = null): array
++    {
++        try {
++            $month = self::previousMonth($now);
++            Cache::remember('awards:checked:'.$month, 6 * 3600, function () use ($month) {
++                $this->compute($month);
++
++                return true;
++            });
++            $rows = DB::table('monthly_awards')->where('month', $month)->where('hidden', false)->get()->keyBy('kind');
++            $out = [];
++            foreach (['student', 'teacher'] as $kind) {
++                $a = $rows->get($kind);
++                if (! $a) {
++                    continue;
++                }
++                $p = $kind === 'student' ? Student::find($a->subject_id) : Teacher::find($a->subject_id);
++                $out[$kind] = [
++                    'name' => $a->name, 'label' => $a->label, 'photo' => $p?->photo_url ? \App\Support\PdfPhoto::small($p->photo_url, 300, false, true) ?: (str_starts_with((string) $p->photo_url, 'data:') ? null : $p->photo_url) : null,
++                    'month' => Carbon::createFromFormat('Y-m-d', $a->month.'-01')->format('F Y'), 'stats' => json_decode((string) $a->stats, true) ?: [],
++                ];
++            }
++
++            return $out;
++        } catch (\Throwable $e) {
++            return [];
++        }
++    }
++}
+diff --git a/app/Support/WordOfTheDay.php b/app/Support/WordOfTheDay.php
+new file mode 100644
+index 0000000..6eca525
+--- /dev/null
++++ b/app/Support/WordOfTheDay.php
+@@ -0,0 +1,28 @@
++<?php
++
++namespace App\Support;
++
++use Carbon\Carbon;
++
++/** One English vocabulary word per day (same word for everybody), cycling through resources/data/vocabulary.php. */
++class WordOfTheDay
++{
++    public static function all(): array
++    {
++        static $list = null;
++        $list ??= array_map(fn ($r) => [
++            'word' => $r[0], 'pos' => $r[1], 'meaning' => $r[2], 'urdu' => $r[3], 'example' => $r[4], 'synonym' => $r[5], 'antonym' => $r[6],
++        ], require resource_path('data/vocabulary.php'));
++
++        return $list;
++    }
++
++    public static function today(?Carbon $date = null): array
++    {
++        $date ??= Carbon::now();
++        $all = self::all();
++        $n = (int) Carbon::create(2026, 1, 1)->diffInDays($date->copy()->startOfDay(), false);
++
++        return $all[(($n % count($all)) + count($all)) % count($all)] + ['date' => $date->toDateString()];
++    }
++}
+diff --git a/database/migrations/2026_12_03_100000_add_gender_to_students.php b/database/migrations/2026_12_03_100000_add_gender_to_students.php
+new file mode 100644
+index 0000000..84ad87c
+--- /dev/null
++++ b/database/migrations/2026_12_03_100000_add_gender_to_students.php
+@@ -0,0 +1,24 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        if (Schema::hasTable('students') && ! Schema::hasColumn('students', 'gender')) {
++            Schema::table('students', function (Blueprint $table) {
++                $table->string('gender', 1)->nullable(); // M = boy, F = girl
++            });
++        }
++    }
++
++    public function down(): void
++    {
++        if (Schema::hasColumn('students', 'gender')) {
++            Schema::table('students', fn (Blueprint $t) => $t->dropColumn('gender'));
++        }
++    }
++};
+diff --git a/database/migrations/2026_12_03_110000_create_monthly_awards_table.php b/database/migrations/2026_12_03_110000_create_monthly_awards_table.php
+new file mode 100644
+index 0000000..a5d92c9
+--- /dev/null
++++ b/database/migrations/2026_12_03_110000_create_monthly_awards_table.php
+@@ -0,0 +1,34 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        if (Schema::hasTable('monthly_awards')) {
++            return;
++        }
++        Schema::create('monthly_awards', function (Blueprint $table) {
++            $table->id();
++            $table->string('kind', 10);              // student | teacher
++            $table->string('month', 7);              // 2026-11
++            $table->string('subject_id', 32);
++            $table->string('name');
++            $table->string('label')->nullable();     // class (student) or designation (teacher) at that time
++            $table->json('stats')->nullable();
++            $table->boolean('manual')->default(false);
++            $table->boolean('hidden')->default(false);
++            $table->timestamps();
++
++            $table->unique(['kind', 'month']);
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('monthly_awards');
++    }
++};
+diff --git a/public/css/daily-attendance.css b/public/css/daily-attendance.css
+index b3b05ac..71611c9 100644
+--- a/public/css/daily-attendance.css
++++ b/public/css/daily-attendance.css
+@@ -29,3 +29,10 @@
+ .da-note { font-size:13px; color:#6b6450; } .da-note.warn { color:#B45309; font-weight:700; }
+ .da-save { font:inherit; font-weight:800; font-size:15px; border:0; border-radius:999px; padding:12px 26px; background:#0F5132; color:#FAF6EC; cursor:pointer; }
+ .da-save:disabled { background:#CFC8AE; color:#fff; cursor:default; }
++
++.da-gen { background:#fff; border:1px solid #E3DCC7; border-radius:18px; padding:8px 10px; margin-top:12px; }
++.da-gh, .da-gr { display:grid; grid-template-columns:1.5fr repeat(5,1fr); gap:4px; align-items:center; text-align:center; padding:6px 0; font-size:14px; }
++.da-gh { font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:#8a8470; font-weight:700; border-bottom:1px solid #EFE9D6; }
++.da-gr { border-bottom:1px solid #F3EEDD; } .da-gr:last-of-type { border-bottom:0; } .da-gr b { text-align:left; } .da-gr .p { color:#0F5132; font-weight:700; } .da-gr .a { color:#8A2232; font-weight:700; } .da-gr .l { color:#A8861F; font-weight:700; }
++.da-gen small { display:block; font-size:12px; color:#6b6450; padding-top:4px; }
++.gs { margin-left:8px; } .gs a { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; margin-right:4px; border:1px dashed #A8861F; border-radius:999px; color:#7a5f12; cursor:pointer; }
+diff --git a/resources/data/vocabulary.php b/resources/data/vocabulary.php
+new file mode 100644
+index 0000000..0ff7f4b
+--- /dev/null
++++ b/resources/data/vocabulary.php
+@@ -0,0 +1,105 @@
++<?php
++
++// Word of the Day list (classes VI-VIII). Order: word, part of speech, meaning, Urdu, example, synonym, antonym.
++return [
++    ['diligent', 'adj', 'hard-working and careful', 'محنتی', 'A diligent student finishes homework every day.', 'hardworking', 'lazy'],
++    ['courage', 'noun', 'the strength to face danger or fear', 'ہمت، حوصلہ', 'The firefighter showed great courage.', 'bravery', 'fear'],
++    ['generous', 'adj', 'happy to give or share with others', 'سخی، فیاض', 'He is generous and shares his lunch with friends.', 'kind', 'selfish'],
++    ['curious', 'adj', 'eager to know or learn something', 'متجسس', 'The curious child asked many questions.', 'inquisitive', 'uninterested'],
++    ['honest', 'adj', 'always telling the truth', 'ایماندار', 'An honest boy returned the lost wallet.', 'truthful', 'dishonest'],
++    ['humble', 'adj', 'not proud; modest', 'عاجز، منکسر المزاج', 'Though he won, he stayed humble.', 'modest', 'proud'],
++    ['patient', 'adj', 'able to wait calmly', 'صابر', 'Be patient while the teacher explains.', 'calm', 'impatient'],
++    ['polite', 'adj', 'having good manners', 'مہذب', 'A polite student says please and thank you.', 'courteous', 'rude'],
++    ['cooperate', 'verb', 'to work together with others', 'تعاون کرنا', 'Students cooperate to clean the classroom.', 'collaborate', 'oppose'],
++    ['ancient', 'adj', 'very old; from long ago', 'قدیم', 'Moenjodaro is an ancient city.', 'old', 'modern'],
++    ['brilliant', 'adj', 'very clever or very bright', 'ذہین، شاندار', 'She gave a brilliant answer.', 'clever', 'dull'],
++    ['cautious', 'adj', 'careful to avoid danger', 'محتاط', 'Be cautious when you cross the road.', 'careful', 'careless'],
++    ['declare', 'verb', 'to say something officially or clearly', 'اعلان کرنا', 'The principal will declare the result today.', 'announce', 'hide'],
++    ['enormous', 'adj', 'very large', 'بہت بڑا', 'An elephant is an enormous animal.', 'huge', 'tiny'],
++    ['fragile', 'adj', 'easily broken', 'نازک', 'Handle the glass carefully, it is fragile.', 'delicate', 'strong'],
++    ['gather', 'verb', 'to bring or come together', 'جمع کرنا', 'Students gather in the ground for the assembly.', 'collect', 'scatter'],
++    ['harvest', 'noun', 'the gathering of ripe crops', 'فصل کی کٹائی', 'Farmers are happy at the wheat harvest.', 'crop', 'sowing'],
++    ['imagine', 'verb', 'to form a picture in the mind', 'تصور کرنا', 'Close your eyes and imagine a green garden.', 'picture', 'forget'],
++    ['journey', 'noun', 'a trip from one place to another', 'سفر', 'Our journey to Thatta took two hours.', 'trip', 'stay'],
++    ['knowledge', 'noun', 'what a person knows and has learned', 'علم', 'Knowledge is more valuable than money.', 'learning', 'ignorance'],
++    ['leader', 'noun', 'a person who guides a group', 'رہنما', 'The class leader keeps the room quiet.', 'chief', 'follower'],
++    ['modest', 'adj', 'not boastful about oneself', 'منکسر، سادہ', 'The modest winner thanked everyone.', 'humble', 'boastful'],
++    ['neighbour', 'noun', 'a person who lives near you', 'پڑوسی', 'Our neighbour is very helpful.', 'nearby person', 'stranger'],
++    ['obey', 'verb', 'to do what you are told', 'حکم ماننا', 'We should obey our parents and teachers.', 'follow', 'disobey'],
++    ['protect', 'verb', 'to keep safe from harm', 'حفاظت کرنا', 'Trees protect us from the hot sun.', 'guard', 'harm'],
++    ['quarrel', 'noun', 'an angry argument', 'جھگڑا', 'The two friends ended their quarrel.', 'argument', 'agreement'],
++    ['respect', 'noun', 'a feeling of honour for someone', 'عزت، احترام', 'Show respect to your elders.', 'honour', 'disrespect'],
++    ['shelter', 'noun', 'a place that protects from rain or danger', 'پناہ گاہ', 'The bus stop gave us shelter from the rain.', 'refuge', 'exposure'],
++    ['thrifty', 'adj', 'careful about spending money', 'کفایت شعار', 'A thrifty girl saves a little every week.', 'economical', 'wasteful'],
++    ['unite', 'verb', 'to join together as one', 'متحد ہونا', 'People unite to help flood victims.', 'join', 'divide'],
++    ['victory', 'noun', 'success in a game or fight', 'فتح', 'The team celebrated its victory.', 'win', 'defeat'],
++    ['wisdom', 'noun', 'good sense from experience', 'دانائی', 'Grandfather\'s wisdom helped us decide.', 'good sense', 'foolishness'],
++    ['anxious', 'adj', 'worried or nervous', 'پریشان', 'He felt anxious before the exam.', 'worried', 'calm'],
++    ['barren', 'adj', 'unable to grow plants', 'بنجر', 'Rain turned the barren land green.', 'dry', 'fertile'],
++    ['conserve', 'verb', 'to save and not waste', 'بچانا، محفوظ کرنا', 'We must conserve water.', 'save', 'waste'],
++    ['delicious', 'adj', 'having a very pleasant taste', 'مزیدار', 'The biryani was delicious.', 'tasty', 'awful'],
++    ['eager', 'adj', 'very keen to do something', 'مشتاق', 'The eager students reached early.', 'keen', 'unwilling'],
++    ['famine', 'noun', 'a serious shortage of food', 'قحط', 'Drought can cause a famine.', 'hunger', 'abundance'],
++    ['grateful', 'adj', 'feeling thankful', 'شکر گزار', 'I am grateful to my teacher.', 'thankful', 'ungrateful'],
++    ['hesitate', 'verb', 'to pause before acting', 'ہچکچانا', 'Do not hesitate to ask a question.', 'pause', 'rush'],
++    ['inform', 'verb', 'to tell someone something', 'اطلاع دینا', 'Please inform your parents about the meeting.', 'tell', 'conceal'],
++    ['jealous', 'adj', 'unhappy because of what others have', 'حاسد', 'Do not be jealous of your friend\'s success.', 'envious', 'content'],
++    ['keen', 'adj', 'very interested and enthusiastic', 'شوقین', 'She is keen on reading stories.', 'eager', 'indifferent'],
++    ['loyal', 'adj', 'faithful and true to someone', 'وفادار', 'A dog is a loyal animal.', 'faithful', 'disloyal'],
++    ['massive', 'adj', 'very big and heavy', 'عظیم الشان', 'A massive rock blocked the road.', 'enormous', 'small'],
++    ['nervous', 'adj', 'a little afraid or worried', 'گھبرایا ہوا', 'He was nervous on the stage.', 'anxious', 'confident'],
++    ['occupy', 'verb', 'to take up space or time', 'گھیرنا، مصروف کرنا', 'Reading occupies me after school.', 'fill', 'vacate'],
++    ['precious', 'adj', 'of great value', 'قیمتی', 'Time is precious, do not waste it.', 'valuable', 'worthless'],
++    ['quiet', 'adj', 'making little or no sound', 'خاموش', 'The library is a quiet place.', 'silent', 'noisy'],
++    ['rescue', 'verb', 'to save from danger', 'بچانا', 'Boatmen rescued the people from the flood.', 'save', 'abandon'],
++    ['scatter', 'verb', 'to throw or spread in different directions', 'بکھیرنا', 'The children scatter after the bell.', 'spread', 'gather'],
++    ['tremble', 'verb', 'to shake because of fear or cold', 'کانپنا', 'His hands tremble in the cold.', 'shake', 'steady'],
++    ['useful', 'adj', 'helpful for a purpose', 'مفید', 'A dictionary is a useful book.', 'helpful', 'useless'],
++    ['vanish', 'verb', 'to disappear suddenly', 'غائب ہونا', 'The rainbow began to vanish.', 'disappear', 'appear'],
++    ['warn', 'verb', 'to tell about possible danger', 'خبردار کرنا', 'The sign warns drivers of a sharp turn.', 'alert', 'encourage'],
++    ['yearn', 'verb', 'to long for something strongly', 'شدید خواہش کرنا', 'Refugees yearn to return home.', 'long', 'dislike'],
++    ['abundant', 'adj', 'existing in large amounts', 'وافر', 'Fish are abundant in the Indus river.', 'plentiful', 'scarce'],
++    ['bargain', 'noun', 'something bought for less than its usual price', 'سودا، رعایتی خرید', 'This bag was a real bargain.', 'good deal', 'loss'],
++    ['dependable', 'adj', 'that can be trusted', 'قابل بھروسا', 'A dependable friend never lets you down.', 'reliable', 'unreliable'],
++    ['extinct', 'adj', 'no longer living anywhere', 'معدوم', 'The dodo bird is extinct.', 'vanished', 'living'],
++    ['flourish', 'verb', 'to grow well and be healthy', 'پھلنا پھولنا', 'Plants flourish with sunlight and water.', 'thrive', 'wither'],
++    ['glimpse', 'noun', 'a quick look', 'ایک جھلک', 'I caught a glimpse of the peacock.', 'peek', 'stare'],
++    ['habit', 'noun', 'something you do regularly', 'عادت', 'Reading daily is a good habit.', 'routine', 'exception'],
++    ['invent', 'verb', 'to make something new for the first time', 'ایجاد کرنا', 'Who invented the telephone?', 'create', 'copy'],
++    ['junior', 'adj', 'younger or lower in rank', 'چھوٹا، کم درجہ', 'Seniors should help the junior students.', 'younger', 'senior'],
++    ['kindness', 'noun', 'the quality of being gentle and caring', 'مہربانی', 'A little kindness can change a day.', 'goodness', 'cruelty'],
++    ['lonely', 'adj', 'sad because of being alone', 'تنہا', 'The old man felt lonely.', 'alone', 'surrounded'],
++    ['mend', 'verb', 'to repair', 'مرمت کرنا', 'The tailor will mend my torn shirt.', 'repair', 'break'],
++    ['notice', 'verb', 'to see or become aware of', 'دھیان دینا', 'Did you notice the new poster?', 'observe', 'ignore'],
++    ['opportunity', 'noun', 'a good chance to do something', 'موقع', 'Education gives us an opportunity to grow.', 'chance', 'obstacle'],
++    ['punctual', 'adj', 'arriving on time', 'وقت کا پابند', 'A punctual student is never late.', 'on time', 'late'],
++    ['reliable', 'adj', 'can be trusted to do well', 'قابل اعتماد', 'He is a reliable worker.', 'trustworthy', 'unreliable'],
++    ['sincere', 'adj', 'honest and real in feeling', 'مخلص', 'She gave a sincere apology.', 'genuine', 'false'],
++    ['tidy', 'adj', 'neat and in order', 'صاف ستھرا', 'Keep your desk tidy.', 'neat', 'messy'],
++    ['urgent', 'adj', 'needing immediate attention', 'فوری', 'There is an urgent call for you.', 'pressing', 'unimportant'],
++    ['valuable', 'adj', 'worth a lot', 'قیمتی', 'Good health is valuable.', 'precious', 'worthless'],
++    ['whisper', 'verb', 'to speak very softly', 'سرگوشی کرنا', 'Do not whisper during the test.', 'murmur', 'shout'],
++    ['exhausted', 'adj', 'very tired', 'تھکا ہوا', 'The farmers were exhausted after work.', 'tired', 'energetic'],
++    ['bravery', 'noun', 'courage in the face of danger', 'بہادری', 'The soldier was honoured for his bravery.', 'courage', 'cowardice'],
++    ['nourish', 'verb', 'to give food needed for growth', 'پرورش کرنا', 'Milk and fruit nourish the body.', 'feed', 'starve'],
++    ['accurate', 'adj', 'correct and exact', 'درست', 'Write an accurate answer.', 'exact', 'wrong'],
++    ['benefit', 'noun', 'an advantage or good result', 'فائدہ', 'Exercise has many benefits.', 'advantage', 'harm'],
++    ['climate', 'noun', 'the usual weather of a place', 'آب و ہوا', 'The climate of Thatta is hot.', 'weather pattern', '-'],
++    ['duty', 'noun', 'something you must do', 'فرض', 'It is our duty to keep the school clean.', 'responsibility', 'freedom'],
++    ['effort', 'noun', 'hard work to achieve something', 'کوشش', 'Effort leads to success.', 'attempt', 'laziness'],
++    ['freedom', 'noun', 'the power to act without being controlled', 'آزادی', 'Pakistan gained freedom in 1947.', 'liberty', 'slavery'],
++    ['guide', 'verb', 'to show the way', 'رہنمائی کرنا', 'The teacher will guide us in the lab.', 'lead', 'mislead'],
++    ['honour', 'noun', 'great respect and pride', 'عزت، اعزاز', 'It is an honour to meet you.', 'respect', 'shame'],
++    ['improve', 'verb', 'to become or make better', 'بہتر بنانا', 'Daily practice will improve your writing.', 'better', 'worsen'],
++    ['justice', 'noun', 'fair treatment of people', 'انصاف', 'A good judge gives justice to all.', 'fairness', 'injustice'],
++    ['lesson', 'noun', 'something to be learned', 'سبق', 'Every mistake teaches a lesson.', 'class', '-'],
++    ['mercy', 'noun', 'kindness toward someone who could be punished', 'رحم', 'The king showed mercy to the prisoner.', 'compassion', 'cruelty'],
++    ['nation', 'noun', 'a country and its people', 'قوم', 'Education makes a nation strong.', 'country', '-'],
++    ['patriot', 'noun', 'a person who loves and defends their country', 'محب وطن', 'A patriot works for his homeland.', 'nationalist', 'traitor'],
++    ['quality', 'noun', 'how good or bad something is', 'معیار', 'Choose quality over quantity.', 'standard', '-'],
++    ['reward', 'noun', 'something given for good work', 'انعام', 'The topper received a reward.', 'prize', 'punishment'],
++    ['serve', 'verb', 'to work for or help others', 'خدمت کرنا', 'Doctors serve the sick.', 'help', 'harm'],
++    ['talent', 'noun', 'a natural skill', 'صلاحیت، ہنر', 'She has a talent for drawing.', 'gift', 'inability'],
++    ['unity', 'noun', 'being joined together as one', 'اتحاد', 'Unity is strength.', 'oneness', 'division'],
++    ['volunteer', 'noun', 'a person who offers to help without payment', 'رضاکار', 'Volunteers cleaned the school ground.', 'helper', '-'],
++];
+diff --git a/resources/views/admin/awards.blade.php b/resources/views/admin/awards.blade.php
+new file mode 100644
+index 0000000..6250336
+--- /dev/null
++++ b/resources/views/admin/awards.blade.php
+@@ -0,0 +1,38 @@
++@extends('layouts.portal')
++
++@section('title', 'Student / Teacher of the Month')
++
++@section('content')
++    <h1>Student &amp; Teacher of the Month</h1>
++    @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
++    <p class="sd sd-note">Mahine ke aakhir mein sab se regular aur punctual student aur teacher khud chun liya jata hai aur home page par dikhta hai. Yahan se doosra naam chun sakte hain ya chhupa sakte hain.</p>
++    <form method="GET" action="{{ route('admin.awards', [], false) }}" style="margin:8px 0">
++        <label>Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
++    </form>
++    <p style="font-size:13px">Hisab: hazri % minus 1.5 number har late din ka. Kam az kam {{ $min }} din ki hazri chahiye. Leave ko absent nahi ginta.</p>
++
++    @foreach (['student' => 'Student of the Month', 'teacher' => 'Teacher of the Month'] as $kind => $title)
++        <div class="lk-card" style="margin:12px 0">
++            <div class="lk-title">{{ $title }} &mdash; {{ $label }}</div>
++            @php $cur = $current->get($kind); @endphp
++            @if ($cur)
++                <p><b>{{ $cur->name }}</b> ({{ $cur->label }}) {{ $cur->manual ? '— aap ne chuna' : '— khud chuna gaya' }} {{ $cur->hidden ? '— HOME PAR CHHUPA HAI' : '' }}</p>
++                <form method="POST" action="{{ route('admin.awards.hide', [], false) }}" style="display:inline">@csrf <input type="hidden" name="month" value="{{ $month }}"><input type="hidden" name="kind" value="{{ $kind }}"><button type="submit" class="ghost">{{ $cur->hidden ? 'Dobara dikhayen' : 'Home se chhupayen' }}</button></form>
++            @else
++                <p>Is mahine ke liye koi nahi (hazri ka data kam hai).</p>
++            @endif
++            @if ($cand[$kind])
++                <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px">
++                    <tr style="text-align:left"><th>#</th><th>Naam</th><th>Class / Post</th><th>Present</th><th>Absent</th><th>Late</th><th>%</th><th>Score</th><th></th></tr>
++                    @foreach ($cand[$kind] as $i => $c)
++                        <tr style="border-top:1px solid #eee">
++                            <td>{{ $i + 1 }}</td><td>{{ $c['name'] }}</td><td>{{ $c['label'] }}</td><td>{{ $c['present'] }}</td><td>{{ $c['absent'] }}</td><td>{{ $c['late'] }}</td><td>{{ $c['pct'] }}%</td><td>{{ $c['score'] }}</td>
++                            <td>@if (! $cur || $cur->subject_id !== $c['id'])<form method="POST" action="{{ route('admin.awards.pick', [], false) }}">@csrf <input type="hidden" name="month" value="{{ $month }}"><input type="hidden" name="kind" value="{{ $kind }}"><input type="hidden" name="id" value="{{ $c['id'] }}"><button type="submit" class="ghost" style="padding:2px 10px">Winner banayen</button></form>@else &#10003;@endif</td>
++                        </tr>
++                    @endforeach
++                </table>
++            @endif
++        </div>
++    @endforeach
++    <form method="POST" action="{{ route('admin.awards.recompute', [], false) }}" onsubmit="return confirm('Is mahine ke dono winner dobara nikalen? (aap ke chune hue bhi hat jayenge)')">@csrf <input type="hidden" name="month" value="{{ $month }}"><button type="submit" class="ghost">Dobara hisab karen</button></form>
++@endsection
+diff --git a/resources/views/admin/students/form.blade.php b/resources/views/admin/students/form.blade.php
+index 128ffa2..86af4d0 100644
+--- a/resources/views/admin/students/form.blade.php
++++ b/resources/views/admin/students/form.blade.php
+@@ -26,6 +26,7 @@
+         <p>Date of birth<br><input type="date" name="dob" value="{{ $f('dob') }}"></p>
+         <p>Class<br><input name="class" value="{{ $f('class') }}" required></p>
+         <p>Section<br><input name="section" value="{{ $f('section') }}"></p>
++        <p>Gender<br><select name="gender"><option value="">-- chunen --</option><option value="M" @selected($f('gender') === 'M')>Boy (لڙڪو)</option><option value="F" @selected($f('gender') === 'F')>Girl (ڇوڪري)</option></select></p>
+         <p>Address<br><input name="address" value="{{ $f('address') }}"></p>
+         <p>Guardian phone <span class="sd">(مثال 923001234567، WhatsApp رپورٽ لاءِ)</span><br><input name="guardian_phone" value="{{ $f('guardian_phone') }}" placeholder="923001234567" ></p>
+         <p>Admission date<br><input type="date" name="admission_date" value="{{ $f('admission_date') }}"></p>
+diff --git a/resources/views/attendance/daily.blade.php b/resources/views/attendance/daily.blade.php
+index cf354f1..9fa2593 100644
+--- a/resources/views/attendance/daily.blade.php
++++ b/resources/views/attendance/daily.blade.php
+@@ -35,6 +35,14 @@
+                 </div>
+             </section>
+ 
++            <section class="da-gen" id="daGen">
++                <div class="da-gh"><span></span><span>Total</span><span>Present</span><span>Absent</span><span>Leave</span><span>%</span></div>
++                @foreach (['M' => 'Boys', 'F' => 'Girls', 'U' => 'Gender set nahi'] as $gk => $gl)
++                    <div class="da-gr" data-g="{{ $gk }}" @if ($gk === 'U') hidden @endif><b>{{ $gl }}</b><span class="t">0</span><span class="p g">0</span><span class="a r">0</span><span class="l y">0</span><span class="c">0%</span></div>
++                @endforeach
++                <small id="daGenHint" hidden>Jin bachchon ka gender set nahi, unke naam ke saath Boy / Girl ke button aate hain, ek baar dabayen.</small>
++            </section>
++
+             <div class="da-bar">
+                 <span id="daLeft">{{ $t['unmarked'] > 0 ? $t['unmarked'].' students not yet marked' : 'Sab students mark ho gaye' }}</span>
+                 <button type="button" id="daAll">Sab Present</button>
+@@ -45,7 +53,7 @@
+                 @forelse ($students as $s)
+                     @php $m = $t['marks'][$s->id] ?? null; @endphp
+                     <div class="da-row" data-id="{{ $s->id }}">
+-                        <div class="n"><i>{{ $s->gr_number }}</i> {{ $s->name }}</div>
++                        <div class="n"><i>{{ $s->gr_number }}</i> {{ $s->name }}@if (! $s->gender) <span class="gs"><a role="button" data-gset="M">Boy</a><a role="button" data-gset="F">Girl</a></span>@endif</div>
+                         <div class="b">
+                             @foreach (['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'] as $k => $lab)
+                                 <button type="button" data-s="{{ $k }}" class="{{ $m === $k ? 'on k'.$k : '' }}">{{ $lab }}</button>
+@@ -62,6 +70,7 @@
+             <script>
+                 (function () {
+                     var URL = @json($saveUrl), CSRF = @json(csrf_token()), CLASS = @json($class), DATE = @json($date), CIRC = {{ $circ }};
++                    var GURL = @json($genderUrl), G = @json($students->pluck('gender', 'id'));
+                     var saved = @json($t['marks']), cur = Object.assign({}, saved), TOTAL = {{ $t['total'] }};
+                     var list = document.getElementById('daList'), msg = document.getElementById('daMsg'), btn = document.getElementById('daSave'), note = document.getElementById('daNote');
+                     function dirty() { var ids = new Set(Object.keys(saved).concat(Object.keys(cur))); var out = {}; ids.forEach(function (id) { if (saved[id] !== cur[id]) out[id] = cur[id] || 'clear'; }); return out; }
+@@ -74,6 +83,14 @@
+                         document.getElementById('kC').textContent = pct + '%'; document.getElementById('daPct').textContent = pct + '%';
+                         document.getElementById('daArc').setAttribute('stroke-dasharray', (CIRC * pct / 100) + ' ' + CIRC);
+                         document.getElementById('daLeft').textContent = un > 0 ? un + ' students not yet marked' : 'Sab students mark ho gaye';
++                        var gs = { M: { t: 0, P: 0, A: 0, L: 0 }, F: { t: 0, P: 0, A: 0, L: 0 }, U: { t: 0, P: 0, A: 0, L: 0 } };
++                        Object.keys(G).forEach(function (id) { var g = G[id] === 'M' || G[id] === 'F' ? G[id] : 'U'; gs[g].t++; if (cur[id] && gs[g][cur[id]] !== undefined) gs[g][cur[id]]++; });
++                        ['M', 'F', 'U'].forEach(function (k) {
++                            var r = document.querySelector('#daGen .da-gr[data-g="' + k + '"]'), v = gs[k];
++                            r.querySelector('.t').textContent = v.t; r.querySelector('.p').textContent = v.P; r.querySelector('.a').textContent = v.A; r.querySelector('.l').textContent = v.L;
++                            r.querySelector('.c').textContent = (v.t ? Math.round(v.P / v.t * 100) : 0) + '%';
++                            if (k === 'U') { r.hidden = !v.t; document.getElementById('daGenHint').hidden = !v.t; }
++                        });
+                         [].forEach.call(list.querySelectorAll('.da-row'), function (row) {
+                             [].forEach.call(row.querySelectorAll('button'), function (b) { b.className = cur[row.dataset.id] === b.dataset.s ? 'on k' + b.dataset.s : ''; });
+                         });
+@@ -83,6 +100,14 @@
+                         btn.disabled = !n;
+                     }
+                     list.addEventListener('click', function (e) {
++                        var gb = e.target.closest('[data-gset]');
++                        if (gb) {
++                            var gid = gb.closest('.da-row').dataset.id, gv = gb.dataset.gset;
++                            fetch(GURL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ student_id: gid, gender: gv }) })
++                                .then(function (r) { if (!r.ok) throw new Error(); G[gid] = gv; var sp = gb.closest('.gs'); if (sp) sp.remove(); paint(); })
++                                .catch(function () { msg.textContent = 'Gender save nahi hua.'; msg.hidden = false; });
++                            return;
++                        }
+                         var b = e.target.closest('button'); if (!b) return;
+                         var id = b.closest('.da-row').dataset.id;
+                         if (cur[id] === b.dataset.s) delete cur[id]; else cur[id] = b.dataset.s;
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index f2322c3..6054d16 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -276,6 +276,7 @@
+             ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
++            ['Awards', route('admin.awards', [], false), 'admin/awards*'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+@@ -364,6 +365,7 @@
+             ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
++            ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+diff --git a/resources/views/pages/home.blade.php b/resources/views/pages/home.blade.php
+index f9f9bbb..688031b 100644
+--- a/resources/views/pages/home.blade.php
++++ b/resources/views/pages/home.blade.php
+@@ -31,6 +31,12 @@
+     .hm-head small { display:block; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:11px; letter-spacing:2px; color:#B98D08; font-weight:700; }
+     .hm-head h2 { font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif; font-weight:700; font-size:24px; color:#075C42; margin:4px 0 0; }
+     .hm-sec { margin-bottom:40px; }
++    .hm-aw { display:grid; grid-template-columns:1fr; gap:16px; } @media (min-width:700px){ .hm-aw { grid-template-columns:1fr 1fr; } }
++    .hm-awc { display:flex; gap:14px; align-items:center; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; border-radius:18px; padding:14px; box-shadow:0 8px 22px rgba(217,169,26,.25); }
++    .hm-awc img, .hm-awc .ph { width:92px; height:110px; object-fit:cover; object-position:center 20%; border-radius:12px; border:3px solid #fff; flex:none; background:#E8E1CA; display:flex; align-items:center; justify-content:center; font-size:38px; }
++    .hm-awc small { display:block; font-weight:800; letter-spacing:.08em; color:#8A6A00; font-size:11px; } .hm-awc b { display:block; font-size:19px; margin:3px 0; color:#222; } .hm-awc span { color:#555; font-size:14px; }
++    .hm-wotd { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:linear-gradient(160deg,#0B7A5B,#063F31); color:#fff; border-radius:16px; padding:16px 20px; text-decoration:none; }
++    .hm-wotd b { font-size:26px; display:block; } .hm-wotd small { opacity:.85; letter-spacing:.08em; } .hm-wotd span { background:#FCD34D; color:#3b2a00; font-weight:700; padding:8px 16px; border-radius:999px; }
+     .hm-two { display:grid; grid-template-columns:1fr; gap:20px; } @media (min-width:800px){ .hm-two { grid-template-columns:1fr 1fr; } }
+     .hm-green { border-radius:16px; padding:24px; background:linear-gradient(160deg,#0B7A5B,#063F31); color:#F8FAF8; box-shadow:0 10px 28px rgba(6,54,50,.28); }
+     .hm-green h3 { color:#fff; margin:0; font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif; font-size:16px; }
+@@ -192,6 +198,32 @@
+     </div>
+ </div>
+ 
++@if (!empty($awards))
++<div class="hm-sec">
++    <div class="hm-head"><small>REGULAR &amp; PUNCTUAL</small><h2>Star of the Month</h2></div>
++    <div class="hm-aw">
++        @foreach (['student' => 'STUDENT OF THE MONTH', 'teacher' => 'TEACHER OF THE MONTH'] as $kind => $title)
++            @if (!empty($awards[$kind]))
++                @php $a = $awards[$kind]; @endphp
++                <div class="hm-awc">
++                    @if (!empty($a['photo']))<img src="{{ $a['photo'] }}" alt="{{ $a['name'] }}" loading="lazy">@else<div class="ph">&#127942;</div>@endif
++                    <div><small>&#127942; {{ $title }} &middot; {{ strtoupper($a['month']) }}</small><b>{{ $a['name'] }}</b><span>{{ $kind === 'student' ? 'Class '.$a['label'] : $a['label'] }}</span></div>
++                </div>
++            @endif
++        @endforeach
++    </div>
++</div>
++@endif
++
++@if (!empty($wotd))
++<div class="hm-sec">
++    <a class="hm-wotd" href="{{ route('public.word', [], false) }}">
++        <div><small>WORD OF THE DAY</small><b>{{ $wotd['word'] }}</b><div>{{ $wotd['meaning'] }}</div></div>
++        <span>Sentence banayen &rarr;</span>
++    </a>
++</div>
++@endif
++
+ @if (count($team))
+ <div class="hm-sec">
+     <div class="hm-head"><small>MEET THE TEAM</small><h2 class="sd">اسان جا استاد</h2></div>
+diff --git a/resources/views/pages/kids-corner.blade.php b/resources/views/pages/kids-corner.blade.php
+index 3ca8bb3..732552d 100644
+--- a/resources/views/pages/kids-corner.blade.php
++++ b/resources/views/pages/kids-corner.blade.php
+@@ -6,6 +6,7 @@
+     <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet">
+ <div class="kc-wrap">
+     @include('pages._hero', ['pill' => 'Kids Corner — Dictionary & Mind Games'])
++    <p style="margin:0 0 10px"><a class="btn" href="{{ route('public.word', [], false) }}">&#128214; Aaj ka Word of the Day</a></p>
+     <style>
+         .kc-wrap { min-width:0; max-width:100%; overflow-x:hidden; }
+         #kids-app, #kids-panel { min-width:0; max-width:100%; }
+diff --git a/resources/views/pages/word-of-the-day.blade.php b/resources/views/pages/word-of-the-day.blade.php
+new file mode 100644
+index 0000000..b49a467
+--- /dev/null
++++ b/resources/views/pages/word-of-the-day.blade.php
+@@ -0,0 +1,137 @@
++@extends('layouts.portal')
++
++@section('title', 'Word of the Day')
++
++@section('content')
++    @include('pages._hero', ['pill' => 'Word of the Day — Roz ek naya lafz'])
++    <style>
++        .wd { max-width: 640px; margin: 0 auto 40px; }
++        .wd-card { background: linear-gradient(160deg,#0B7A5B,#063F31); color: #fff; border-radius: 20px; padding: 22px; text-align: center; box-shadow: 0 10px 28px rgba(6,54,50,.28); }
++        .wd-card h2 { margin: 0; font-size: 40px; letter-spacing: .02em; color: #fff; } .wd-card .pos { opacity: .8; font-style: italic; }
++        .wd-card .ur { font-size: 24px; margin: 6px 0; font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif; }
++        .wd-card .ex { background: rgba(255,255,255,.12); border-radius: 12px; padding: 10px 12px; margin-top: 10px; text-align: left; }
++        .wd-card button { font: inherit; border: 0; background: #FCD34D; color: #3b2a00; font-weight: 700; padding: 8px 16px; border-radius: 999px; cursor: pointer; margin-top: 10px; }
++        .wd-box { background: #fff; border: 1px solid #E3DCC7; border-radius: 16px; padding: 14px 16px; margin: 14px 0; }
++        .wd-box h3 { margin: 0 0 8px; font-size: 17px; }
++        .wd-task { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 15px; } .wd-task input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
++        .wd-bar { height: 10px; background: #EFE9D6; border-radius: 999px; overflow: hidden; margin-top: 6px; } .wd-bar i { display: block; height: 100%; width: 0; background: #16A34A; transition: width .3s; }
++        .wd-box input[type=text] { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid #D9D3BD; border-radius: 12px; font: inherit; }
++        .wd-box .go { font: inherit; font-weight: 700; margin-top: 8px; padding: 10px 18px; border: 0; border-radius: 999px; background: #0F5132; color: #fff; cursor: pointer; }
++        .wd-ok { color: #0F5132; font-weight: 700; } .wd-bad { color: #B91C1C; font-weight: 700; }
++        .wd-list { padding-left: 20px; } .wd-list li { margin: 4px 0; }
++        .wd-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
++        .wd-opts button { font: inherit; padding: 10px; border-radius: 12px; border: 1.5px solid #D9D3BD; background: #fff; cursor: pointer; font-weight: 600; }
++        .wd-opts button.right { background: #16A34A; color: #fff; border-color: #16A34A; } .wd-opts button.wrong { background: #B91C1C; color: #fff; border-color: #B91C1C; }
++    </style>
++    <div class="wd">
++        <div class="wd-card">
++            <small>{{ \Carbon\Carbon::parse($w['date'])->format('l, d F Y') }}</small>
++            <h2 id="wdWord">{{ $w['word'] }}</h2>
++            <div class="pos">({{ $w['pos'] }})</div>
++            <div class="ur" dir="rtl">{{ $w['urdu'] }}</div>
++            <div><b>Meaning:</b> {{ $w['meaning'] }}</div>
++            <div class="ex"><b>Example:</b> {{ $w['example'] }}</div>
++            <div style="margin-top:8px"><b>Synonym:</b> {{ $w['synonym'] }}@if ($w['antonym'] !== '-') &nbsp;|&nbsp; <b>Opposite:</b> {{ $w['antonym'] }}@endif</div>
++            <button type="button" id="wdSay">&#128266; Suno</button>
++        </div>
++
++        <div class="wd-box">
++            <h3>Aaj ke kaam (poora din)</h3>
++            <p class="sd sd-note" style="margin:0 0 6px">اڄ جو لفظ ڏينهن ۾ ڪيترائي ڀيرا استعمال ڪريو.</p>
++            <label class="wd-task"><input type="checkbox" data-t="0"> <span>Subah: lafz 3 baar bol kar parhen aur meaning yaad karen.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="1"> <span>Class mein: copy mein is lafz ka ek sentence likhen.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="2"> <span>Break mein: dost ko apna sentence suna kar is lafz ko bol-chaal mein istemal karen.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="3"> <span>Ghar par: walidain ko lafz ka matlab batayen.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="4"> <span>Raat ko: aaj ke apne sentences copy mein saaf likhen.</span></label>
++            <div class="wd-bar"><i id="wdBar"></i></div><small id="wdProg"></small>
++        </div>
++
++        <div class="wd-box">
++            <h3>1. Apna sentence banayen</h3>
++            <input type="text" id="wdSent" maxlength="200" placeholder="Is lafz ke saath apna sentence likhen (kam az kam 5 alfaz)">
++            <button type="button" class="go" id="wdAdd">Check &amp; Save</button>
++            <div id="wdMsg" style="margin-top:6px"></div>
++            <ol class="wd-list" id="wdList"></ol>
++            <small>Streak: <b id="wdStreak">0</b> din lagataar</small>
++        </div>
++
++        <div class="wd-box">
++            <h3>2. Khali jagah bharen</h3>
++            <div id="wdBlank" dir="auto"></div>
++            <div class="wd-opts" id="wdBlankOpts"></div>
++        </div>
++
++        <div class="wd-box">
++            <h3>3. Same meaning wala lafz (Synonym)</h3>
++            <div>Is lafz ke barabar matlab: <b>{{ $w['word'] }}</b></div>
++            <div class="wd-opts" id="wdSynOpts"></div>
++        </div>
++        <p><a href="{{ route('public.kids-corner', [], false) }}">&larr; Kids Corner</a></p>
++    </div>
++    <script>
++    (function () {
++        var W = @json($w), WRONG_W = @json($wrongWords), WRONG_S = @json($wrongSyns);
++        var KEY = 'wd:' + W.date, STREAK = 'wd:streak';
++        function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { t: [], s: [] }; } catch (e) { return { t: [], s: [] }; } }
++        function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
++        var data = load();
++        function shuffle(a) { return a.map(function (x) { return [Math.random(), x]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (p) { return p[1]; }); }
++        function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
++
++        document.getElementById('wdSay').onclick = function () {
++            if (!window.speechSynthesis) { return; }
++            var u = new SpeechSynthesisUtterance(W.word); u.lang = 'en-US'; u.rate = .8; speechSynthesis.cancel(); speechSynthesis.speak(u);
++        };
++
++        // tasks
++        var boxes = document.querySelectorAll('.wd-task input');
++        function paintTasks() {
++            var n = 0; [].forEach.call(boxes, function (b) { b.checked = data.t.indexOf(b.dataset.t) >= 0; if (b.checked) { n++; } });
++            document.getElementById('wdBar').style.width = (n / boxes.length * 100) + '%';
++            document.getElementById('wdProg').textContent = n + ' / ' + boxes.length + ' kaam mukammal' + (n === boxes.length ? ' - shabash!' : '');
++        }
++        [].forEach.call(boxes, function (b) { b.onchange = function () { var i = data.t.indexOf(b.dataset.t); if (b.checked && i < 0) { data.t.push(b.dataset.t); } if (!b.checked && i >= 0) { data.t.splice(i, 1); } save(data); paintTasks(); }; });
++
++        // sentences
++        var stem = W.word.toLowerCase().replace(/(e|y)$/, '');
++        stem = stem.length > 4 ? stem.slice(0, -1) : stem;
++        function usesWord(s) { return s.toLowerCase().split(/[^a-z']+/).some(function (t) { return t.indexOf(stem) === 0 && t.length <= W.word.length + 4; }); }
++        function paintSent() {
++            document.getElementById('wdList').innerHTML = data.s.map(function (s) { return '<li>' + esc(s) + ' <span class="wd-ok">&#10003;</span></li>'; }).join('');
++            var st = 0; try { st = JSON.parse(localStorage.getItem(STREAK) || '{}').n || 0; } catch (e) {} document.getElementById('wdStreak').textContent = st;
++        }
++        function bumpStreak() {
++            try {
++                var s = JSON.parse(localStorage.getItem(STREAK) || '{}'), y = new Date(W.date); y.setDate(y.getDate() - 1);
++                if (s.last === W.date) { return; }
++                s.n = (s.last === y.toISOString().slice(0, 10)) ? (s.n || 0) + 1 : 1; s.last = W.date; localStorage.setItem(STREAK, JSON.stringify(s));
++            } catch (e) {}
++        }
++        document.getElementById('wdAdd').onclick = function () {
++            var inp = document.getElementById('wdSent'), s = inp.value.trim(), m = document.getElementById('wdMsg');
++            if (s.split(/\s+/).length < 5) { m.innerHTML = '<span class="wd-bad">Sentence thora bara likhen (kam az kam 5 alfaz).</span>'; return; }
++            if (!usesWord(s)) { m.innerHTML = '<span class="wd-bad">Sentence mein lafz "' + esc(W.word) + '" istemal karen.</span>'; return; }
++            if (!/^[A-Z]/.test(s) || !/[.!?]$/.test(s)) { m.innerHTML = '<span class="wd-bad">Capital letter se shuru karen aur full stop (.) ya ? ! par khatam karen.</span>'; return; }
++            if (data.s.indexOf(s) >= 0) { m.innerHTML = '<span class="wd-bad">Ye sentence pehle likh chuke hain. Naya likhen.</span>'; return; }
++            data.s.push(s); save(data); bumpStreak(); inp.value = '';
++            m.innerHTML = '<span class="wd-ok">Bohat khoob! Sentence #' + data.s.length + ' mukammal. Ab doosra likhen.</span>'; paintSent();
++        };
++
++        // fill in the blank
++        var blank = W.example.replace(new RegExp('\\b' + stem + '\\w*', 'i'), '_______');
++        document.getElementById('wdBlank').textContent = blank;
++        function quiz(el, right, wrongs, onDone) {
++            var opts = shuffle([right].concat(wrongs.slice(0, 3)));
++            el.innerHTML = opts.map(function (o) { return '<button type="button">' + esc(o) + '</button>'; }).join('');
++            el.onclick = function (e) {
++                var b = e.target.closest('button'); if (!b || el.dataset.done) { return; }
++                el.dataset.done = '1'; b.classList.add(b.textContent === right ? 'right' : 'wrong');
++                if (b.textContent !== right) { [].forEach.call(el.children, function (x) { if (x.textContent === right) { x.classList.add('right'); } }); }
++            };
++        }
++        quiz(document.getElementById('wdBlankOpts'), W.word, WRONG_W);
++        quiz(document.getElementById('wdSynOpts'), W.synonym, WRONG_S);
++        paintTasks(); paintSent();
++    })();
++    </script>
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index b894134..73dde6f 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -37,8 +37,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::delete('/admin/teaching-assignments/{id}', [\App\Http\Controllers\TimetableController::class, 'assignmentDestroy'])->whereNumber('id')->name('admin.teaching.destroy');
+     Route::get('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'edit'])->name('admin.timetable.edit');
+     Route::post('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'save'])->name('admin.timetable.save');
++    Route::get('/admin/awards', [\App\Http\Controllers\AdminAwardsController::class, 'index'])->name('admin.awards');
++    Route::post('/admin/awards/pick', [\App\Http\Controllers\AdminAwardsController::class, 'pick'])->name('admin.awards.pick');
++    Route::post('/admin/awards/hide', [\App\Http\Controllers\AdminAwardsController::class, 'hide'])->name('admin.awards.hide');
++    Route::post('/admin/awards/recompute', [\App\Http\Controllers\AdminAwardsController::class, 'recompute'])->name('admin.awards.recompute');
+     Route::get('/admin/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'index'])->name('admin.daily-attendance');
+     Route::post('/admin/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'mark'])->name('admin.daily-attendance.mark');
++    Route::post('/admin/daily-attendance/gender', [\App\Http\Controllers\DailyAttendanceController::class, 'gender'])->name('admin.daily-attendance.gender');
+     Route::get('/admin/class-attendance', [\App\Http\Controllers\ClassAttendanceController::class, 'index'])->name('admin.class-attendance');
+     Route::get('/admin/gr-register', [\App\Http\Controllers\AdminGrRegisterController::class, 'index'])->name('admin.gr-register');
+     Route::get('/admin/gr-register/{reg}/edit', [\App\Http\Controllers\AdminGrRegisterController::class, 'edit'])->whereNumber('reg')->name('admin.gr-register.edit');
+@@ -73,6 +78,7 @@ Route::middleware(['auth', 'role:teacher'])->group(function () {
+     Route::post('/teacher/face-enroll', [FaceEnrollController::class, 'store'])->name('teacher.face.enroll.store');
+     Route::get('/teacher/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'index'])->name('teacher.daily-attendance');
+     Route::post('/teacher/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'mark'])->name('teacher.daily-attendance.mark');
++    Route::post('/teacher/daily-attendance/gender', [\App\Http\Controllers\DailyAttendanceController::class, 'gender'])->name('teacher.daily-attendance.gender');
+     Route::get('/teacher/class-attendance', [\App\Http\Controllers\ClassAttendanceController::class, 'index'])->name('teacher.class-attendance');
+     Route::get('/teacher/bookbank', [\App\Http\Controllers\AdminBookBankController::class, 'index'])->name('teacher.bookbank.index');
+     Route::post('/teacher/bookbank/issue', [\App\Http\Controllers\AdminBookBankController::class, 'issue'])->name('teacher.bookbank.issue');
+@@ -239,6 +245,7 @@ Route::post('/leaving-certificate', [\App\Http\Controllers\PublicRecordsControll
+ Route::get('/alumni', [\App\Http\Controllers\PublicRecordsController::class, 'alumni'])->middleware('throttle:30,1')->name('public.alumni');
+ 
+ Route::view('/kids-corner', 'pages.kids-corner')->name('public.kids-corner');
++Route::get('/word-of-the-day', [\App\Http\Controllers\WordOfTheDayController::class, 'show'])->name('public.word');
+ Route::get('/e-library', [\App\Http\Controllers\ElibraryController::class, 'index'])->name('public.elibrary');
+ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::get('/e-library/manage', [\App\Http\Controllers\ElibraryController::class, 'manage'])->name('elibrary.manage');
+diff --git a/tests/Feature/GenderAwardsWordTest.php b/tests/Feature/GenderAwardsWordTest.php
+new file mode 100644
+index 0000000..012054d
+--- /dev/null
++++ b/tests/Feature/GenderAwardsWordTest.php
+@@ -0,0 +1,136 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\AttendanceMark;
++use App\Models\AttendanceRecord;
++use App\Models\Student;
++use App\Models\Teacher;
++use App\Models\TeacherAttendance;
++use App\Models\User;
++use App\Services\MonthlyAwards;
++use App\Support\WordOfTheDay;
++use Carbon\Carbon;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\TestCase;
++
++class GenderAwardsWordTest extends TestCase
++{
++    use RefreshDatabase;
++
++    protected function tearDown(): void
++    {
++        Carbon::setTestNow();
++        parent::tearDown();
++    }
++
++    private function user(string $role, string $email): User
++    {
++        return User::forceCreate(['name' => ucfirst($role), 'email' => $email, 'password' => bcrypt('x-pass-1'), 'role' => $role, 'is_active' => 1]);
++    }
++
++    public function test_daily_attendance_has_boys_girls_breakdown_and_gender_can_be_set(): void
++    {
++        Carbon::setTestNow(Carbon::parse('2026-11-18 10:00'));
++        $u = $this->user('teacher', 't@example.test');
++        Teacher::forceCreate(['id' => 'tch0000009', 'user_id' => $u->id, 'name' => 'T', 'auth_email' => 't@example.test', 'assigned_class' => 'Five', 'created_at' => now()]);
++        $a = Student::create(['id' => 's1', 'gr_number' => '1', 'name' => 'Ali', 'class' => 'Five', 'gender' => 'M', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
++        $b = Student::create(['id' => 's2', 'gr_number' => '2', 'name' => 'Sana', 'class' => 'Five', 'gender' => 'F', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
++        $c = Student::create(['id' => 's3', 'gr_number' => '3', 'name' => 'Noor', 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
++        $other = Student::create(['id' => 's4', 'gr_number' => '4', 'name' => 'Far', 'class' => 'Seven', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
++
++        $this->actingAs($u)->get('/teacher/daily-attendance')->assertOk()->assertSee('Boys')->assertSee('Girls')->assertSee('data-gset="M"', false);
++        $this->postJson('/teacher/daily-attendance/gender', ['student_id' => 's3', 'gender' => 'F'])->assertOk();
++        $this->assertSame('F', $c->fresh()->gender);
++        $this->postJson('/teacher/daily-attendance/gender', ['student_id' => 's4', 'gender' => 'M'])->assertNotFound();   // not her class
++        $this->postJson('/teacher/daily-attendance/gender', ['student_id' => 's3', 'gender' => 'X'])->assertStatus(422);
++
++        $admin = $this->user('admin', 'a@example.test');
++        $this->actingAs($admin)->post('/admin/students/'.$a->id, ['_method' => 'PUT', 'gr_number' => '1', 'name' => 'Ali', 'class' => 'Five', 'gender' => 'F', 'status_choice' => 'active'])->assertRedirect(route('admin.students.index'));
++        $this->assertSame('F', $a->fresh()->gender);
++    }
++
++    private function monthData(): void
++    {
++        Carbon::setTestNow(Carbon::parse('2026-12-05 09:00'));
++        foreach ([['sa', '1', 'Aqsa', 0], ['sb', '2', 'Bilal', 1], ['sc', '3', 'Chand', 0]] as [$id, $gr, $name]) {
++            Student::create(['id' => $id, 'gr_number' => $gr, 'name' => $name, 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
++        }
++        $n = 0;
++        for ($d = Carbon::parse('2026-11-02'); $d->lte(Carbon::parse('2026-11-13')); $d->addDay()) {
++            if ($d->isWeekend()) {
++                continue;
++            }
++            $n++;
++            $rid = 'rec'.$n;
++            AttendanceRecord::create(['id' => $rid, 'date' => $d->toDateString(), 'class_name' => 'Five']);
++            AttendanceMark::create(['attendance_record_id' => $rid, 'student_id' => 'sa', 'status' => 'P', 'marked_via' => 'qr_code']);
++            DB::table('attendance_marks')->where('attendance_record_id', $rid)->where('student_id', 'sa')->update(['updated_at' => $d->copy()->setTime(8, 40)]);
++            AttendanceMark::create(['attendance_record_id' => $rid, 'student_id' => 'sb', 'status' => $n === 3 ? 'A' : 'P', 'marked_via' => 'manual']);
++            // Chand is present every day but scans late on 4 days
++            AttendanceMark::create(['attendance_record_id' => $rid, 'student_id' => 'sc', 'status' => 'P', 'marked_via' => 'qr_code']);
++            DB::table('attendance_marks')->where('attendance_record_id', $rid)->where('student_id', 'sc')->update(['updated_at' => $d->copy()->setTime($n <= 4 ? 9 : 8, $n <= 4 ? 30 : 40)]);
++        }
++        foreach (['t1' => 'Mr One', 't2' => 'Mr Two'] as $tid => $tn) {
++            Teacher::forceCreate(['id' => $tid, 'name' => $tn, 'designation' => 'JEST', 'created_at' => '2026-01-01']);
++        }
++        $k = 0;
++        for ($d = Carbon::parse('2026-11-02'); $d->lte(Carbon::parse('2026-11-30')); $d->addDay()) {
++            if ($d->isWeekend()) {
++                continue;
++            }
++            $k++;
++            TeacherAttendance::create(['teacher_id' => 't1', 'date' => $d->toDateString(), 'check_in_at' => $d->copy()->setTime(8, 20), 'late_minutes' => 0]);
++            TeacherAttendance::create(['teacher_id' => 't2', 'date' => $d->toDateString(), 'check_in_at' => $d->copy()->setTime($k <= 3 ? 9 : 8, $k <= 3 ? 30 : 25), 'late_minutes' => $k <= 3 ? 30 : 0]);
++        }
++    }
++
++    public function test_most_regular_and_punctual_become_stars_of_the_month_on_home(): void
++    {
++        $this->monthData();
++        $svc = app(MonthlyAwards::class);
++        $s = $svc->studentCandidates('2026-11');
++        $this->assertSame(['Aqsa', 'Chand', 'Bilal'], array_column($s, 'name'));      // 100 / 100 minus lates / one absence
++        $this->assertSame(4, $s[1]['late']);
++        $this->assertSame(['Mr One', 'Mr Two'], array_column($svc->teacherCandidates('2026-11'), 'name'));
++
++        $html = $this->get('/')->assertOk()->assertSee('STUDENT OF THE MONTH', false)->assertSee('Aqsa')->assertSee('Class Five')->assertSee('TEACHER OF THE MONTH', false)->assertSee('Mr One')->assertSee('NOVEMBER 2026')->getContent();
++        $from = strpos($html, 'Star of the Month');
++        $this->assertStringNotContainsString('Mr Two', substr($html, $from, strpos($html, 'WORD OF THE DAY') - $from));
++    }
++
++    public function test_too_little_attendance_gives_no_award_and_admin_can_pick_and_hide(): void
++    {
++        $this->monthData();
++        $this->assertSame([], app(MonthlyAwards::class)->studentCandidates('2026-09'));
++        $this->get('/')->assertOk();
++
++        $this->actingAs($this->user('teacher', 'tt@example.test'))->get('/admin/awards')->assertForbidden();
++        $admin = $this->user('admin', 'aa@example.test');
++        $this->actingAs($admin)->get('/admin/awards')->assertOk()->assertSee('Aqsa')->assertSee('Mr One');
++        $this->actingAs($admin)->post('/admin/awards/pick', ['month' => '2026-11', 'kind' => 'student', 'id' => 'sb'])->assertRedirect();
++        $this->assertSame('sb', DB::table('monthly_awards')->where('kind', 'student')->value('subject_id'));
++        $this->assertSame(1, (int) DB::table('monthly_awards')->where('kind', 'student')->value('manual'));
++        app(MonthlyAwards::class)->compute('2026-11', true);                      // a picked winner is never overwritten
++        $this->assertSame('sb', DB::table('monthly_awards')->where('kind', 'student')->value('subject_id'));
++        $this->get('/')->assertSee('Bilal');
++        $this->actingAs($admin)->post('/admin/awards/hide', ['month' => '2026-11', 'kind' => 'student'])->assertRedirect();
++        $this->get('/')->assertDontSee('STUDENT OF THE MONTH', false);
++    }
++
++    public function test_word_of_the_day_is_one_word_per_day_with_working_examples(): void
++    {
++        Carbon::setTestNow(Carbon::parse('2026-12-05 09:00'));
++        $a = WordOfTheDay::today();
++        $this->assertSame($a['word'], WordOfTheDay::today(Carbon::parse('2026-12-05 23:00'))['word']);
++        $this->assertNotSame($a['word'], WordOfTheDay::today(Carbon::parse('2026-12-06'))['word']);
++        foreach (WordOfTheDay::all() as $w) {
++            $this->assertNotSame('', $w['urdu']);
++            $this->assertMatchesRegularExpression('/'.preg_quote(substr($w['word'], 0, max(3, strlen($w['word']) - 2)), '/').'/i', $w['example'], $w['word']);
++        }
++        $this->get('/word-of-the-day')->assertOk()->assertSee($a['word'])->assertSee($a['meaning'])->assertSee('Apna sentence banayen');
++        $this->get('/')->assertOk()->assertSee('WORD OF THE DAY', false)->assertSee($a['word']);
++        $this->get('/kids-corner')->assertOk()->assertSee('Word of the Day');
++    }
++}
