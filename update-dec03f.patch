@@ -1,0 +1,253 @@
+diff --git a/app/Console/Commands/SeedTimetable2026.php b/app/Console/Commands/SeedTimetable2026.php
+new file mode 100644
+index 0000000..6c40634
+--- /dev/null
++++ b/app/Console/Commands/SeedTimetable2026.php
+@@ -0,0 +1,128 @@
++<?php
++
++namespace App\Console\Commands;
++
++use App\Models\Teacher;
++use App\Models\TeachingAssignment;
++use App\Models\TimetableEntry;
++use App\Models\TimetablePeriod;
++use Illuminate\Console\Command;
++use Illuminate\Support\Facades\DB;
++
++/** Winter school time table (Classes VI-VIII): Mon-Thu 7 periods, Friday 4 periods then Sports, off at 12:30. */
++class SeedTimetable2026 extends Command
++{
++    protected $signature = 'timetable:seed-2026 {--dry-run : sirf check karen, kuch badlen nahi}';
++    protected $description = 'Load the new Class VI-VIII time table (teachers matched by name; safe to re-run)';
++
++    /** Site subject names, as used in teaching assignments. */
++    private const SUBJECT = ['Urdu' => 'Urdu', 'Maths' => 'Mathematics', 'Islamiat' => 'Islamiat', 'Science' => 'General Science',
++        'Sindhi' => 'Sindhi', 'English' => 'English', 'P/Sst' => 'Social Studies'];
++
++    /** [class][subject] => name words that must all appear in the teacher's name. */
++    private const TEACHER = [
++        'VI' => ['Urdu' => 'Rasheed Gulri', 'Maths' => 'Hyder Bux', 'Islamiat' => 'Abdul Rasheed', 'Science' => 'Shakeel Ahmed',
++            'Sindhi' => 'Abdul Rasheed', 'English' => 'Imtiaz Ali', 'P/Sst' => 'Ahmed Ali Memon'],
++        'VII' => ['Urdu' => 'Rasheed Gulri', 'Maths' => 'Hyder Bux', 'Islamiat' => 'Rasheed Gulri', 'Science' => 'Shakeel Ahmed',
++            'Sindhi' => 'Abdul Rasheed', 'English' => 'Muhammad Waris', 'P/Sst' => 'Ahmed Ali Memon'],
++        'VIII' => ['Urdu' => 'Rasheed Gulri', 'Maths' => 'Hyder Bux', 'Islamiat' => 'Ahmed Ali Memon', 'Science' => 'Shakeel Ahmed',
++            'Sindhi' => 'Abdul Rasheed', 'English' => 'Muhammad Waris', 'P/Sst' => 'Ahmed Ali Memon'],
++    ];
++
++    /** Monday..Friday, periods 1..7 (Friday: 4 periods only). */
++    public const GRID = [
++        'VI' => [
++            ['Urdu', 'Maths', 'Islamiat', 'Science', 'Sindhi', 'English', 'P/Sst'],
++            ['P/Sst', 'English', 'Islamiat', 'Maths', 'Sindhi', 'Science', 'Urdu'],
++            ['Sindhi', 'Science', 'Islamiat', 'Maths', 'P/Sst', 'Urdu', 'English'],
++            ['P/Sst', 'Maths', 'Sindhi', 'Science', 'Islamiat', 'Urdu', 'English'],
++            ['Science', 'Urdu', 'English', 'Islamiat'],
++        ],
++        'VII' => [
++            ['Sindhi', 'Science', 'P/Sst', 'English', 'Islamiat', 'Urdu', 'Maths'],
++            ['Science', 'Maths', 'Urdu', 'Islamiat', 'English', 'P/Sst', 'Sindhi'],
++            ['Islamiat', 'Urdu', 'English', 'Science', 'Sindhi', 'Maths', 'P/Sst'],
++            ['Urdu', 'English', 'Islamiat', 'Maths', 'P/Sst', 'Science', 'Sindhi'],
++            ['Sindhi', 'English', 'Maths', 'Urdu'],
++        ],
++        'VIII' => [
++            ['Islamiat', 'English', 'Urdu', 'Maths', 'P/Sst', 'Sindhi', 'Science'],
++            ['Sindhi', 'English', 'P/Sst', 'Science', 'Urdu', 'Maths', 'Islamiat'],
++            ['P/Sst', 'Maths', 'Islamiat', 'Urdu', 'English', 'Sindhi', 'Science'],
++            ['Sindhi', 'Science', 'Islamiat', 'Urdu', 'English', 'P/Sst', 'Maths'],
++            ['Islamiat', 'Sindhi', 'P/Sst', 'English'],
++        ],
++    ];
++
++    public function handle(): int
++    {
++        $teachers = Teacher::query()->get(['id', 'name']);
++        $ids = [];
++        $problems = [];
++        foreach (self::TEACHER as $class => $subjects) {
++            foreach ($subjects as $subject => $words) {
++                $key = $words;
++                if (! isset($ids[$key])) {
++                    $hits = $teachers->filter(function ($t) use ($words) {
++                        $n = mb_strtolower((string) $t->name);
++                        foreach (preg_split('/\s+/', mb_strtolower($words)) as $w) {
++                            if (! str_contains($n, $w)) {
++                                return false;
++                            }
++                        }
++
++                        return true;
++                    })->values();
++                    if ($hits->count() !== 1) {
++                        $problems[$key] = $hits->count() === 0 ? 'nahi mila' : 'kai mile: '.$hits->pluck('name')->implode(', ');
++                    } else {
++                        $ids[$key] = $hits->first();
++                    }
++                }
++            }
++        }
++        foreach ($ids as $words => $t) {
++            $this->line(sprintf('  %-18s -> %s (%s)', $words, $t->name, $t->id));
++        }
++        if ($problems) {
++            foreach ($problems as $w => $why) {
++                $this->error("Teacher '$w': $why");
++            }
++            $this->error('Kuch nahi badla. Teachers ke naam theek kar ke dobara chalaen.');
++
++            return self::FAILURE;
++        }
++        if ($this->option('dry-run')) {
++            $this->info('Dry run theek hai, sab teachers mil gaye. Kuch badla nahi gaya.');
++
++            return self::SUCCESS;
++        }
++
++        DB::transaction(function () use ($ids) {
++            foreach (self::GRID as $class => $days) {
++                foreach (self::TEACHER[$class] as $subject => $words) {
++                    TeachingAssignment::updateOrCreate(
++                        ['class_name' => $class, 'subject' => self::SUBJECT[$subject]],
++                        ['teacher_id' => $ids[$words]->id]
++                    );
++                }
++                TimetableEntry::where('class_name', $class)->delete();
++                foreach ($days as $di => $row) {
++                    foreach ($row as $pi => $subject) {
++                        TimetableEntry::create([
++                            'class_name' => $class, 'day' => $di + 1, 'period' => $pi + 1,
++                            'subject' => self::SUBJECT[$subject], 'teacher_id' => $ids[self::TEACHER[$class][$subject]]->id,
++                        ]);
++                    }
++                }
++            }
++            foreach ([1 => ['08:45', '09:25'], 2 => ['09:25', '10:05'], 3 => ['10:05', '10:45'], 4 => ['10:45', '11:30'],
++                5 => ['12:00', '12:40'], 6 => ['12:40', '13:20'], 7 => ['13:20', '14:00']] as $p => [$a, $b]) {
++                TimetablePeriod::updateOrCreate(['period' => $p], ['starts_at' => $a, 'ends_at' => $b]);
++            }
++        });
++        $this->info('Naya time table lag gaya (VI, VII, VIII).');
++
++        return self::SUCCESS;
++    }
++}
+diff --git a/public/css/timetable.css b/public/css/timetable.css
+index ce6b237..a9cfe0b 100644
+--- a/public/css/timetable.css
++++ b/public/css/timetable.css
+@@ -35,3 +35,7 @@
+     .tt-t { font-size: 12px; }
+     .tt-t th, .tt-t td { min-width: 0; padding: 10px 4px; }
+ }
++
++.tt-break td { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a6d00; background: #FBF4DC; padding: 3px; }
++.tt-sports { text-align: center; vertical-align: middle; background: #E8F3EC; color: #0F5132; }
++.tt-sports small { display: block; }
+diff --git a/resources/views/timetable/_grid.blade.php b/resources/views/timetable/_grid.blade.php
+index d57feae..78de94a 100644
+--- a/resources/views/timetable/_grid.blade.php
++++ b/resources/views/timetable/_grid.blade.php
+@@ -1,5 +1,10 @@
+ {{-- Read-only weekly grid. $grid[day][period], $periods[period], $mode = 'class' | 'teacher' --}}
+-@php $today = (int) now()->dayOfWeekIso; @endphp
++@php
++    $today = (int) now()->dayOfWeekIso;
++    // Friday: lessons stop after period 4, then Sports and the school closes at 12:30
++    $fri = 5;
++    $friSports = ! collect([5, 6, 7])->contains(fn ($p) => ! empty($grid[$fri][$p] ?? null)) && collect([1, 2, 3, 4])->contains(fn ($p) => ! empty($grid[$fri][$p] ?? null));
++@endphp
+ <div class="tt-scroll"><table class="tt-t">
+     <thead><tr>
+         <th class="tt-p">Period</th>
+@@ -9,6 +14,9 @@
+     </tr></thead>
+     <tbody>
+     @for ($p = 1; $p <= \App\Services\TimetableService::PERIODS; $p++)
++        @if ($p === 5)
++            <tr class="tt-break"><td colspan="{{ 1 + count(\App\Services\TimetableService::DAYS) }}">Break &middot; 11:30&ndash;12:00</td></tr>
++        @endif
+         <tr>
+             <th class="tt-p">{{ $p }}
+                 @if ($periods[$p]['starts_at'] || $periods[$p]['ends_at'])
+@@ -17,6 +25,12 @@
+             </th>
+             @foreach (\App\Services\TimetableService::DAYS as $d => $name)
+                 @php $e = $grid[$d][$p] ?? null; @endphp
++                @if ($friSports && $d === $fri && $p >= 5)
++                    @if ($p === 5)
++                        <td rowspan="3" class="tt-sports"><b>Sports</b><small>Friday off 12:30 PM</small></td>
++                    @endif
++                    @continue
++                @endif
+                 <td @class(['tt-today' => $d === $today, 'tt-empty' => ! $e])>
+                     @if ($e)
+                         <b>{{ $e->subject }}</b>
+diff --git a/tests/Feature/Timetable2026Test.php b/tests/Feature/Timetable2026Test.php
+new file mode 100644
+index 0000000..c85a200
+--- /dev/null
++++ b/tests/Feature/Timetable2026Test.php
+@@ -0,0 +1,62 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Console\Commands\SeedTimetable2026;
++use App\Models\Teacher;
++use App\Models\TimetableEntry;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class Timetable2026Test extends TestCase
++{
++    use RefreshDatabase;
++
++    private function teachers(): void
++    {
++        foreach (['t1' => 'Abdul Rasheed Khaskheli', 't2' => 'Rasheed Gulri', 't3' => 'Ahmed Ali Memon', 't4' => 'Hyder Bux Janiaro',
++            't5' => 'Shakeel Ahmed Memon', 't6' => 'Imtiaz Ali Memon', 't7' => 'Muhammad Waris'] as $id => $name) {
++            Teacher::forceCreate(['id' => $id, 'name' => $name]);
++        }
++    }
++
++    public function test_new_grid_has_no_teacher_clash_and_friday_has_four_periods(): void
++    {
++        $this->teachers();
++        $this->artisan('timetable:seed-2026')->assertExitCode(0);
++        $this->assertSame(32 * 3, TimetableEntry::count());
++        $this->assertSame(0, TimetableEntry::where('day', 5)->where('period', '>', 4)->count());
++        $dup = TimetableEntry::selectRaw('day, period, teacher_id, count(*) c')->groupBy('day', 'period', 'teacher_id')->havingRaw('count(*) > 1')->get();
++        $this->assertCount(0, $dup);
++        // the extra Islamiat subject
++        $this->assertSame('t1', TimetableEntry::where(['class_name' => 'VI', 'subject' => 'Islamiat'])->value('teacher_id'));
++        $this->assertSame('t2', TimetableEntry::where(['class_name' => 'VII', 'subject' => 'Islamiat'])->value('teacher_id'));
++        $this->assertSame('t3', TimetableEntry::where(['class_name' => 'VIII', 'subject' => 'Islamiat'])->value('teacher_id'));
++        $this->assertSame('t6', TimetableEntry::where(['class_name' => 'VI', 'subject' => 'English'])->value('teacher_id'));
++        $this->assertSame('t7', TimetableEntry::where(['class_name' => 'VII', 'subject' => 'English'])->value('teacher_id'));
++        $this->artisan('timetable:seed-2026')->assertExitCode(0);           // safe to re-run
++        $this->assertSame(32 * 3, TimetableEntry::count());
++    }
++
++    public function test_missing_teacher_changes_nothing(): void
++    {
++        $this->teachers();
++        Teacher::where('id', 't7')->delete();
++        $this->artisan('timetable:seed-2026')->assertExitCode(1);
++        $this->assertSame(0, TimetableEntry::count());
++    }
++
++    public function test_public_page_shows_break_and_friday_sports(): void
++    {
++        $this->teachers();
++        $this->artisan('timetable:seed-2026');
++        $this->get('/timetable?class=VI')->assertOk()->assertSee('Friday off 12:30 PM')->assertSee('Break')->assertSee('Social Studies');
++    }
++
++    public function test_grid_in_the_command_is_complete(): void
++    {
++        foreach (SeedTimetable2026::GRID as $days) {
++            $this->assertSame([7, 7, 7, 7, 4], array_map('count', $days));
++        }
++    }
++}
