@@ -1,0 +1,395 @@
+diff --git a/app/Http/Controllers/ElibraryController.php b/app/Http/Controllers/ElibraryController.php
+index 2783e10..3274ac8 100644
+--- a/app/Http/Controllers/ElibraryController.php
++++ b/app/Http/Controllers/ElibraryController.php
+@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+ 
+-/** Old-site "E-Library" (FunTime): stories, poems, books, videos, songs. Public read, staff manage. */
++/** Old-site "E-Library" (FunTime): stories, poems, books, videos, songs. Public read-only; staff manage from the portal (/e-library/manage). */
+ class ElibraryController extends Controller
+ {
+     public const TYPES = [
+@@ -23,12 +23,17 @@ class ElibraryController extends Controller
+         $type = array_key_exists((string) $type, self::TYPES) ? $type : null;
+         $counts = DB::table('funtime_items')->select('type', DB::raw('count(*) c'))->groupBy('type')->pluck('c', 'type');
+         $items = $type ? DB::table('funtime_items')->where('type', $type)->orderByDesc('created_at')->get() : collect();
+-        $edit = null;
+-        if (auth()->check() && $request->query('edit')) {
+-            $edit = DB::table('funtime_items')->where('id', $request->query('edit'))->first();
+-        }
+ 
+-        return view('pages.elibrary', ['types' => self::TYPES, 'counts' => $counts, 'type' => $type, 'items' => $items, 'edit' => $edit]);
++        return view('pages.elibrary', ['types' => self::TYPES, 'counts' => $counts, 'type' => $type, 'items' => $items]);
++    }
++
++    /** Staff portal page: add / edit / delete items. The public E-Library only shows them. */
++    public function manage(Request $request)
++    {
++        $edit = $request->query('edit') ? DB::table('funtime_items')->where('id', $request->query('edit'))->first() : null;
++        $items = DB::table('funtime_items')->orderByDesc('created_at')->get();
++
++        return view('pages.elibrary-manage', ['types' => self::TYPES, 'items' => $items, 'edit' => $edit]);
+     }
+ 
+     public function store(Request $request)
+@@ -49,7 +54,7 @@ class ElibraryController extends Controller
+             DB::table('funtime_items')->insert($data + ['id' => Str::random(10), 'created_at' => now(), 'updated_at' => now()]);
+         }
+ 
+-        return redirect(route('public.elibrary', ['type' => $data['type']], false))->with('ok', 'Item save ho gaya.');
++        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item save ho gaya.');
+     }
+ 
+     public function destroy(string $id)
+@@ -57,7 +62,7 @@ class ElibraryController extends Controller
+         $item = DB::table('funtime_items')->where('id', $id)->first();
+         DB::table('funtime_items')->where('id', $id)->delete();
+ 
+-        return redirect(route('public.elibrary', $item ? ['type' => $item->type] : [], false))->with('ok', 'Item delete ho gaya.');
++        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item delete ho gaya.');
+     }
+ 
+     /** Turn a YouTube watch/short URL into an embed URL (null for anything else). */
+diff --git a/app/Http/Controllers/PublicCardsController.php b/app/Http/Controllers/PublicCardsController.php
+index 0636789..2550a1e 100644
+--- a/app/Http/Controllers/PublicCardsController.php
++++ b/app/Http/Controllers/PublicCardsController.php
+@@ -14,7 +14,13 @@ class PublicCardsController extends PublicLookupController
+ {
+     public function show()
+     {
+-        return view('pages.id-cards', ['error' => null, 'terror' => null, 'card' => null]);
++        return view('pages.id-cards', ['error' => null, 'terror' => null, 'card' => null, 'tab' => 'student']);
++    }
++
++    /** Teacher ID tab: only for signed-in staff (the route sends guests to the login page). */
++    public function staff()
++    {
++        return view('pages.id-cards', ['error' => null, 'terror' => null, 'card' => null, 'tab' => 'teacher']);
+     }
+ 
+     /** Student: search, then show the card on the page. */
+@@ -27,11 +33,11 @@ class PublicCardsController extends PublicLookupController
+             $error = 'Yeh student ab school mein enrolled nahi (passed out / LC issued), is liye ID card jari nahi ho sakta.';
+         }
+         if (! $student) {
+-            return view('pages.id-cards', ['error' => $error, 'terror' => null, 'card' => null]);
++            return view('pages.id-cards', ['error' => $error, 'terror' => null, 'card' => null, 'tab' => 'student']);
+         }
+ 
+         return view('pages.id-cards', [
+-            'error' => null, 'terror' => null,
++            'error' => null, 'terror' => null, 'tab' => 'student',
+             'card' => ['type' => 'student', 'person' => $student, 'idText' => CardData::studentId($student), 'qr' => CardData::qr($student),
+                 'pdfUrl' => URL::temporarySignedRoute('public.id-cards.pdf', now()->addMinutes(30), ['student' => $student->id], false)],
+         ]);
+@@ -72,13 +78,13 @@ class PublicCardsController extends PublicLookupController
+         $error = null;
+         $teacher = $this->lookupTeacher($request, $error);
+         if (! $teacher) {
+-            return view('pages.id-cards', ['error' => null, 'terror' => $error, 'card' => null]);
++            return view('pages.id-cards', ['error' => null, 'terror' => $error, 'card' => null, 'tab' => 'teacher']);
+         }
+         $card = $teacher->replicate();          // preview copy: never print the CNIC on a public page
+         $card->id = $teacher->id; $card->cnic = null; $card->photo_url = $teacher->photo_url;
+ 
+         return view('pages.id-cards', [
+-            'error' => null, 'terror' => null,
++            'error' => null, 'terror' => null, 'tab' => 'teacher',
+             'card' => ['type' => 'teacher', 'person' => $card, 'idText' => CardData::staffId($teacher, true), 'qr' => CardData::staffQr($teacher),
+                 'pdfUrl' => URL::temporarySignedRoute('public.id-cards.teacher.pdf', now()->addMinutes(30), ['teacher' => $teacher->id], false)],
+         ]);
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index daf5249..f2322c3 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -253,6 +253,7 @@
+             ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
+             ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
++            ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
+         ];
+     } elseif ($role === 'admin') {
+         $nav = [
+@@ -275,6 +276,7 @@
+             ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
++            ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*'],
+@@ -362,6 +364,7 @@
+             ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
++            ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+             ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
+@@ -399,6 +402,7 @@
+                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+                 ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
+                 ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
++                ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
+                 ];
+         }
+     }
+diff --git a/resources/views/pages/elibrary-manage.blade.php b/resources/views/pages/elibrary-manage.blade.php
+new file mode 100644
+index 0000000..c8ac395
+--- /dev/null
++++ b/resources/views/pages/elibrary-manage.blade.php
+@@ -0,0 +1,48 @@
++@extends('layouts.portal')
++
++@section('title', 'E-Library Manage')
++
++@section('content')
++    @include('pages._hero', ['pill' => 'E-Library — Manage (Staff)'])
++    @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
++    @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
++    <p class="sd sd-note">Yahan se story, poem, book, video aur song add / edit / delete karen. Public E-Library mein sirf dekhne ke liye hain. <a href="{{ route('public.elibrary', [], false) }}">E-Library dekhen</a></p>
++
++            <div class="lk-card">
++            <div class="lk-title">{{ $edit ? 'Edit Item' : 'Add Item' }}</div>
++            <form method="POST" action="{{ route('elibrary.store', [], false) }}">
++                @csrf
++                @if ($edit)<input type="hidden" name="id" value="{{ $edit->id }}">@endif
++                <label for="f_type">Type</label>
++                <select id="f_type" name="type">
++                    @foreach ($types as $key => [$label])<option value="{{ $key }}" @selected(old('type', $edit->type ?? $type ?? 'story') === $key)>{{ $label }}</option>@endforeach
++                </select>
++                <label for="f_title">Title</label>
++                <input id="f_title" name="title" required maxlength="200" value="{{ old('title', $edit->title ?? '') }}">
++                <label for="f_media">Video / Song / Book link (optional)</label>
++                <input id="f_media" name="media_url" type="url" placeholder="https://" value="{{ old('media_url', $edit->media_url ?? '') }}">
++                <label for="f_img">Image link (optional)</label>
++                <input id="f_img" name="image_url" type="url" placeholder="https://" value="{{ old('image_url', $edit->image_url ?? '') }}">
++                <label for="f_content">Text (story / poem)</label>
++                <textarea id="f_content" name="content" rows="5" dir="auto">{{ old('content', $edit->content ?? '') }}</textarea>
++                <div class="btn-row"><button type="submit">Save</button>
++                    @if ($edit)<a class="btn ghost" href="{{ route('elibrary.manage', [], false) }}">Cancel</a>@endif</div>
++            </form>
++        </div>
++
++
++    <h2>Sab items ({{ $items->count() }})</h2>
++    @forelse ($items as $f)
++        <div class="fb-item">
++            <small>{{ $types[$f->type][1] }} {{ $types[$f->type][0] }}</small>
++            <h3 dir="auto" style="margin:4px 0 8px">{{ $f->title }}</h3>
++            <a href="{{ route('elibrary.manage', ['edit' => $f->id], false) }}">Edit</a>
++            <form method="POST" action="{{ route('elibrary.destroy', $f->id, false) }}" style="display:inline" onsubmit="return confirm('Ye item delete karein?')">
++                @csrf @method('DELETE')
++                <button type="submit" class="ghost" style="padding:2px 10px;color:#8B2E2E;border-color:#8B2E2E">Delete</button>
++            </form>
++        </div>
++    @empty
++        <p class="sd sd-note">Abhi koi item nahi.</p>
++    @endforelse
++@endsection
+diff --git a/resources/views/pages/elibrary.blade.php b/resources/views/pages/elibrary.blade.php
+index 3aec695..dd142cc 100644
+--- a/resources/views/pages/elibrary.blade.php
++++ b/resources/views/pages/elibrary.blade.php
+@@ -12,7 +12,6 @@
+     @include('pages._hero', ['pill' => 'E-Library — Stories, Poems, Books, Videos & Songs'])
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+-    @php $staff = auth()->check() && in_array(auth()->user()->role, ['admin', 'teacher'], true); @endphp
+ 
+     <p class="sd sd-note">Padhen, khelen aur seekhen hamari activities ke sath.</p>
+ 
+@@ -29,30 +28,6 @@
+         <p><a href="{{ route('public.elibrary', [], false) }}">&larr; E-Library</a></p>
+     @endif
+ 
+-    @if ($staff)
+-        <div class="lk-card">
+-            <div class="lk-title">{{ $edit ? 'Edit Item' : 'Add Item' }}</div>
+-            <form method="POST" action="{{ route('elibrary.store', [], false) }}">
+-                @csrf
+-                @if ($edit)<input type="hidden" name="id" value="{{ $edit->id }}">@endif
+-                <label for="f_type">Type</label>
+-                <select id="f_type" name="type">
+-                    @foreach ($types as $key => [$label])<option value="{{ $key }}" @selected(old('type', $edit->type ?? $type ?? 'story') === $key)>{{ $label }}</option>@endforeach
+-                </select>
+-                <label for="f_title">Title</label>
+-                <input id="f_title" name="title" required maxlength="200" value="{{ old('title', $edit->title ?? '') }}">
+-                <label for="f_media">Video / Song / Book link (optional)</label>
+-                <input id="f_media" name="media_url" type="url" placeholder="https://" value="{{ old('media_url', $edit->media_url ?? '') }}">
+-                <label for="f_img">Image link (optional)</label>
+-                <input id="f_img" name="image_url" type="url" placeholder="https://" value="{{ old('image_url', $edit->image_url ?? '') }}">
+-                <label for="f_content">Text (story / poem)</label>
+-                <textarea id="f_content" name="content" rows="5" dir="auto">{{ old('content', $edit->content ?? '') }}</textarea>
+-                <div class="btn-row"><button type="submit">Save</button>
+-                    @if ($edit)<a class="btn ghost" href="{{ route('public.elibrary', ['type' => $edit->type], false) }}">Cancel</a>@endif</div>
+-            </form>
+-        </div>
+-    @endif
+-
+     @if ($type)
+         @forelse ($items as $f)
+             @php $embed = \App\Http\Controllers\ElibraryController::youtubeEmbed($f->media_url); [$label, $icon, $cta] = $types[$f->type]; @endphp
+@@ -68,13 +43,6 @@
+                     <a class="btn" href="{{ $f->media_url }}" target="_blank" rel="noopener noreferrer">{{ $cta }}</a>
+                 @endif
+                 @if ($f->content)<p dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
+-                @if ($staff)
+-                    <a href="{{ route('public.elibrary', ['type' => $f->type, 'edit' => $f->id], false) }}">Edit</a>
+-                    <form method="POST" action="{{ route('elibrary.destroy', $f->id, false) }}" style="display:inline" onsubmit="return confirm('Ye item delete karein?')">
+-                        @csrf @method('DELETE')
+-                        <button type="submit" class="ghost" style="padding:2px 10px;color:#8B2E2E;border-color:#8B2E2E">Delete</button>
+-                    </form>
+-                @endif
+             </div>
+         @empty
+             <p class="sd sd-note">Is category mein abhi kuch nahi.</p>
+diff --git a/resources/views/pages/id-cards.blade.php b/resources/views/pages/id-cards.blade.php
+index e9f708e..8659f9d 100644
+--- a/resources/views/pages/id-cards.blade.php
++++ b/resources/views/pages/id-cards.blade.php
+@@ -6,10 +6,21 @@
+     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">
+     @include('pages._hero', ['pill' => 'ID Card Generator — Identity Verification'])
+     <p class="sd sd-note">GR نمبر ۽ تاريخ پيدائش سان پنهنجو ID ڪارڊ ڏسو ۽ ڊائونلوڊ ڪريو.</p>
++    @php $tab = $tab ?? 'student'; @endphp
++    <style>
++        .id-tabs { display: flex; gap: 8px; margin: 8px 0 12px; }
++        .id-tabs a { flex: 1; text-align: center; padding: 11px 10px; border-radius: 14px; border: 2px solid #0F5132; font-weight: 700; text-decoration: none; color: #0F5132; background: #fff; }
++        .id-tabs a.on { background: #0F5132; color: #fff; }
++    </style>
++    <div class="id-tabs">
++        <a href="{{ route('public.id-cards', [], false) }}" class="{{ $tab === 'student' ? 'on' : '' }}">Student ID Card</a>
++        <a href="{{ route('public.id-cards.staff', [], false) }}" class="{{ $tab === 'teacher' ? 'on' : '' }}">Teacher ID Card</a>
++    </div>
+     <div class="pc-grid">
+         <div class="pc-forms">
++            @if ($tab === 'teacher')
+             <div class="lk-card">
+-                <div class="lk-title">Teacher ID Card</div>
++                <div class="lk-title">Teacher ID Card (Staff)</div>
+                 @if ($terror)<div class="err"><p>{{ $terror }}</p></div>@endif
+                 <form method="POST" action="{{ route('public.id-cards.teacher', [], false) }}">
+                     @csrf
+@@ -21,6 +32,7 @@
+                     </div>
+                 </form>
+             </div>
++            @else
+             <div class="lk-card">
+                 <div class="lk-title">Student ID Card</div>
+                 @if ($error)<div class="err"><p>{{ $error }}</p></div>@endif
+@@ -36,6 +48,7 @@
+                     </div>
+                 </form>
+             </div>
++            @endif
+         </div>
+         <div>
+             @if ($card)
+diff --git a/routes/web.php b/routes/web.php
+index b504a7b..b894134 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -171,7 +171,11 @@ Route::post('/results', [\App\Http\Controllers\PublicResultsController::class, '
+ Route::get('/id-cards', [\App\Http\Controllers\PublicCardsController::class, 'show'])->name('public.id-cards');
+ Route::post('/id-cards', [\App\Http\Controllers\PublicCardsController::class, 'download'])->middleware('throttle:30,1')->name('public.id-cards.download');
+ Route::get('/id-cards/pdf/{student}', [\App\Http\Controllers\PublicCardsController::class, 'pdf'])->middleware(['signed:relative', 'throttle:30,1'])->name('public.id-cards.pdf');
+-Route::post('/id-cards/teacher', [\App\Http\Controllers\PublicCardsController::class, 'teacher'])->middleware('throttle:30,1')->name('public.id-cards.teacher');
++// Teacher ID cards are for signed-in staff only: guests are sent to the Staff Login first.
++Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
++    Route::get('/id-cards/staff', [\App\Http\Controllers\PublicCardsController::class, 'staff'])->name('public.id-cards.staff');
++    Route::post('/id-cards/teacher', [\App\Http\Controllers\PublicCardsController::class, 'teacher'])->middleware('throttle:30,1')->name('public.id-cards.teacher');
++});
+ Route::get('/id-cards/teacher/pdf/{teacher}', [\App\Http\Controllers\PublicCardsController::class, 'teacherPdf'])->middleware(['signed:relative', 'throttle:30,1'])->name('public.id-cards.teacher.pdf');
+ Route::get('/feedback', [\App\Http\Controllers\PublicPagesController::class, 'feedbackForm'])->name('public.feedback');
+ Route::post('/feedback', [\App\Http\Controllers\PublicPagesController::class, 'feedbackStore'])->middleware('throttle:5,10')->name('public.feedback.store');
+@@ -237,6 +241,7 @@ Route::get('/alumni', [\App\Http\Controllers\PublicRecordsController::class, 'al
+ Route::view('/kids-corner', 'pages.kids-corner')->name('public.kids-corner');
+ Route::get('/e-library', [\App\Http\Controllers\ElibraryController::class, 'index'])->name('public.elibrary');
+ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
++    Route::get('/e-library/manage', [\App\Http\Controllers\ElibraryController::class, 'manage'])->name('elibrary.manage');
+     Route::post('/e-library', [\App\Http\Controllers\ElibraryController::class, 'store'])->name('elibrary.store');
+     Route::delete('/e-library/{id}', [\App\Http\Controllers\ElibraryController::class, 'destroy'])->name('elibrary.destroy');
+ });
+diff --git a/tests/Feature/CardPreviewTest.php b/tests/Feature/CardPreviewTest.php
+index 7df158b..5ceacc6 100644
+--- a/tests/Feature/CardPreviewTest.php
++++ b/tests/Feature/CardPreviewTest.php
+@@ -29,6 +29,7 @@ class CardPreviewTest extends TestCase
+     public function test_teacher_card_lookup_by_pid_or_cnic_and_hides_cnic(): void
+     {
+         Teacher::forceCreate(['id' => 'tchcard001', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'designation' => 'JEST', 'created_at' => now()]);
++        $this->actingAs(User::forceCreate(['name' => 'T', 'email' => 'tt@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
+         $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])->assertOk()->assertSee('WARIS')->assertSee('JEST')->assertDontSee('41234');
+         $this->post('/id-cards/teacher', ['cnic_pid' => '4123412345671'])->assertOk()->assertSee('WARIS');
+         $this->post('/id-cards/teacher', ['cnic_pid' => '999'])->assertOk()->assertSee('nahi mila')->assertDontSee('WARIS');
+@@ -66,6 +67,7 @@ class CardPreviewTest extends TestCase
+     {
+         if (! extension_loaded("gd")) { $this->markTestSkipped("GD missing"); }
+         Teacher::forceCreate(['id' => 'tchcard001', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'dob' => '1990-05-05', 'designation' => 'JEST', 'created_at' => now()]);
++        $this->actingAs(User::forceCreate(['name' => 'T', 'email' => 'tt@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
+         $html = $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])
+             ->assertOk()->assertDontSee('10829975')->assertSee('*****975')->assertDontSee('May 05, 1990')->assertDontSee('Date of Birth')->getContent();
+         $this->get($this->pdfHref($html, '/id-cards/teacher/pdf/'))->assertOk()->assertHeader('content-type', 'application/pdf');
+@@ -180,4 +182,14 @@ class CardPreviewTest extends TestCase
+         ]);
+         $this->get('/')->assertOk()->assertSee('id="gs"', false)->assertSee('Sports Day')->assertSee('class="dots"', false);
+     }
++
++    public function test_teacher_id_tab_needs_staff_login(): void
++    {
++        Teacher::forceCreate(['id' => 'tchcard001', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'designation' => 'JEST', 'created_at' => now()]);
++        $this->get('/id-cards')->assertOk()->assertSee('Student ID Card')->assertSee('Teacher ID Card')->assertSee('GR / Roll number')->assertDontSee('CNIC / PID');
++        $this->get('/id-cards/staff')->assertRedirect('/login');
++        $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])->assertRedirect('/login');
++        $this->actingAs(User::forceCreate(['name' => 'T', 'email' => 'tt@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
++        $this->get('/id-cards/staff')->assertOk()->assertSee('CNIC / PID')->assertDontSee('GR / Roll number');
++    }
+ }
+diff --git a/tests/Feature/ElibraryKidsTest.php b/tests/Feature/ElibraryKidsTest.php
+index 5fa5217..67dd398 100644
+--- a/tests/Feature/ElibraryKidsTest.php
++++ b/tests/Feature/ElibraryKidsTest.php
+@@ -31,9 +31,10 @@ class ElibraryKidsTest extends TestCase
+         $this->assertDatabaseCount('funtime_items', 0);
+ 
+         $this->actingAs($this->user('teacher'));
+-        $this->post('/e-library', ['type' => 'story', 'title' => 'Billi', 'content' => 'Ek thi billi'])->assertRedirect('/e-library?type=story');
++        $this->post('/e-library', ['type' => 'story', 'title' => 'Billi', 'content' => 'Ek thi billi'])->assertRedirect('/e-library/manage');
+         $id = DB::table('funtime_items')->value('id');
+-        $this->get('/e-library?type=story')->assertOk()->assertSee('Billi')->assertSee('Edit');
++        $this->get('/e-library?type=story')->assertOk()->assertSee('Billi')->assertDontSee('Add Item')->assertDontSee('Delete');
++        $this->get('/e-library/manage')->assertOk()->assertSee('Add Item')->assertSee('Billi')->assertSee('Edit')->assertSee('Delete');
+         $this->post('/e-library', ['id' => $id, 'type' => 'story', 'title' => 'Billi 2'])->assertRedirect();
+         $this->assertDatabaseHas('funtime_items', ['id' => $id, 'title' => 'Billi 2']);
+         $this->post('/e-library', ['type' => 'video', 'title' => 'V', 'media_url' => 'javascript:alert(1)'])->assertSessionHasErrors('media_url');
+@@ -41,6 +42,12 @@ class ElibraryKidsTest extends TestCase
+         $this->assertDatabaseCount('funtime_items', 0);
+     }
+ 
++    public function test_public_cannot_open_manage_page(): void
++    {
++        $this->get('/e-library/manage')->assertRedirect('/login');
++        $this->get('/e-library')->assertOk()->assertDontSee('Add Item');
++    }
++
+     public function test_youtube_embed_only_for_youtube(): void
+     {
+         $f = \App\Http\Controllers\ElibraryController::class;
+diff --git a/tests/Feature/StaffBioAndPhotoCropTest.php b/tests/Feature/StaffBioAndPhotoCropTest.php
+index dd67ecf..b57bbe4 100644
+--- a/tests/Feature/StaffBioAndPhotoCropTest.php
++++ b/tests/Feature/StaffBioAndPhotoCropTest.php
+@@ -27,6 +27,7 @@ class StaffBioAndPhotoCropTest extends TestCase
+     {
+         $t = Teacher::forceCreate(['id' => 'tchbio0002', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'designation' => 'JEST', 'created_at' => now()]);
+         $this->assertStringStartsWith('data:image/', \App\Support\CardData::staffQr($t));
++        $this->actingAs(\App\Models\User::forceCreate(['name' => 'T', 'email' => 'tq@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
+         $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])->assertOk()->assertSee('Scan for school &amp; staff biodata', false);
+     }
+ 
