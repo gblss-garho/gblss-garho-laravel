@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Old-site "E-Library" (FunTime): stories, poems, books, videos, songs. Public read, staff manage. */
+/** Old-site "E-Library" (FunTime): stories, poems, books, videos, songs. Public read-only; staff manage from the portal (/e-library/manage). */
 class ElibraryController extends Controller
 {
     public const TYPES = [
@@ -23,12 +23,17 @@ class ElibraryController extends Controller
         $type = array_key_exists((string) $type, self::TYPES) ? $type : null;
         $counts = DB::table('funtime_items')->select('type', DB::raw('count(*) c'))->groupBy('type')->pluck('c', 'type');
         $items = $type ? DB::table('funtime_items')->where('type', $type)->orderByDesc('created_at')->get() : collect();
-        $edit = null;
-        if (auth()->check() && $request->query('edit')) {
-            $edit = DB::table('funtime_items')->where('id', $request->query('edit'))->first();
-        }
 
-        return view('pages.elibrary', ['types' => self::TYPES, 'counts' => $counts, 'type' => $type, 'items' => $items, 'edit' => $edit]);
+        return view('pages.elibrary', ['types' => self::TYPES, 'counts' => $counts, 'type' => $type, 'items' => $items]);
+    }
+
+    /** Staff portal page: add / edit / delete items. The public E-Library only shows them. */
+    public function manage(Request $request)
+    {
+        $edit = $request->query('edit') ? DB::table('funtime_items')->where('id', $request->query('edit'))->first() : null;
+        $items = DB::table('funtime_items')->orderByDesc('created_at')->get();
+
+        return view('pages.elibrary-manage', ['types' => self::TYPES, 'items' => $items, 'edit' => $edit]);
     }
 
     public function store(Request $request)
@@ -49,7 +54,7 @@ class ElibraryController extends Controller
             DB::table('funtime_items')->insert($data + ['id' => Str::random(10), 'created_at' => now(), 'updated_at' => now()]);
         }
 
-        return redirect(route('public.elibrary', ['type' => $data['type']], false))->with('ok', 'Item save ho gaya.');
+        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item save ho gaya.');
     }
 
     public function destroy(string $id)
@@ -57,7 +62,7 @@ class ElibraryController extends Controller
         $item = DB::table('funtime_items')->where('id', $id)->first();
         DB::table('funtime_items')->where('id', $id)->delete();
 
-        return redirect(route('public.elibrary', $item ? ['type' => $item->type] : [], false))->with('ok', 'Item delete ho gaya.');
+        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item delete ho gaya.');
     }
 
     /** Turn a YouTube watch/short URL into an embed URL (null for anything else). */

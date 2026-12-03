@@ -6,10 +6,21 @@
     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">
     @include('pages._hero', ['pill' => 'ID Card Generator — Identity Verification'])
     <p class="sd sd-note">GR نمبر ۽ تاريخ پيدائش سان پنهنجو ID ڪارڊ ڏسو ۽ ڊائونلوڊ ڪريو.</p>
+    @php $tab = $tab ?? 'student'; @endphp
+    <style>
+        .id-tabs { display: flex; gap: 8px; margin: 8px 0 12px; }
+        .id-tabs a { flex: 1; text-align: center; padding: 11px 10px; border-radius: 14px; border: 2px solid #0F5132; font-weight: 700; text-decoration: none; color: #0F5132; background: #fff; }
+        .id-tabs a.on { background: #0F5132; color: #fff; }
+    </style>
+    <div class="id-tabs">
+        <a href="{{ route('public.id-cards', [], false) }}" class="{{ $tab === 'student' ? 'on' : '' }}">Student ID Card</a>
+        <a href="{{ route('public.id-cards.staff', [], false) }}" class="{{ $tab === 'teacher' ? 'on' : '' }}">Teacher ID Card</a>
+    </div>
     <div class="pc-grid">
         <div class="pc-forms">
+            @if ($tab === 'teacher')
             <div class="lk-card">
-                <div class="lk-title">Teacher ID Card</div>
+                <div class="lk-title">Teacher ID Card (Staff)</div>
                 @if ($terror)<div class="err"><p>{{ $terror }}</p></div>@endif
                 <form method="POST" action="{{ route('public.id-cards.teacher', [], false) }}">
                     @csrf
@@ -21,6 +32,7 @@
                     </div>
                 </form>
             </div>
+            @else
             <div class="lk-card">
                 <div class="lk-title">Student ID Card</div>
                 @if ($error)<div class="err"><p>{{ $error }}</p></div>@endif
@@ -36,6 +48,7 @@
                     </div>
                 </form>
             </div>
+            @endif
         </div>
         <div>
             @if ($card)

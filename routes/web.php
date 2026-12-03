@@ -171,7 +171,11 @@ Route::post('/results', [\App\Http\Controllers\PublicResultsController::class, '
 Route::get('/id-cards', [\App\Http\Controllers\PublicCardsController::class, 'show'])->name('public.id-cards');
 Route::post('/id-cards', [\App\Http\Controllers\PublicCardsController::class, 'download'])->middleware('throttle:30,1')->name('public.id-cards.download');
 Route::get('/id-cards/pdf/{student}', [\App\Http\Controllers\PublicCardsController::class, 'pdf'])->middleware(['signed:relative', 'throttle:30,1'])->name('public.id-cards.pdf');
-Route::post('/id-cards/teacher', [\App\Http\Controllers\PublicCardsController::class, 'teacher'])->middleware('throttle:30,1')->name('public.id-cards.teacher');
+// Teacher ID cards are for signed-in staff only: guests are sent to the Staff Login first.
+Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+    Route::get('/id-cards/staff', [\App\Http\Controllers\PublicCardsController::class, 'staff'])->name('public.id-cards.staff');
+    Route::post('/id-cards/teacher', [\App\Http\Controllers\PublicCardsController::class, 'teacher'])->middleware('throttle:30,1')->name('public.id-cards.teacher');
+});
 Route::get('/id-cards/teacher/pdf/{teacher}', [\App\Http\Controllers\PublicCardsController::class, 'teacherPdf'])->middleware(['signed:relative', 'throttle:30,1'])->name('public.id-cards.teacher.pdf');
 Route::get('/feedback', [\App\Http\Controllers\PublicPagesController::class, 'feedbackForm'])->name('public.feedback');
 Route::post('/feedback', [\App\Http\Controllers\PublicPagesController::class, 'feedbackStore'])->middleware('throttle:5,10')->name('public.feedback.store');
@@ -237,6 +241,7 @@ Route::get('/alumni', [\App\Http\Controllers\PublicRecordsController::class, 'al
 Route::view('/kids-corner', 'pages.kids-corner')->name('public.kids-corner');
 Route::get('/e-library', [\App\Http\Controllers\ElibraryController::class, 'index'])->name('public.elibrary');
 Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+    Route::get('/e-library/manage', [\App\Http\Controllers\ElibraryController::class, 'manage'])->name('elibrary.manage');
     Route::post('/e-library', [\App\Http\Controllers\ElibraryController::class, 'store'])->name('elibrary.store');
     Route::delete('/e-library/{id}', [\App\Http\Controllers\ElibraryController::class, 'destroy'])->name('elibrary.destroy');
 });

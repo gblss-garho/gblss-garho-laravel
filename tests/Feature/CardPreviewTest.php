@@ -29,6 +29,7 @@ class CardPreviewTest extends TestCase
     public function test_teacher_card_lookup_by_pid_or_cnic_and_hides_cnic(): void
     {
         Teacher::forceCreate(['id' => 'tchcard001', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'designation' => 'JEST', 'created_at' => now()]);
+        $this->actingAs(User::forceCreate(['name' => 'T', 'email' => 'tt@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
         $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])->assertOk()->assertSee('WARIS')->assertSee('JEST')->assertDontSee('41234');
         $this->post('/id-cards/teacher', ['cnic_pid' => '4123412345671'])->assertOk()->assertSee('WARIS');
         $this->post('/id-cards/teacher', ['cnic_pid' => '999'])->assertOk()->assertSee('nahi mila')->assertDontSee('WARIS');
@@ -66,6 +67,7 @@ class CardPreviewTest extends TestCase
     {
         if (! extension_loaded("gd")) { $this->markTestSkipped("GD missing"); }
         Teacher::forceCreate(['id' => 'tchcard001', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'dob' => '1990-05-05', 'designation' => 'JEST', 'created_at' => now()]);
+        $this->actingAs(User::forceCreate(['name' => 'T', 'email' => 'tt@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
         $html = $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])
             ->assertOk()->assertDontSee('10829975')->assertSee('*****975')->assertDontSee('May 05, 1990')->assertDontSee('Date of Birth')->getContent();
         $this->get($this->pdfHref($html, '/id-cards/teacher/pdf/'))->assertOk()->assertHeader('content-type', 'application/pdf');
@@ -179,5 +181,15 @@ class CardPreviewTest extends TestCase
             ['id' => 'g2', 'url' => 'https://example.com/b.jpg', 'caption' => 'Annual Day', 'created_at' => now()],
         ]);
         $this->get('/')->assertOk()->assertSee('id="gs"', false)->assertSee('Sports Day')->assertSee('class="dots"', false);
+    }
+
+    public function test_teacher_id_tab_needs_staff_login(): void
+    {
+        Teacher::forceCreate(['id' => 'tchcard001', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'designation' => 'JEST', 'created_at' => now()]);
+        $this->get('/id-cards')->assertOk()->assertSee('Student ID Card')->assertSee('Teacher ID Card')->assertSee('GR / Roll number')->assertDontSee('CNIC / PID');
+        $this->get('/id-cards/staff')->assertRedirect('/login');
+        $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])->assertRedirect('/login');
+        $this->actingAs(User::forceCreate(['name' => 'T', 'email' => 'tt@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
+        $this->get('/id-cards/staff')->assertOk()->assertSee('CNIC / PID')->assertDontSee('GR / Roll number');
     }
 }

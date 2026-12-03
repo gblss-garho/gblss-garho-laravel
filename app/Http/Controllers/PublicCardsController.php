@@ -14,7 +14,13 @@ class PublicCardsController extends PublicLookupController
 {
     public function show()
     {
-        return view('pages.id-cards', ['error' => null, 'terror' => null, 'card' => null]);
+        return view('pages.id-cards', ['error' => null, 'terror' => null, 'card' => null, 'tab' => 'student']);
+    }
+
+    /** Teacher ID tab: only for signed-in staff (the route sends guests to the login page). */
+    public function staff()
+    {
+        return view('pages.id-cards', ['error' => null, 'terror' => null, 'card' => null, 'tab' => 'teacher']);
     }
 
     /** Student: search, then show the card on the page. */
@@ -27,11 +33,11 @@ class PublicCardsController extends PublicLookupController
             $error = 'Yeh student ab school mein enrolled nahi (passed out / LC issued), is liye ID card jari nahi ho sakta.';
         }
         if (! $student) {
-            return view('pages.id-cards', ['error' => $error, 'terror' => null, 'card' => null]);
+            return view('pages.id-cards', ['error' => $error, 'terror' => null, 'card' => null, 'tab' => 'student']);
         }
 
         return view('pages.id-cards', [
-            'error' => null, 'terror' => null,
+            'error' => null, 'terror' => null, 'tab' => 'student',
             'card' => ['type' => 'student', 'person' => $student, 'idText' => CardData::studentId($student), 'qr' => CardData::qr($student),
                 'pdfUrl' => URL::temporarySignedRoute('public.id-cards.pdf', now()->addMinutes(30), ['student' => $student->id], false)],
         ]);
@@ -72,13 +78,13 @@ class PublicCardsController extends PublicLookupController
         $error = null;
         $teacher = $this->lookupTeacher($request, $error);
         if (! $teacher) {
-            return view('pages.id-cards', ['error' => null, 'terror' => $error, 'card' => null]);
+            return view('pages.id-cards', ['error' => null, 'terror' => $error, 'card' => null, 'tab' => 'teacher']);
         }
         $card = $teacher->replicate();          // preview copy: never print the CNIC on a public page
         $card->id = $teacher->id; $card->cnic = null; $card->photo_url = $teacher->photo_url;
 
         return view('pages.id-cards', [
-            'error' => null, 'terror' => null,
+            'error' => null, 'terror' => null, 'tab' => 'teacher',
             'card' => ['type' => 'teacher', 'person' => $card, 'idText' => CardData::staffId($teacher, true), 'qr' => CardData::staffQr($teacher),
                 'pdfUrl' => URL::temporarySignedRoute('public.id-cards.teacher.pdf', now()->addMinutes(30), ['teacher' => $teacher->id], false)],
         ]);

@@ -253,6 +253,7 @@
             ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
             ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+            ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
         ];
     } elseif ($role === 'admin') {
         $nav = [
@@ -275,6 +276,7 @@
             ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*'],
             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*'],
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
+            ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
             ['Security', route('admin.security.index', [], false), 'admin/security*'],
             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
             ['Backups', route('admin.backups', [], false), 'admin/backups*'],
@@ -362,6 +364,7 @@
             ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
+            ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
             ['Backups', route('admin.backups', [], false), 'admin/backups*', '💾'],
@@ -399,6 +402,7 @@
                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
                 ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
                 ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
+                ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
                 ];
         }
     }

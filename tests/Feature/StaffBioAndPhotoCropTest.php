@@ -27,6 +27,7 @@ class StaffBioAndPhotoCropTest extends TestCase
     {
         $t = Teacher::forceCreate(['id' => 'tchbio0002', 'name' => 'Waris', 'pid' => '10829975', 'cnic' => '41234-1234567-1', 'designation' => 'JEST', 'created_at' => now()]);
         $this->assertStringStartsWith('data:image/', \App\Support\CardData::staffQr($t));
+        $this->actingAs(\App\Models\User::forceCreate(['name' => 'T', 'email' => 'tq@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]));
         $this->post('/id-cards/teacher', ['cnic_pid' => '10829975'])->assertOk()->assertSee('Scan for school &amp; staff biodata', false);
     }
 
