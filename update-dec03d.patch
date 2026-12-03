@@ -1,0 +1,145 @@
+diff --git a/app/Http/Controllers/AdminAwardsController.php b/app/Http/Controllers/AdminAwardsController.php
+index 03d3356..22f0063 100644
+--- a/app/Http/Controllers/AdminAwardsController.php
++++ b/app/Http/Controllers/AdminAwardsController.php
+@@ -33,6 +33,7 @@ class AdminAwardsController extends Controller
+ 
+     public function pick(Request $request, MonthlyAwards $awards)
+     {
++        \Illuminate\Support\Facades\Cache::forget('home:data');
+         $d = $request->validate(['kind' => 'required|in:student,teacher', 'id' => 'required|string']);
+         $month = $this->month($request);
+         $list = $d['kind'] === 'student' ? $awards->studentCandidates($month) : $awards->teacherCandidates($month);
+@@ -47,6 +48,7 @@ class AdminAwardsController extends Controller
+ 
+     public function hide(Request $request)
+     {
++        \Illuminate\Support\Facades\Cache::forget('home:data');
+         $d = $request->validate(['kind' => 'required|in:student,teacher']);
+         $month = $this->month($request);
+         $row = DB::table('monthly_awards')->where('kind', $d['kind'])->where('month', $month)->first();
+diff --git a/app/Http/Controllers/PublicHomeController.php b/app/Http/Controllers/PublicHomeController.php
+index 402aba0..8753c2c 100644
+--- a/app/Http/Controllers/PublicHomeController.php
++++ b/app/Http/Controllers/PublicHomeController.php
+@@ -7,13 +7,21 @@ use Illuminate\Support\Facades\DB;
+ class PublicHomeController extends Controller
+ {
+     public function index()
++    {
++        // The home page is the busiest page; its data changes slowly, so build it once and reuse for 2 minutes
++        $ttl = (int) env('HOME_CACHE_TTL', 120);
++        $data = $ttl > 0 ? \Illuminate\Support\Facades\Cache::remember('home:data', $ttl, fn () => $this->data()) : $this->data();
++
++        return view('pages.home', ['festive' => $this->festive()] + $data);
++    }
++
++    private function data(): array
+     {
+         $classes = ['VI', 'VII', 'VIII'];
+         $counts = DB::table('students')->where('passed_out', false)->whereIn('class', $classes)
+             ->selectRaw('class, count(*) as c')->groupBy('class')->pluck('c', 'class');
+ 
+-        return view('pages.home', [
+-            'festive' => $this->festive(),
++        return [
+             'info' => DB::table('school_info')->where('id', 1)->first(),
+             'students' => DB::table('students')->where('passed_out', false)->count(),
+             'teachers' => DB::table('teachers')->count(),
+@@ -25,9 +33,10 @@ class PublicHomeController extends Controller
+             'awards' => app(\App\Services\MonthlyAwards::class)->forHome(),
+             'wotd' => \App\Support\WordOfTheDay::today(),
+             'photos' => DB::table('gallery')->orderByDesc('created_at')->limit(8)->get(),
+-        ]);
++        ];
+     }
+ 
++
+     /** Which festive theme (if any) the home page should wear today. */
+     private function festive(): ?string
+     {
+diff --git a/phpunit.xml b/phpunit.xml
+index 90fce25..da66e6b 100644
+--- a/phpunit.xml
++++ b/phpunit.xml
+@@ -20,6 +20,7 @@
+         <env name="APP_ENV" value="testing"/>
+         <env name="BCRYPT_ROUNDS" value="4"/>
+         <env name="CACHE_STORE" value="array"/>
++        <env name="HOME_CACHE_TTL" value="0"/>
+         <env name="DB_CONNECTION" value="sqlite"/>
+         <env name="DB_DATABASE" value=":memory:"/>
+         <env name="MAIL_MAILER" value="array"/>
+diff --git a/resources/views/pages/date-sheet.blade.php b/resources/views/pages/date-sheet.blade.php
+index 189f39d..5efa3d1 100644
+--- a/resources/views/pages/date-sheet.blade.php
++++ b/resources/views/pages/date-sheet.blade.php
+@@ -3,6 +3,19 @@
+ @section('title', 'Date Sheet')
+ 
+ @section('content')
++    <style>
++        @media print {
++            @page { size: A4 portrait; margin: 10mm; }
++            header, .m-nav, .more-sheet, .more-backdrop, .site-foot, footer, .hero-lk, .ds-tools, .ajrak { display:none !important; }
++            html, body { background:#fff !important; height:auto !important; min-height:0 !important; }
++            main { padding:0 !important; margin:0 !important; }
++            .lk-card { box-shadow:none !important; border:0 !important; margin:0 !important; padding:0 !important; break-inside:avoid; page-break-inside:avoid; }
++            .lk-title { text-align:center; font-size:16px; margin:0 0 4px; }
++            .ds-sheet table { font-size:13px; width:100%; }
++            .ds-sheet th, .ds-sheet td { padding:5px 6px !important; font-size:13px !important; }
++            .ds-sheet { zoom:1; }
++        }
++    </style>
+     <div class="hero-lk">
+         <div class="ring"><img src="{{ file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg')) }}" alt=""></div>
+         <h2>Government Boys Lower Secondary School Garho</h2>
+@@ -10,14 +23,14 @@
+         <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
+     </div>
+ 
+-    <p style="text-align:center">
++    <p class="ds-tools" style="text-align:center">
+         <a href="{{ route('public.datesheet', [], false) }}" style="{{ $class === null ? 'font-weight:bold' : '' }}">Sab classes</a>
+         @foreach ($classes as $c) &middot; <a href="{{ route('public.datesheet', ['class' => $c], false) }}" style="{{ $class === $c ? 'font-weight:bold' : '' }}">Class {{ $c }}</a>@endforeach
+         &middot; <a href="#" onclick="window.print();return false">🖨️ Print</a>
+     </p>
+ 
+     @forelse ($sheets as $sheet)
+-        <div class="lk-card">
++        <div class="lk-card ds-sheet">
+             <div class="lk-title">{{ $sheet->title }}</div>
+             @if ($sheet->notes)<p dir="auto" style="font-size:14px">{{ $sheet->notes }}</p>@endif
+             @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => $class, 'today' => $today])
+diff --git a/tests/Feature/HomeCacheTest.php b/tests/Feature/HomeCacheTest.php
+new file mode 100644
+index 0000000..82958f4
+--- /dev/null
++++ b/tests/Feature/HomeCacheTest.php
+@@ -0,0 +1,26 @@
++<?php
++
++namespace Tests\Feature;
++
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\Cache;
++use Tests\TestCase;
++
++class HomeCacheTest extends TestCase
++{
++    use RefreshDatabase;
++
++    public function test_home_data_is_cached_when_ttl_is_on(): void
++    {
++        putenv('HOME_CACHE_TTL=120');
++        $_ENV['HOME_CACHE_TTL'] = '120';
++        try {
++            $this->get('/')->assertOk();
++            $this->assertTrue(Cache::has('home:data'));
++            $this->get('/')->assertOk();
++        } finally {
++            putenv('HOME_CACHE_TTL=0');
++            $_ENV['HOME_CACHE_TTL'] = '0';
++        }
++    }
++}
