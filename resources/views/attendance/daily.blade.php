@@ -3,7 +3,7 @@
 @section('title', 'Daily Attendance')
 
 @section('content')
-    <link rel="stylesheet" href="{{ asset('css/daily-attendance.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/daily-attendance.css') }}?v={{ @filemtime(public_path('css/daily-attendance.css')) }}">
     @php $circ = 2 * M_PI * 52; @endphp
     <div class="da">
         <p style="margin:0"><a href="{{ $back }}">&larr; Dashboard</a></p>
@@ -27,20 +27,12 @@
                     <div><b id="daPct">{{ $t['percent'] }}%</b><small>Present</small></div>
                 </div>
                 <div class="da-k">
-                    <div><small>TOTAL</small><b id="kT">{{ $t['total'] }}</b></div>
-                    <div><small>PRESENT</small><b class="g" id="kP">{{ $t['present'] }}</b></div>
-                    <div><small>ABSENT</small><b class="r" id="kA">{{ $t['absent'] }}</b></div>
-                    <div><small>LEAVE</small><b class="y" id="kL">{{ $t['leave'] }}</b></div>
-                    <div><small>PERCENTAGE</small><b class="y" id="kC">{{ $t['percent'] }}%</b></div>
+                    <div><small>TOTAL</small><b id="kT">{{ $t['total'] }}</b><em><i id="gT_M"></i><i id="gT_F"></i></em></div>
+                    <div><small>PRESENT</small><b class="g" id="kP">{{ $t['present'] }}</b><em><i id="gP_M"></i><i id="gP_F"></i></em></div>
+                    <div><small>ABSENT</small><b class="r" id="kA">{{ $t['absent'] }}</b><em><i id="gA_M"></i><i id="gA_F"></i></em></div>
+                    <div><small>LEAVE</small><b class="y" id="kL">{{ $t['leave'] }}</b><em><i id="gL_M"></i><i id="gL_F"></i></em></div>
+                    <div><small>PERCENTAGE</small><b class="y" id="kC">{{ $t['percent'] }}%</b><em><i id="gC_M"></i><i id="gC_F"></i></em></div>
                 </div>
-            </section>
-
-            <section class="da-gen" id="daGen">
-                <div class="da-gh"><span></span><span>Total</span><span>Present</span><span>Absent</span><span>Leave</span><span>%</span></div>
-                @foreach (['M' => 'Boys', 'F' => 'Girls', 'U' => 'Gender set nahi'] as $gk => $gl)
-                    <div class="da-gr" data-g="{{ $gk }}" @if ($gk === 'U') hidden @endif><b>{{ $gl }}</b><span class="t">0</span><span class="p g">0</span><span class="a r">0</span><span class="l y">0</span><span class="c">0%</span></div>
-                @endforeach
-                <small id="daGenHint" hidden>Jin bachchon ka gender set nahi, unke naam ke saath Boy / Girl ke button aate hain, ek baar dabayen.</small>
             </section>
 
             <div class="da-bar">
@@ -53,7 +45,7 @@
                 @forelse ($students as $s)
                     @php $m = $t['marks'][$s->id] ?? null; @endphp
                     <div class="da-row" data-id="{{ $s->id }}">
-                        <div class="n"><i>{{ $s->gr_number }}</i> {{ $s->name }}@if (! $s->gender) <span class="gs"><a role="button" data-gset="M">Boy</a><a role="button" data-gset="F">Girl</a></span>@endif</div>
+                        <div class="n"><i>{{ $s->gr_number }}</i> {{ $s->name }}</div>
                         <div class="b">
                             @foreach (['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'] as $k => $lab)
                                 <button type="button" data-s="{{ $k }}" class="{{ $m === $k ? 'on k'.$k : '' }}">{{ $lab }}</button>
@@ -70,7 +62,7 @@
             <script>
                 (function () {
                     var URL = @json($saveUrl), CSRF = @json(csrf_token()), CLASS = @json($class), DATE = @json($date), CIRC = {{ $circ }};
-                    var GURL = @json($genderUrl), G = @json($students->pluck('gender', 'id'));
+                    var G = @json($students->pluck('gender', 'id'));
                     var saved = @json($t['marks']), cur = Object.assign({}, saved), TOTAL = {{ $t['total'] }};
                     var list = document.getElementById('daList'), msg = document.getElementById('daMsg'), btn = document.getElementById('daSave'), note = document.getElementById('daNote');
                     function dirty() { var ids = new Set(Object.keys(saved).concat(Object.keys(cur))); var out = {}; ids.forEach(function (id) { if (saved[id] !== cur[id]) out[id] = cur[id] || 'clear'; }); return out; }
@@ -83,13 +75,13 @@
                         document.getElementById('kC').textContent = pct + '%'; document.getElementById('daPct').textContent = pct + '%';
                         document.getElementById('daArc').setAttribute('stroke-dasharray', (CIRC * pct / 100) + ' ' + CIRC);
                         document.getElementById('daLeft').textContent = un > 0 ? un + ' students not yet marked' : 'Sab students mark ho gaye';
-                        var gs = { M: { t: 0, P: 0, A: 0, L: 0 }, F: { t: 0, P: 0, A: 0, L: 0 }, U: { t: 0, P: 0, A: 0, L: 0 } };
-                        Object.keys(G).forEach(function (id) { var g = G[id] === 'M' || G[id] === 'F' ? G[id] : 'U'; gs[g].t++; if (cur[id] && gs[g][cur[id]] !== undefined) gs[g][cur[id]]++; });
-                        ['M', 'F', 'U'].forEach(function (k) {
-                            var r = document.querySelector('#daGen .da-gr[data-g="' + k + '"]'), v = gs[k];
-                            r.querySelector('.t').textContent = v.t; r.querySelector('.p').textContent = v.P; r.querySelector('.a').textContent = v.A; r.querySelector('.l').textContent = v.L;
-                            r.querySelector('.c').textContent = (v.t ? Math.round(v.P / v.t * 100) : 0) + '%';
-                            if (k === 'U') { r.hidden = !v.t; document.getElementById('daGenHint').hidden = !v.t; }
+                        var gs = { M: { t: 0, P: 0, A: 0, L: 0 }, F: { t: 0, P: 0, A: 0, L: 0 } };
+                        Object.keys(G).forEach(function (id) { var g = G[id]; if (g !== 'M' && g !== 'F') return; gs[g].t++; if (cur[id] && gs[g][cur[id]] !== undefined) gs[g][cur[id]]++; });
+                        ['M', 'F'].forEach(function (k) {
+                            var v = gs[k], tag = k === 'M' ? 'B ' : 'G ';
+                            document.getElementById('gT_' + k).textContent = tag + v.t; document.getElementById('gP_' + k).textContent = tag + v.P;
+                            document.getElementById('gA_' + k).textContent = tag + v.A; document.getElementById('gL_' + k).textContent = tag + v.L;
+                            document.getElementById('gC_' + k).textContent = tag + (v.t ? Math.round(v.P / v.t * 100) : 0) + '%';
                         });
                         [].forEach.call(list.querySelectorAll('.da-row'), function (row) {
                             [].forEach.call(row.querySelectorAll('button'), function (b) { b.className = cur[row.dataset.id] === b.dataset.s ? 'on k' + b.dataset.s : ''; });
@@ -100,14 +92,6 @@
                         btn.disabled = !n;
                     }
                     list.addEventListener('click', function (e) {
-                        var gb = e.target.closest('[data-gset]');
-                        if (gb) {
-                            var gid = gb.closest('.da-row').dataset.id, gv = gb.dataset.gset;
-                            fetch(GURL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ student_id: gid, gender: gv }) })
-                                .then(function (r) { if (!r.ok) throw new Error(); G[gid] = gv; var sp = gb.closest('.gs'); if (sp) sp.remove(); paint(); })
-                                .catch(function () { msg.textContent = 'Gender save nahi hua.'; msg.hidden = false; });
-                            return;
-                        }
                         var b = e.target.closest('button'); if (!b) return;
                         var id = b.closest('.da-row').dataset.id;
                         if (cur[id] === b.dataset.s) delete cur[id]; else cur[id] = b.dataset.s;

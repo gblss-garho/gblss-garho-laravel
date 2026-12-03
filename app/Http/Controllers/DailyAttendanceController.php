@@ -66,29 +66,16 @@ class DailyAttendanceController extends Controller
         $date = $this->date($request);
         $students = $class === '' ? collect() : Student::where('passed_out', false)->where('class', $class)->orderByRaw('CAST(gr_number AS UNSIGNED)')->orderBy('name')->get();
         $isAdmin = $this->isAdmin($request);
+        \App\Support\GenderGuess::fill($students);   // gender is understood from the name; the admin can correct it on Gender Check
 
         return view('attendance.daily', [
             'classes' => $classes, 'class' => $class, 'date' => $date, 'students' => $students,
             't' => $this->totals($date, $class, $students), 'isAdmin' => $isAdmin,
             'base' => route($isAdmin ? 'admin.daily-attendance' : 'teacher.daily-attendance', [], false),
             'saveUrl' => route($isAdmin ? 'admin.daily-attendance.mark' : 'teacher.daily-attendance.mark', [], false),
-            'genderUrl' => route($isAdmin ? 'admin.daily-attendance.gender' : 'teacher.daily-attendance.gender', [], false),
             'scanUrl' => $isAdmin ? null : route('teacher.qr.scan', [], false),
             'back' => route($isAdmin ? 'admin.dashboard' : 'teacher.dashboard', [], false),
         ]);
-    }
-
-    /** Boy / girl for a student whose gender is not set yet (teacher: own classes only). */
-    public function gender(Request $request): JsonResponse
-    {
-        $d = $request->validate(['student_id' => 'required|string', 'gender' => 'required|in:M,F']);
-        $student = Student::where('passed_out', false)->whereIn('class', $this->classes($request))->find($d['student_id']);
-        if (! $student) {
-            return response()->json(['message' => 'Student nahi mila.'], 404);
-        }
-        $student->update(['gender' => $d['gender']]);
-
-        return response()->json(['ok' => true, 'gender' => $d['gender']]);
     }
 
     /** Set (or clear) one student's status, or everyone's present. */

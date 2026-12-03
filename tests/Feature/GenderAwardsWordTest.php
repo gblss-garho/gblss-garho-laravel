@@ -30,25 +30,44 @@ class GenderAwardsWordTest extends TestCase
         return User::forceCreate(['name' => ucfirst($role), 'email' => $email, 'password' => bcrypt('x-pass-1'), 'role' => $role, 'is_active' => 1]);
     }
 
-    public function test_daily_attendance_has_boys_girls_breakdown_and_gender_can_be_set(): void
+    public function test_gender_is_guessed_from_names_and_shown_inside_the_attendance_chart(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-18 10:00'));
         $u = $this->user('teacher', 't@example.test');
         Teacher::forceCreate(['id' => 'tch0000009', 'user_id' => $u->id, 'name' => 'T', 'auth_email' => 't@example.test', 'assigned_class' => 'Five', 'created_at' => now()]);
-        $a = Student::create(['id' => 's1', 'gr_number' => '1', 'name' => 'Ali', 'class' => 'Five', 'gender' => 'M', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
-        $b = Student::create(['id' => 's2', 'gr_number' => '2', 'name' => 'Sana', 'class' => 'Five', 'gender' => 'F', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
-        $c = Student::create(['id' => 's3', 'gr_number' => '3', 'name' => 'Noor', 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
-        $other = Student::create(['id' => 's4', 'gr_number' => '4', 'name' => 'Far', 'class' => 'Seven', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
+        foreach ([['s1', 'Muhammad Ali'], ['s2', 'Sana Bibi'], ['s3', 'Sanaullah'], ['s4', 'Kainat'], ['s5', 'Xyzabc']] as $i => [$id, $name]) {
+            Student::create(['id' => $id, 'gr_number' => (string) ($i + 1), 'name' => $name, 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
+        }
+        $html = $this->actingAs($u)->get('/teacher/daily-attendance')->assertOk()->getContent();
+        $this->assertSame(['M', 'F', 'M', 'F', null], Student::orderBy('gr_number')->pluck('gender')->all());
+        $this->assertStringContainsString('id="gP_M"', $html);                  // boys / girls sit inside the chart boxes
+        $this->assertStringNotContainsString('data-gset', $html);               // no per-student Boy/Girl buttons
+        $this->assertStringNotContainsString('da-gen', $html);                  // no separate breakdown table
+    }
 
-        $this->actingAs($u)->get('/teacher/daily-attendance')->assertOk()->assertSee('Boys')->assertSee('Girls')->assertSee('data-gset="M"', false);
-        $this->postJson('/teacher/daily-attendance/gender', ['student_id' => 's3', 'gender' => 'F'])->assertOk();
-        $this->assertSame('F', $c->fresh()->gender);
-        $this->postJson('/teacher/daily-attendance/gender', ['student_id' => 's4', 'gender' => 'M'])->assertNotFound();   // not her class
-        $this->postJson('/teacher/daily-attendance/gender', ['student_id' => 's3', 'gender' => 'X'])->assertStatus(422);
+    public function test_name_guess_examples(): void
+    {
+        $g = fn ($n) => \App\Support\GenderGuess::guess($n);
+        $this->assertSame('F', $g('Aisha Ali'));
+        $this->assertSame('M', $g('Ali Hassan'));
+        $this->assertSame('M', $g('Noor Muhammad'));
+        $this->assertSame('F', $g('Noor Fatima'));
+        $this->assertSame('F', $g('Rekha Kumari'));
+        $this->assertSame('M', $g('Abdul Rehman'));
+        $this->assertNull($g('Qwerty Zxc'));
+        $this->assertNull($g(''));
+    }
 
+    public function test_admin_can_correct_gender_on_gender_check(): void
+    {
+        $s = Student::create(['id' => 's9', 'gr_number' => '9', 'name' => 'Qwerty', 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
         $admin = $this->user('admin', 'a@example.test');
-        $this->actingAs($admin)->post('/admin/students/'.$a->id, ['_method' => 'PUT', 'gr_number' => '1', 'name' => 'Ali', 'class' => 'Five', 'gender' => 'F', 'status_choice' => 'active'])->assertRedirect(route('admin.students.index'));
-        $this->assertSame('F', $a->fresh()->gender);
+        $this->actingAs($this->user('teacher', 'tx@example.test'))->get('/admin/gender-check')->assertForbidden();
+        $this->actingAs($admin)->get('/admin/gender-check?class=Five')->assertOk()->assertSee('Qwerty')->assertSee('pehchana nahi gaya');
+        $this->post('/admin/gender-check', ['class' => 'Five', 'gender' => ['s9' => 'F']])->assertRedirect();
+        $this->assertSame('F', $s->fresh()->gender);
+        $this->actingAs($admin)->post('/admin/students/s9', ['_method' => 'PUT', 'gr_number' => '9', 'name' => 'Qwerty', 'class' => 'Five', 'gender' => 'M', 'status_choice' => 'active'])->assertRedirect(route('admin.students.index'));
+        $this->assertSame('M', $s->fresh()->gender);
     }
 
     private function monthData(): void
