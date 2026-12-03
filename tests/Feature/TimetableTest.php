@@ -100,7 +100,9 @@ class TimetableTest extends TestCase
         TimetableEntry::create(['class_name' => 'VI', 'day' => 1, 'period' => 1, 'subject' => 'Maths', 'teacher_id' => 't1']);
         TimetableEntry::create(['class_name' => 'VII', 'day' => 1, 'period' => 2, 'subject' => 'Zoology', 'teacher_id' => 't2']);
 
-        $this->get('/timetable?class=VI')->assertOk()->assertSee('Maths')->assertSee('Sir Ali')->assertDontSee('Zoology');
+        $html = $this->get('/timetable?class=VI')->assertOk()->assertSee('Maths')->assertSee('Sir Ali')->getContent();
+        // the on-screen part shows only the chosen class; the other classes live in the print-only block
+        $this->assertStringNotContainsString('Zoology', substr($html, strpos($html, 'class="tt tt-screen"')));
 
         $this->actingAs($u)->get('/teacher/timetable')->assertOk()->assertSee('Maths')->assertSee('Class VI')->assertDontSee('Zoology');
     }

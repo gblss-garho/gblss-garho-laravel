@@ -160,6 +160,7 @@ class TimetableController extends Controller
             'classes' => TimetableService::classes(),
             'grid' => $tt->classGrid($class),
             'periods' => $tt->periods(),
+            'allGrids' => collect(TimetableService::classes())->mapWithKeys(fn ($c) => [$c => $tt->classGrid($c)]),
         ]);
     }
 }
