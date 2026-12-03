@@ -33,6 +33,7 @@ class AdminAwardsController extends Controller
 
     public function pick(Request $request, MonthlyAwards $awards)
     {
+        \Illuminate\Support\Facades\Cache::forget('home:data');
         $d = $request->validate(['kind' => 'required|in:student,teacher', 'id' => 'required|string']);
         $month = $this->month($request);
         $list = $d['kind'] === 'student' ? $awards->studentCandidates($month) : $awards->teacherCandidates($month);
@@ -47,6 +48,7 @@ class AdminAwardsController extends Controller
 
     public function hide(Request $request)
     {
+        \Illuminate\Support\Facades\Cache::forget('home:data');
         $d = $request->validate(['kind' => 'required|in:student,teacher']);
         $month = $this->month($request);
         $row = DB::table('monthly_awards')->where('kind', $d['kind'])->where('month', $month)->first();
