@@ -1,0 +1,95 @@
+diff --git a/app/Http/Controllers/TimetableController.php b/app/Http/Controllers/TimetableController.php
+index c666e06..914564c 100644
+--- a/app/Http/Controllers/TimetableController.php
++++ b/app/Http/Controllers/TimetableController.php
+@@ -160,6 +160,7 @@ class TimetableController extends Controller
+             'classes' => TimetableService::classes(),
+             'grid' => $tt->classGrid($class),
+             'periods' => $tt->periods(),
++            'allGrids' => collect(TimetableService::classes())->mapWithKeys(fn ($c) => [$c => $tt->classGrid($c)]),
+         ]);
+     }
+ }
+diff --git a/resources/views/timetable/public.blade.php b/resources/views/timetable/public.blade.php
+index af5d11c..eacb977 100644
+--- a/resources/views/timetable/public.blade.php
++++ b/resources/views/timetable/public.blade.php
+@@ -4,7 +4,35 @@
+ 
+ @section('content')
+     <link rel="stylesheet" href="{{ asset('css/timetable.css') }}">
+-    <div class="tt">
++    <style>
++        .tt-printall { display:none; }
++        @media print {
++            @page { size: A4 portrait; margin: 8mm; }
++            header, .m-nav, .more-sheet, .more-backdrop, .site-foot, footer, .hero-lk, .ajrak { display:none !important; }
++            html, body { background:#fff !important; height:auto !important; min-height:0 !important; }
++            main { padding:0 !important; margin:0 !important; }
++            .tt-screen { display:none !important; }
++            .tt-printall { display:block; }
++            .tt-printall h2 { text-align:center; font-size:17px; margin:0 0 2px; }
++            .tt-printall h1 { text-align:center; font-size:14px; margin:0 0 6px; }
++            .tt-printall h3 { font-size:13px; margin:6px 0 2px; }
++            .tt-printall .tt-t { font-size:10px; width:100%; }
++            .tt-printall .tt-t th, .tt-printall .tt-t td { padding:2px 3px !important; line-height:1.15; }
++            .tt-printall .tt-t td b { font-size:10.5px; }
++            .tt-printall .tt-t small { font-size:8.5px; }
++            .tt-printall .tt-today { background:transparent !important; }
++            .tt-printall table { break-inside:avoid; page-break-inside:avoid; }
++        }
++    </style>
++    <div class="tt-printall">
++        <h2>{{ \Illuminate\Support\Facades\DB::table('school_info')->value('name') ?: 'Government Boys Lower Secondary School Garho' }}</h2>
++        <h1>School Time Table</h1>
++        @foreach ($allGrids as $c => $g)
++            <h3>Class {{ $c }}</h3>
++            @include('timetable._grid', ['mode' => 'class', 'grid' => $g])
++        @endforeach
++    </div>
++    <div class="tt tt-screen">
+         <h1 style="margin:4px 0 2px">Class Timetable</h1>
+         <p class="tt-note sd">ڪلاس جو هفتيوار ٽائم ٽيبل.</p>
+         <form method="GET" action="{{ route('public.timetable', [], false) }}" class="tt-pick no-print">
+diff --git a/tests/Feature/TimetablePrintTest.php b/tests/Feature/TimetablePrintTest.php
+new file mode 100644
+index 0000000..51b8280
+--- /dev/null
++++ b/tests/Feature/TimetablePrintTest.php
+@@ -0,0 +1,21 @@
++<?php
++
++namespace Tests\Feature;
++
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class TimetablePrintTest extends TestCase
++{
++    use RefreshDatabase;
++
++    public function test_public_timetable_has_one_page_print_block_with_all_classes(): void
++    {
++        $h = $this->get('/timetable')->assertOk()->getContent();
++        $this->assertStringContainsString('School Time Table', $h);
++        foreach (['VI', 'VII', 'VIII'] as $c) {
++            $this->assertStringContainsString('Class '.$c, $h);
++        }
++        $this->assertStringContainsString('tt-printall', $h);
++    }
++}
+diff --git a/tests/Feature/TimetableTest.php b/tests/Feature/TimetableTest.php
+index 3b7e25c..d0940fb 100644
+--- a/tests/Feature/TimetableTest.php
++++ b/tests/Feature/TimetableTest.php
+@@ -100,7 +100,9 @@ class TimetableTest extends TestCase
+         TimetableEntry::create(['class_name' => 'VI', 'day' => 1, 'period' => 1, 'subject' => 'Maths', 'teacher_id' => 't1']);
+         TimetableEntry::create(['class_name' => 'VII', 'day' => 1, 'period' => 2, 'subject' => 'Zoology', 'teacher_id' => 't2']);
+ 
+-        $this->get('/timetable?class=VI')->assertOk()->assertSee('Maths')->assertSee('Sir Ali')->assertDontSee('Zoology');
++        $html = $this->get('/timetable?class=VI')->assertOk()->assertSee('Maths')->assertSee('Sir Ali')->getContent();
++        // the on-screen part shows only the chosen class; the other classes live in the print-only block
++        $this->assertStringNotContainsString('Zoology', substr($html, strpos($html, 'class="tt tt-screen"')));
+ 
+         $this->actingAs($u)->get('/teacher/timetable')->assertOk()->assertSee('Maths')->assertSee('Class VI')->assertDontSee('Zoology');
+     }
