@@ -35,6 +35,14 @@
                 </div>
             </section>
 
+            <section class="da-gen" id="daGen">
+                <div class="da-gh"><span></span><span>Total</span><span>Present</span><span>Absent</span><span>Leave</span><span>%</span></div>
+                @foreach (['M' => 'Boys', 'F' => 'Girls', 'U' => 'Gender set nahi'] as $gk => $gl)
+                    <div class="da-gr" data-g="{{ $gk }}" @if ($gk === 'U') hidden @endif><b>{{ $gl }}</b><span class="t">0</span><span class="p g">0</span><span class="a r">0</span><span class="l y">0</span><span class="c">0%</span></div>
+                @endforeach
+                <small id="daGenHint" hidden>Jin bachchon ka gender set nahi, unke naam ke saath Boy / Girl ke button aate hain, ek baar dabayen.</small>
+            </section>
+
             <div class="da-bar">
                 <span id="daLeft">{{ $t['unmarked'] > 0 ? $t['unmarked'].' students not yet marked' : 'Sab students mark ho gaye' }}</span>
                 <button type="button" id="daAll">Sab Present</button>
@@ -45,7 +53,7 @@
                 @forelse ($students as $s)
                     @php $m = $t['marks'][$s->id] ?? null; @endphp
                     <div class="da-row" data-id="{{ $s->id }}">
-                        <div class="n"><i>{{ $s->gr_number }}</i> {{ $s->name }}</div>
+                        <div class="n"><i>{{ $s->gr_number }}</i> {{ $s->name }}@if (! $s->gender) <span class="gs"><a role="button" data-gset="M">Boy</a><a role="button" data-gset="F">Girl</a></span>@endif</div>
                         <div class="b">
                             @foreach (['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'] as $k => $lab)
                                 <button type="button" data-s="{{ $k }}" class="{{ $m === $k ? 'on k'.$k : '' }}">{{ $lab }}</button>
@@ -62,6 +70,7 @@
             <script>
                 (function () {
                     var URL = @json($saveUrl), CSRF = @json(csrf_token()), CLASS = @json($class), DATE = @json($date), CIRC = {{ $circ }};
+                    var GURL = @json($genderUrl), G = @json($students->pluck('gender', 'id'));
                     var saved = @json($t['marks']), cur = Object.assign({}, saved), TOTAL = {{ $t['total'] }};
                     var list = document.getElementById('daList'), msg = document.getElementById('daMsg'), btn = document.getElementById('daSave'), note = document.getElementById('daNote');
                     function dirty() { var ids = new Set(Object.keys(saved).concat(Object.keys(cur))); var out = {}; ids.forEach(function (id) { if (saved[id] !== cur[id]) out[id] = cur[id] || 'clear'; }); return out; }
@@ -74,6 +83,14 @@
                         document.getElementById('kC').textContent = pct + '%'; document.getElementById('daPct').textContent = pct + '%';
                         document.getElementById('daArc').setAttribute('stroke-dasharray', (CIRC * pct / 100) + ' ' + CIRC);
                         document.getElementById('daLeft').textContent = un > 0 ? un + ' students not yet marked' : 'Sab students mark ho gaye';
+                        var gs = { M: { t: 0, P: 0, A: 0, L: 0 }, F: { t: 0, P: 0, A: 0, L: 0 }, U: { t: 0, P: 0, A: 0, L: 0 } };
+                        Object.keys(G).forEach(function (id) { var g = G[id] === 'M' || G[id] === 'F' ? G[id] : 'U'; gs[g].t++; if (cur[id] && gs[g][cur[id]] !== undefined) gs[g][cur[id]]++; });
+                        ['M', 'F', 'U'].forEach(function (k) {
+                            var r = document.querySelector('#daGen .da-gr[data-g="' + k + '"]'), v = gs[k];
+                            r.querySelector('.t').textContent = v.t; r.querySelector('.p').textContent = v.P; r.querySelector('.a').textContent = v.A; r.querySelector('.l').textContent = v.L;
+                            r.querySelector('.c').textContent = (v.t ? Math.round(v.P / v.t * 100) : 0) + '%';
+                            if (k === 'U') { r.hidden = !v.t; document.getElementById('daGenHint').hidden = !v.t; }
+                        });
                         [].forEach.call(list.querySelectorAll('.da-row'), function (row) {
                             [].forEach.call(row.querySelectorAll('button'), function (b) { b.className = cur[row.dataset.id] === b.dataset.s ? 'on k' + b.dataset.s : ''; });
                         });
@@ -83,6 +100,14 @@
                         btn.disabled = !n;
                     }
                     list.addEventListener('click', function (e) {
+                        var gb = e.target.closest('[data-gset]');
+                        if (gb) {
+                            var gid = gb.closest('.da-row').dataset.id, gv = gb.dataset.gset;
+                            fetch(GURL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ student_id: gid, gender: gv }) })
+                                .then(function (r) { if (!r.ok) throw new Error(); G[gid] = gv; var sp = gb.closest('.gs'); if (sp) sp.remove(); paint(); })
+                                .catch(function () { msg.textContent = 'Gender save nahi hua.'; msg.hidden = false; });
+                            return;
+                        }
                         var b = e.target.closest('button'); if (!b) return;
                         var id = b.closest('.da-row').dataset.id;
                         if (cur[id] === b.dataset.s) delete cur[id]; else cur[id] = b.dataset.s;

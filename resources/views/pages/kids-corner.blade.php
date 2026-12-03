@@ -6,6 +6,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet">
 <div class="kc-wrap">
     @include('pages._hero', ['pill' => 'Kids Corner — Dictionary & Mind Games'])
+    <p style="margin:0 0 10px"><a class="btn" href="{{ route('public.word', [], false) }}">&#128214; Aaj ka Word of the Day</a></p>
     <style>
         .kc-wrap { min-width:0; max-width:100%; overflow-x:hidden; }
         #kids-app, #kids-panel { min-width:0; max-width:100%; }

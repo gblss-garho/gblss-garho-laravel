@@ -14,7 +14,7 @@ class Student extends Model
     public $incrementing = false;
 
     protected $fillable = [
-        'id', 'gr_number', 'name', 'father_name', 'dob', 'class', 'section',
+        'id', 'gr_number', 'name', 'father_name', 'dob', 'class', 'section', 'gender',
         'address', 'guardian_phone', 'photo_url', 'admission_date',
         'passed_out', 'pass_out_year', 'status', 'results_class_override', 'qr_code',
     ];

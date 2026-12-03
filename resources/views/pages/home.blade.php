@@ -31,6 +31,12 @@
     .hm-head small { display:block; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:11px; letter-spacing:2px; color:#B98D08; font-weight:700; }
     .hm-head h2 { font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif; font-weight:700; font-size:24px; color:#075C42; margin:4px 0 0; }
     .hm-sec { margin-bottom:40px; }
+    .hm-aw { display:grid; grid-template-columns:1fr; gap:16px; } @media (min-width:700px){ .hm-aw { grid-template-columns:1fr 1fr; } }
+    .hm-awc { display:flex; gap:14px; align-items:center; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; border-radius:18px; padding:14px; box-shadow:0 8px 22px rgba(217,169,26,.25); }
+    .hm-awc img, .hm-awc .ph { width:92px; height:110px; object-fit:cover; object-position:center 20%; border-radius:12px; border:3px solid #fff; flex:none; background:#E8E1CA; display:flex; align-items:center; justify-content:center; font-size:38px; }
+    .hm-awc small { display:block; font-weight:800; letter-spacing:.08em; color:#8A6A00; font-size:11px; } .hm-awc b { display:block; font-size:19px; margin:3px 0; color:#222; } .hm-awc span { color:#555; font-size:14px; }
+    .hm-wotd { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:linear-gradient(160deg,#0B7A5B,#063F31); color:#fff; border-radius:16px; padding:16px 20px; text-decoration:none; }
+    .hm-wotd b { font-size:26px; display:block; } .hm-wotd small { opacity:.85; letter-spacing:.08em; } .hm-wotd span { background:#FCD34D; color:#3b2a00; font-weight:700; padding:8px 16px; border-radius:999px; }
     .hm-two { display:grid; grid-template-columns:1fr; gap:20px; } @media (min-width:800px){ .hm-two { grid-template-columns:1fr 1fr; } }
     .hm-green { border-radius:16px; padding:24px; background:linear-gradient(160deg,#0B7A5B,#063F31); color:#F8FAF8; box-shadow:0 10px 28px rgba(6,54,50,.28); }
     .hm-green h3 { color:#fff; margin:0; font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif; font-size:16px; }
@@ -191,6 +197,32 @@
         <a class="go" href="{{ route('public.lookup', [], false) }}">Open Parent Portal &rarr;</a>
     </div>
 </div>
+
+@if (!empty($awards))
+<div class="hm-sec">
+    <div class="hm-head"><small>REGULAR &amp; PUNCTUAL</small><h2>Star of the Month</h2></div>
+    <div class="hm-aw">
+        @foreach (['student' => 'STUDENT OF THE MONTH', 'teacher' => 'TEACHER OF THE MONTH'] as $kind => $title)
+            @if (!empty($awards[$kind]))
+                @php $a = $awards[$kind]; @endphp
+                <div class="hm-awc">
+                    @if (!empty($a['photo']))<img src="{{ $a['photo'] }}" alt="{{ $a['name'] }}" loading="lazy">@else<div class="ph">&#127942;</div>@endif
+                    <div><small>&#127942; {{ $title }} &middot; {{ strtoupper($a['month']) }}</small><b>{{ $a['name'] }}</b><span>{{ $kind === 'student' ? 'Class '.$a['label'] : $a['label'] }}</span></div>
+                </div>
+            @endif
+        @endforeach
+    </div>
+</div>
+@endif
+
+@if (!empty($wotd))
+<div class="hm-sec">
+    <a class="hm-wotd" href="{{ route('public.word', [], false) }}">
+        <div><small>WORD OF THE DAY</small><b>{{ $wotd['word'] }}</b><div>{{ $wotd['meaning'] }}</div></div>
+        <span>Sentence banayen &rarr;</span>
+    </a>
+</div>
+@endif
 
 @if (count($team))
 <div class="hm-sec">

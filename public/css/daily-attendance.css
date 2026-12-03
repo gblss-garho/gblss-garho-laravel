@@ -29,3 +29,10 @@
 .da-note { font-size:13px; color:#6b6450; } .da-note.warn { color:#B45309; font-weight:700; }
 .da-save { font:inherit; font-weight:800; font-size:15px; border:0; border-radius:999px; padding:12px 26px; background:#0F5132; color:#FAF6EC; cursor:pointer; }
 .da-save:disabled { background:#CFC8AE; color:#fff; cursor:default; }
+
+.da-gen { background:#fff; border:1px solid #E3DCC7; border-radius:18px; padding:8px 10px; margin-top:12px; }
+.da-gh, .da-gr { display:grid; grid-template-columns:1.5fr repeat(5,1fr); gap:4px; align-items:center; text-align:center; padding:6px 0; font-size:14px; }
+.da-gh { font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:#8a8470; font-weight:700; border-bottom:1px solid #EFE9D6; }
+.da-gr { border-bottom:1px solid #F3EEDD; } .da-gr:last-of-type { border-bottom:0; } .da-gr b { text-align:left; } .da-gr .p { color:#0F5132; font-weight:700; } .da-gr .a { color:#8A2232; font-weight:700; } .da-gr .l { color:#A8861F; font-weight:700; }
+.da-gen small { display:block; font-size:12px; color:#6b6450; padding-top:4px; }
+.gs { margin-left:8px; } .gs a { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; margin-right:4px; border:1px dashed #A8861F; border-radius:999px; color:#7a5f12; cursor:pointer; }

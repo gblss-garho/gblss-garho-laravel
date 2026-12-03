@@ -37,8 +37,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/admin/teaching-assignments/{id}', [\App\Http\Controllers\TimetableController::class, 'assignmentDestroy'])->whereNumber('id')->name('admin.teaching.destroy');
     Route::get('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'edit'])->name('admin.timetable.edit');
     Route::post('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'save'])->name('admin.timetable.save');
+    Route::get('/admin/awards', [\App\Http\Controllers\AdminAwardsController::class, 'index'])->name('admin.awards');
+    Route::post('/admin/awards/pick', [\App\Http\Controllers\AdminAwardsController::class, 'pick'])->name('admin.awards.pick');
+    Route::post('/admin/awards/hide', [\App\Http\Controllers\AdminAwardsController::class, 'hide'])->name('admin.awards.hide');
+    Route::post('/admin/awards/recompute', [\App\Http\Controllers\AdminAwardsController::class, 'recompute'])->name('admin.awards.recompute');
     Route::get('/admin/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'index'])->name('admin.daily-attendance');
     Route::post('/admin/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'mark'])->name('admin.daily-attendance.mark');
+    Route::post('/admin/daily-attendance/gender', [\App\Http\Controllers\DailyAttendanceController::class, 'gender'])->name('admin.daily-attendance.gender');
     Route::get('/admin/class-attendance', [\App\Http\Controllers\ClassAttendanceController::class, 'index'])->name('admin.class-attendance');
     Route::get('/admin/gr-register', [\App\Http\Controllers\AdminGrRegisterController::class, 'index'])->name('admin.gr-register');
     Route::get('/admin/gr-register/{reg}/edit', [\App\Http\Controllers\AdminGrRegisterController::class, 'edit'])->whereNumber('reg')->name('admin.gr-register.edit');
@@ -73,6 +78,7 @@ Route::middleware(['auth', 'role:teacher'])->group(function () {
     Route::post('/teacher/face-enroll', [FaceEnrollController::class, 'store'])->name('teacher.face.enroll.store');
     Route::get('/teacher/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'index'])->name('teacher.daily-attendance');
     Route::post('/teacher/daily-attendance', [\App\Http\Controllers\DailyAttendanceController::class, 'mark'])->name('teacher.daily-attendance.mark');
+    Route::post('/teacher/daily-attendance/gender', [\App\Http\Controllers\DailyAttendanceController::class, 'gender'])->name('teacher.daily-attendance.gender');
     Route::get('/teacher/class-attendance', [\App\Http\Controllers\ClassAttendanceController::class, 'index'])->name('teacher.class-attendance');
     Route::get('/teacher/bookbank', [\App\Http\Controllers\AdminBookBankController::class, 'index'])->name('teacher.bookbank.index');
     Route::post('/teacher/bookbank/issue', [\App\Http\Controllers\AdminBookBankController::class, 'issue'])->name('teacher.bookbank.issue');
@@ -239,6 +245,7 @@ Route::post('/leaving-certificate', [\App\Http\Controllers\PublicRecordsControll
 Route::get('/alumni', [\App\Http\Controllers\PublicRecordsController::class, 'alumni'])->middleware('throttle:30,1')->name('public.alumni');
 
 Route::view('/kids-corner', 'pages.kids-corner')->name('public.kids-corner');
+Route::get('/word-of-the-day', [\App\Http\Controllers\WordOfTheDayController::class, 'show'])->name('public.word');
 Route::get('/e-library', [\App\Http\Controllers\ElibraryController::class, 'index'])->name('public.elibrary');
 Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::get('/e-library/manage', [\App\Http\Controllers\ElibraryController::class, 'manage'])->name('elibrary.manage');

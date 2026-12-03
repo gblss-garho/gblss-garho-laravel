@@ -22,6 +22,8 @@ class PublicHomeController extends Controller
             'notices' => \App\Models\Notice::active()->orderByDesc('pinned')->orderByDesc('date')->limit(4)->get(),
             'events' => DB::table('calendar_events')->whereDate('date', '>=', now()->toDateString())->orderBy('date')->limit(4)->get(),
             'papers' => \App\Models\DateSheet::upcoming(null, 6),
+            'awards' => app(\App\Services\MonthlyAwards::class)->forHome(),
+            'wotd' => \App\Support\WordOfTheDay::today(),
             'photos' => DB::table('gallery')->orderByDesc('created_at')->limit(8)->get(),
         ]);
     }

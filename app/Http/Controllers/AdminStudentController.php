@@ -20,6 +20,7 @@ class AdminStudentController extends Controller
             'dob' => ['nullable', 'date'],
             'class' => ['required', 'string', 'max:50'],
             'section' => ['nullable', 'string', 'max:50'],
+            'gender' => ['nullable', 'in:M,F'],
             'address' => ['nullable', 'string', 'max:255'],
             'guardian_phone' => ['nullable', 'string', 'max:30'],
             'admission_date' => ['nullable', 'date'],
