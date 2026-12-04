@@ -1,0 +1,348 @@
+diff --git a/app/Http/Controllers/AdminAdmitCardController.php b/app/Http/Controllers/AdminAdmitCardController.php
+index 205b6bc..4d5d995 100644
+--- a/app/Http/Controllers/AdminAdmitCardController.php
++++ b/app/Http/Controllers/AdminAdmitCardController.php
+@@ -32,6 +32,21 @@ class AdminAdmitCardController extends Controller
+         return view('admin.admit-cards.index', compact('students', 'q', 'classes', 'selected', 'grid', 'school'));
+     }
+ 
++    /** Give seat numbers: only to students without one, or (reset) renumber the class from the start. */
++    public function seats(Request $request, \App\Services\SeatNumbers $seats)
++    {
++        $class = (string) $request->input('class', '');
++        $reset = $request->boolean('reset');
++        abort_unless(isset(\App\Services\SeatNumbers::BASE[$class]), 422);
++        $r = $seats->assign($class, $reset);
++        $msg = $r['assigned'].' students ko seat number lag gaya.';
++        if ($r['overflow'] > 0) {
++            $msg .= ' '.$r['overflow'].' students ko nahi laga, kyunke is class me 99 se zyada students hain.';
++        }
++
++        return redirect(route('admin.admit-cards.index', ['class' => $class], false))->with('status', $msg);
++    }
++
+     public function pdf(Student $student)
+     {
+         @ini_set('memory_limit', '512M');
+diff --git a/app/Models/Student.php b/app/Models/Student.php
+index 60d7fbe..9d4830e 100644
+--- a/app/Models/Student.php
++++ b/app/Models/Student.php
+@@ -16,7 +16,7 @@ class Student extends Model
+     protected $fillable = [
+         'id', 'gr_number', 'name', 'father_name', 'dob', 'class', 'section', 'gender',
+         'address', 'guardian_phone', 'photo_url', 'admission_date',
+-        'passed_out', 'pass_out_year', 'status', 'results_class_override', 'qr_code',
++        'passed_out', 'pass_out_year', 'status', 'results_class_override', 'qr_code', 'seat_no',
+     ];
+ 
+     protected function casts(): array
+diff --git a/app/Services/SeatNumbers.php b/app/Services/SeatNumbers.php
+new file mode 100644
+index 0000000..966bc91
+--- /dev/null
++++ b/app/Services/SeatNumbers.php
+@@ -0,0 +1,61 @@
++<?php
++
++namespace App\Services;
++
++use App\Models\Student;
++
++/** Exam seat numbers: Class VI 601-699, VII 701-799, VIII 801-899, in GR-number order. */
++class SeatNumbers
++{
++    public const BASE = ['VI' => 600, 'VII' => 700, 'VIII' => 800];
++    public const MAX_PER_CLASS = 99;
++
++    /**
++     * @param bool $reset true = renumber the whole class from 1; false = only give numbers to students that have none
++     *                    (they continue after the highest number already used)
++     * @return array{assigned:int, overflow:int}
++     */
++    public function assign(string $class, bool $reset = false): array
++    {
++        $base = self::BASE[$class] ?? null;
++        if ($base === null) {
++            return ['assigned' => 0, 'overflow' => 0];
++        }
++        $students = Student::query()->where('passed_out', false)->where('class', $class)
++            ->orderByRaw('CAST(gr_number AS UNSIGNED)')->orderBy('name')->orderBy('id')->get();
++
++        if ($reset) {
++            $students->each(fn ($s) => $s->forceFill(['seat_no' => null])->saveQuietly());
++            $students = $students->fresh();
++            $next = $base + 1;
++        } else {
++            $used = $students->pluck('seat_no')->filter()->map(fn ($n) => (int) $n);
++            $next = max($base, (int) $used->max()) + 1;
++            $students = $students->whereNull('seat_no');
++        }
++
++        $assigned = 0;
++        $overflow = 0;
++        foreach ($students as $s) {
++            if ($next > $base + self::MAX_PER_CLASS) {
++                $overflow++;
++                continue;
++            }
++            $s->forceFill(['seat_no' => $next++])->saveQuietly();
++            $assigned++;
++        }
++
++        return ['assigned' => $assigned, 'overflow' => $overflow];
++    }
++
++    /** @return array<string,array{assigned:int,overflow:int}> */
++    public function assignAll(bool $reset = false): array
++    {
++        $out = [];
++        foreach (array_keys(self::BASE) as $class) {
++            $out[$class] = $this->assign($class, $reset);
++        }
++
++        return $out;
++    }
++}
+diff --git a/database/migrations/2026_12_04_110000_add_seat_no_to_students.php b/database/migrations/2026_12_04_110000_add_seat_no_to_students.php
+new file mode 100644
+index 0000000..352bff2
+--- /dev/null
++++ b/database/migrations/2026_12_04_110000_add_seat_no_to_students.php
+@@ -0,0 +1,30 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        if (! Schema::hasColumn('students', 'seat_no')) {
++            Schema::table('students', function (Blueprint $table) {
++                $table->unsignedSmallInteger('seat_no')->nullable();
++            });
++        }
++        // give the current students their seat numbers straight away (601.., 701.., 801..)
++        try {
++            app(\App\Services\SeatNumbers::class)->assignAll(false);
++        } catch (\Throwable $e) {
++            report($e);
++        }
++    }
++
++    public function down(): void
++    {
++        if (Schema::hasColumn('students', 'seat_no')) {
++            Schema::table('students', fn (Blueprint $table) => $table->dropColumn('seat_no'));
++        }
++    }
++};
+diff --git a/resources/views/admin/admit-cards/_slip.blade.php b/resources/views/admin/admit-cards/_slip.blade.php
+index b7c3cfb..664653a 100644
+--- a/resources/views/admin/admit-cards/_slip.blade.php
++++ b/resources/views/admin/admit-cards/_slip.blade.php
+@@ -9,6 +9,7 @@
+     $photoOk = $photo !== '';
+     $rows = [
+         ['Exam', $examLine],
++        ['Seat No', $student->seat_no],
+         ['Student Name', $student->name],
+         ["Father's Name", $student->father_name],
+         ['Class', $class],
+@@ -36,9 +37,9 @@
+         </tr></table>
+         <div class="badge">ADMIT CARD</div>
+     </div>
+-    <table style="width:100%;padding:14px 16px;">
++    <table style="width:100%;padding:8px 16px;">
+         <tr>
+-            <td style="width:84px;text-align:center;padding-top:14px;">
++            <td style="width:84px;text-align:center;padding-top:8px;">
+                 <div style="border:2px solid #DBB43C;padding:2px;width:76px;">
+                     @if ($photoOk)
+                         <img src="{{ $photo }}" width="72" height="84">
+@@ -48,7 +49,7 @@
+                 </div>
+                 <div style="font-size:7px;color:#8B8371;margin-top:4px;">STUDENT PHOTO</div>
+             </td>
+-            <td style="padding:14px 0 0 12px;">
++            <td style="padding:6px 0 0 12px;">
+                 <table style="width:100%;">
+                     @foreach ($rows as [$label, $val])
+                         <tr class="row">
+diff --git a/resources/views/admin/admit-cards/class.blade.php b/resources/views/admin/admit-cards/class.blade.php
+index 748b519..d4f5331 100644
+--- a/resources/views/admin/admit-cards/class.blade.php
++++ b/resources/views/admin/admit-cards/class.blade.php
+@@ -9,11 +9,11 @@
+     table { border-collapse: collapse; }
+     td { padding: 0; vertical-align: top; }
+     .slip { width: 380px; border: 1px solid #C9A227; margin: 0 auto; }
+-    .hdr { background: #0B3D26; color: #FAF6EC; text-align: center; padding: 14px 16px; }
++    .hdr { background: #0B3D26; color: #FAF6EC; text-align: center; padding: 9px 16px; }
+     .badge { display: inline-block; background: #16553533; border: 1px solid #DBB43C; color: #F0D989; font-size: 9px; font-weight: bold; letter-spacing: 1px; padding: 3px 12px; margin-top: 8px; }
+-    .row td { border-bottom: 1px dashed #E3DCC7; padding: 5px 0; }
++    .row td { border-bottom: 1px dashed #E3DCC7; padding: 3px 0; }
+     .lbl { width: 120px; font-weight: bold; color: #0F5132; }
+-    .foot { padding: 0 16px 14px; font-size: 10px; color: #4A4237; }
++    .foot { padding: 0 16px 9px; font-size: 10px; color: #4A4237; }
+     .bar { height: 6px; background: #C9A227; }
+ </style>
+ <style>.slip-wrap { margin: 0 auto 16px; page-break-inside: avoid; }</style>
+diff --git a/resources/views/admin/admit-cards/index.blade.php b/resources/views/admin/admit-cards/index.blade.php
+index 71e9141..b6004fe 100644
+--- a/resources/views/admin/admit-cards/index.blade.php
++++ b/resources/views/admin/admit-cards/index.blade.php
+@@ -20,6 +20,17 @@
+         </p>
+     @endif
+ 
++    @if (session('status'))
++        <p class="pc-noprint" style="background:#E8F3EC;padding:8px 12px;border-radius:8px"><b>{{ session('status') }}</b></p>
++    @endif
++    @if ($selected !== '' && isset(\App\Services\SeatNumbers::BASE[$selected]))
++        <form class="pc-noprint" method="POST" action="{{ route('admin.admit-cards.seats', [], false) }}" style="margin:8px 0">
++            @csrf
++            <input type="hidden" name="class" value="{{ $selected }}">
++            <button type="submit">Seat No lagayen ({{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se, jin ke nahi lage)</button>
++            <button type="submit" name="reset" value="1" class="ghost" onclick="return confirm('Class {{ $selected }} ke sab seat numbers dobara {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se tarteeb se lagen?')">Sab dobara {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se</button>
++        </form>
++    @endif
+     @if ($grid->isNotEmpty())
+         <p class="pc-noprint">
+             <a class="btn" href="{{ route('admin.admit-cards.class-pdf', ['class' => $selected], false) }}">&#128424; Print All ({{ $grid->count() }}) &mdash; PDF</a>
+@@ -38,10 +49,11 @@
+         <p class="sd">هن ڪلاس لاءِ ڪو اسٽوڊنٽ نه مليو.</p>
+     @else
+         <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:12px">
+-            <tr><th>GR</th><th>Name</th><th>Class</th><th>Admit Card</th></tr>
++            <tr><th>GR</th><th>Seat</th><th>Name</th><th>Class</th><th>Admit Card</th></tr>
+             @foreach ($students as $s)
+                 <tr>
+                     <td>{{ $s->gr_number }}</td>
++                    <td>{{ $s->seat_no ?: '—' }}</td>
+                     <td>{{ $s->name }}</td>
+                     <td>{{ $s->class }}{{ $s->section ? '-'.$s->section : '' }}</td>
+                     <td><a href="{{ route('admin.admit-cards.pdf', ['student' => $s->id], false) }}">PDF</a></td>
+diff --git a/resources/views/admin/admit-cards/student.blade.php b/resources/views/admin/admit-cards/student.blade.php
+index e518d40..9b67580 100644
+--- a/resources/views/admin/admit-cards/student.blade.php
++++ b/resources/views/admin/admit-cards/student.blade.php
+@@ -9,11 +9,11 @@
+     table { border-collapse: collapse; }
+     td { padding: 0; vertical-align: top; }
+     .slip { width: 380px; border: 1px solid #C9A227; margin: 0 auto; }
+-    .hdr { background: #0B3D26; color: #FAF6EC; text-align: center; padding: 14px 16px; }
++    .hdr { background: #0B3D26; color: #FAF6EC; text-align: center; padding: 9px 16px; }
+     .badge { display: inline-block; background: #16553533; border: 1px solid #DBB43C; color: #F0D989; font-size: 9px; font-weight: bold; letter-spacing: 1px; padding: 3px 12px; margin-top: 8px; }
+-    .row td { border-bottom: 1px dashed #E3DCC7; padding: 5px 0; }
++    .row td { border-bottom: 1px dashed #E3DCC7; padding: 3px 0; }
+     .lbl { width: 120px; font-weight: bold; color: #0F5132; }
+-    .foot { padding: 0 16px 14px; font-size: 10px; color: #4A4237; }
++    .foot { padding: 0 16px 9px; font-size: 10px; color: #4A4237; }
+     .bar { height: 6px; background: #C9A227; }
+ </style>
+ </head>
+diff --git a/resources/views/pages/_admit-preview.blade.php b/resources/views/pages/_admit-preview.blade.php
+index d812c4d..8898748 100644
+--- a/resources/views/pages/_admit-preview.blade.php
++++ b/resources/views/pages/_admit-preview.blade.php
+@@ -2,10 +2,10 @@
+ @php
+     $logo = file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg'));
+     $exam = ($school['exam_title'] ?: '—').($school['exam_year'] ? ' ('.$school['exam_year'].')' : '');
+-    $rows = [['Exam', $exam], ['Student Name', $student->name], ["Father's Name", $student->father_name], ['Class', $student->class.($student->section ? '-'.$student->section : '')], ['Roll No / GR No', $student->gr_number], ['Exam Centre', $school['name']]];
++    $rows = [['Exam', $exam], ['Seat No', $student->seat_no], ['Student Name', $student->name], ["Father's Name", $student->father_name], ['Class', $student->class.($student->section ? '-'.$student->section : '')], ['Roll No / GR No', $student->gr_number], ['Exam Centre', $school['name']]];
+     $ini = mb_strtoupper(mb_substr($student->name ?? '?', 0, 1));
+ @endphp
+-<div class="pc-fit" data-w="380" data-h="330"><div class="pc-slip">
++<div class="pc-fit" data-w="380" data-h="352"><div class="pc-slip">
+     <div class="pc-sh"><img src="{{ $logo }}" alt=""><div><b>{{ $school['name'] }}</b><small>{{ $school['address'] }}</small></div></div>
+     <div class="pc-sb"><span>ADMIT CARD</span></div>
+     <div class="pc-sc">
+diff --git a/routes/web.php b/routes/web.php
+index 5313dec..cdc3b9a 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -65,6 +65,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::get('/admin/staff-id-cards', [\App\Http\Controllers\AdminStaffIdCardController::class, 'index'])->name('admin.staff-id-cards.index');
+     Route::get('/admin/staff-id-cards/{teacher}/pdf', [\App\Http\Controllers\AdminStaffIdCardController::class, 'pdf'])->name('admin.staff-id-cards.pdf');
+     Route::get('/admin/admit-cards', [\App\Http\Controllers\AdminAdmitCardController::class, 'index'])->name('admin.admit-cards.index');
++    Route::post('/admin/admit-cards/seats', [\App\Http\Controllers\AdminAdmitCardController::class, 'seats'])->name('admin.admit-cards.seats');
+     Route::get('/admin/admit-cards/class/{class}/pdf', [\App\Http\Controllers\AdminAdmitCardController::class, 'classPdf'])->name('admin.admit-cards.class-pdf');
+     Route::get('/admin/admit-cards/{student}/pdf', [\App\Http\Controllers\AdminAdmitCardController::class, 'pdf'])->name('admin.admit-cards.pdf');
+ });
+diff --git a/tests/Feature/SeatNumbersTest.php b/tests/Feature/SeatNumbersTest.php
+new file mode 100644
+index 0000000..dec7293
+--- /dev/null
++++ b/tests/Feature/SeatNumbersTest.php
+@@ -0,0 +1,65 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\Student;
++use App\Models\User;
++use App\Services\SeatNumbers;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class SeatNumbersTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function add(string $id, string $gr, string $class, bool $passed = false): Student
++    {
++        return Student::create(['id' => $id, 'name' => 'S'.$id, 'gr_number' => $gr, 'class' => $class, 'dob' => '2012-01-01', 'passed_out' => $passed]);
++    }
++
++    public function test_seat_numbers_follow_gr_order_per_class(): void
++    {
++        $this->add('a', '30', 'VI'); $this->add('b', '4', 'VI'); $this->add('c', '100', 'VI');
++        $this->add('d', '9', 'VII'); $this->add('e', '2', 'VIII'); $this->add('x', '1', 'VI', true);
++        app(SeatNumbers::class)->assignAll();
++        $this->assertSame(601, Student::find('b')->seat_no);   // GR 4
++        $this->assertSame(602, Student::find('a')->seat_no);   // GR 30
++        $this->assertSame(603, Student::find('c')->seat_no);   // GR 100 (numeric, not text, order)
++        $this->assertSame(701, Student::find('d')->seat_no);
++        $this->assertSame(801, Student::find('e')->seat_no);
++        $this->assertNull(Student::find('x')->seat_no);        // passed out: no seat
++    }
++
++    public function test_new_student_continues_and_existing_numbers_do_not_change(): void
++    {
++        $this->add('a', '1', 'VI'); $this->add('b', '2', 'VI');
++        app(SeatNumbers::class)->assign('VI');
++        $this->add('n', '0', 'VI');                              // lower GR, but admitted later
++        app(SeatNumbers::class)->assign('VI');
++        $this->assertSame(601, Student::find('a')->seat_no);
++        $this->assertSame(602, Student::find('b')->seat_no);
++        $this->assertSame(603, Student::find('n')->seat_no);
++        app(SeatNumbers::class)->assign('VI', true);             // reset renumbers in order
++        $this->assertSame(601, Student::find('n')->seat_no);
++    }
++
++    public function test_class_stops_at_99_and_reports_overflow(): void
++    {
++        for ($i = 1; $i <= 101; $i++) {
++            $this->add('s'.$i, (string) $i, 'VIII');
++        }
++        $r = app(SeatNumbers::class)->assign('VIII');
++        $this->assertSame(['assigned' => 99, 'overflow' => 2], $r);
++        $this->assertSame(899, Student::where('class', 'VIII')->max('seat_no'));
++    }
++
++    public function test_button_route_and_slip_show_seat_no(): void
++    {
++        $this->add('a', '5', 'VII');
++        $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++        $this->actingAs($admin)->post('/admin/admit-cards/seats', ['class' => 'VII'])->assertRedirect();
++        $this->assertSame(701, Student::find('a')->seat_no);
++        $this->get('/admin/admit-cards?class=VII')->assertOk()->assertSee('Seat No')->assertSee('701');
++        $this->post('/admin/admit-cards/seats', ['class' => 'IX'])->assertStatus(422);
++    }
++}
