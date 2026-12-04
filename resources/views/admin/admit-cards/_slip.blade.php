@@ -9,6 +9,7 @@
     $photoOk = $photo !== '';
     $rows = [
         ['Exam', $examLine],
+        ['Seat No', $student->seat_no],
         ['Student Name', $student->name],
         ["Father's Name", $student->father_name],
         ['Class', $class],
@@ -36,9 +37,9 @@
         </tr></table>
         <div class="badge">ADMIT CARD</div>
     </div>
-    <table style="width:100%;padding:14px 16px;">
+    <table style="width:100%;padding:8px 16px;">
         <tr>
-            <td style="width:84px;text-align:center;padding-top:14px;">
+            <td style="width:84px;text-align:center;padding-top:8px;">
                 <div style="border:2px solid #DBB43C;padding:2px;width:76px;">
                     @if ($photoOk)
                         <img src="{{ $photo }}" width="72" height="84">
@@ -48,7 +49,7 @@
                 </div>
                 <div style="font-size:7px;color:#8B8371;margin-top:4px;">STUDENT PHOTO</div>
             </td>
-            <td style="padding:14px 0 0 12px;">
+            <td style="padding:6px 0 0 12px;">
                 <table style="width:100%;">
                     @foreach ($rows as [$label, $val])
                         <tr class="row">

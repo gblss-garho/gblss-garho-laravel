@@ -16,7 +16,7 @@ class Student extends Model
     protected $fillable = [
         'id', 'gr_number', 'name', 'father_name', 'dob', 'class', 'section', 'gender',
         'address', 'guardian_phone', 'photo_url', 'admission_date',
-        'passed_out', 'pass_out_year', 'status', 'results_class_override', 'qr_code',
+        'passed_out', 'pass_out_year', 'status', 'results_class_override', 'qr_code', 'seat_no',
     ];
 
     protected function casts(): array

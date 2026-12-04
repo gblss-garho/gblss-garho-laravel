@@ -32,6 +32,21 @@ class AdminAdmitCardController extends Controller
         return view('admin.admit-cards.index', compact('students', 'q', 'classes', 'selected', 'grid', 'school'));
     }
 
+    /** Give seat numbers: only to students without one, or (reset) renumber the class from the start. */
+    public function seats(Request $request, \App\Services\SeatNumbers $seats)
+    {
+        $class = (string) $request->input('class', '');
+        $reset = $request->boolean('reset');
+        abort_unless(isset(\App\Services\SeatNumbers::BASE[$class]), 422);
+        $r = $seats->assign($class, $reset);
+        $msg = $r['assigned'].' students ko seat number lag gaya.';
+        if ($r['overflow'] > 0) {
+            $msg .= ' '.$r['overflow'].' students ko nahi laga, kyunke is class me 99 se zyada students hain.';
+        }
+
+        return redirect(route('admin.admit-cards.index', ['class' => $class], false))->with('status', $msg);
+    }
+
     public function pdf(Student $student)
     {
         @ini_set('memory_limit', '512M');

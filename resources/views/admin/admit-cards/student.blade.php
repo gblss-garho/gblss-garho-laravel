@@ -9,11 +9,11 @@
     table { border-collapse: collapse; }
     td { padding: 0; vertical-align: top; }
     .slip { width: 380px; border: 1px solid #C9A227; margin: 0 auto; }
-    .hdr { background: #0B3D26; color: #FAF6EC; text-align: center; padding: 14px 16px; }
+    .hdr { background: #0B3D26; color: #FAF6EC; text-align: center; padding: 9px 16px; }
     .badge { display: inline-block; background: #16553533; border: 1px solid #DBB43C; color: #F0D989; font-size: 9px; font-weight: bold; letter-spacing: 1px; padding: 3px 12px; margin-top: 8px; }
-    .row td { border-bottom: 1px dashed #E3DCC7; padding: 5px 0; }
+    .row td { border-bottom: 1px dashed #E3DCC7; padding: 3px 0; }
     .lbl { width: 120px; font-weight: bold; color: #0F5132; }
-    .foot { padding: 0 16px 14px; font-size: 10px; color: #4A4237; }
+    .foot { padding: 0 16px 9px; font-size: 10px; color: #4A4237; }
     .bar { height: 6px; background: #C9A227; }
 </style>
 </head>

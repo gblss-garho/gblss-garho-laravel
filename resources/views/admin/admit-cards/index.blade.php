@@ -20,6 +20,17 @@
         </p>
     @endif
 
+    @if (session('status'))
+        <p class="pc-noprint" style="background:#E8F3EC;padding:8px 12px;border-radius:8px"><b>{{ session('status') }}</b></p>
+    @endif
+    @if ($selected !== '' && isset(\App\Services\SeatNumbers::BASE[$selected]))
+        <form class="pc-noprint" method="POST" action="{{ route('admin.admit-cards.seats', [], false) }}" style="margin:8px 0">
+            @csrf
+            <input type="hidden" name="class" value="{{ $selected }}">
+            <button type="submit">Seat No lagayen ({{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se, jin ke nahi lage)</button>
+            <button type="submit" name="reset" value="1" class="ghost" onclick="return confirm('Class {{ $selected }} ke sab seat numbers dobara {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se tarteeb se lagen?')">Sab dobara {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se</button>
+        </form>
+    @endif
     @if ($grid->isNotEmpty())
         <p class="pc-noprint">
             <a class="btn" href="{{ route('admin.admit-cards.class-pdf', ['class' => $selected], false) }}">&#128424; Print All ({{ $grid->count() }}) &mdash; PDF</a>
@@ -38,10 +49,11 @@
         <p class="sd">هن ڪلاس لاءِ ڪو اسٽوڊنٽ نه مليو.</p>
     @else
         <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:12px">
-            <tr><th>GR</th><th>Name</th><th>Class</th><th>Admit Card</th></tr>
+            <tr><th>GR</th><th>Seat</th><th>Name</th><th>Class</th><th>Admit Card</th></tr>
             @foreach ($students as $s)
                 <tr>
                     <td>{{ $s->gr_number }}</td>
+                    <td>{{ $s->seat_no ?: '—' }}</td>
                     <td>{{ $s->name }}</td>
                     <td>{{ $s->class }}{{ $s->section ? '-'.$s->section : '' }}</td>
                     <td><a href="{{ route('admin.admit-cards.pdf', ['student' => $s->id], false) }}">PDF</a></td>
