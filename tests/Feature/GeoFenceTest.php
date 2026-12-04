@@ -140,4 +140,32 @@ class GeoFenceTest extends TestCase
         $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
         $this->actingAs($admin)->get('/admin/settings')->assertOk()->assertSee('useMyLoc', false);
     }
+
+    public function test_gps_accuracy_is_forgiven_a_little_near_the_edge(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-17 08:40'));
+        [$u] = $this->teacher();
+        DB::table('school_info')->updateOrInsert(['id' => 1], ['name' => 'GBLSS Garho', 'school_lat' => self::LAT, 'school_lng' => self::LNG, 'attendance_radius' => 300]);
+        $this->actingAs($u);
+        // ~350 m away with an 80 m GPS circle: inside 300 + 80
+        $this->post('/teacher/attendance/checkin', ['lat' => self::LAT + 0.00315, 'lng' => self::LNG, 'acc' => 80])->assertSessionDoesntHaveErrors('geo');
+    }
+
+    public function test_far_away_is_still_blocked_even_with_forgiveness(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-17 08:40'));
+        [$u] = $this->teacher();
+        DB::table('school_info')->updateOrInsert(['id' => 1], ['name' => 'GBLSS Garho', 'school_lat' => self::LAT, 'school_lng' => self::LNG, 'attendance_radius' => 300]);
+        $this->actingAs($u)->post('/teacher/attendance/checkin', ['lat' => self::LAT + 0.0045, 'lng' => self::LNG, 'acc' => 80])->assertSessionHasErrors('geo'); // ~500 m
+    }
+
+    public function test_migration_sets_school_location(): void
+    {
+        DB::table('school_info')->updateOrInsert(['id' => 1], ['name' => 'GBLSS Garho', 'school_lat' => null, 'school_lng' => null, 'attendance_radius' => 200]);
+        (require base_path('database/migrations/2026_12_04_100000_set_school_location.php'))->up();
+        $cfg = app(GeoFenceService::class)->config();
+        $this->assertEqualsWithDelta(24.305537, $cfg['lat'], 1e-9);
+        $this->assertEqualsWithDelta(67.606235, $cfg['lng'], 1e-9);
+        $this->assertSame(300, $cfg['radius']);
+    }
 }

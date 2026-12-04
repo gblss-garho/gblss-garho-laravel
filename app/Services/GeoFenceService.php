@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 /** Time In/Out is accepted only within a radius (default 200 m) of the school's saved location. */
 class GeoFenceService
 {
-    private const MAX_ACCURACY_M = 150;
+    private const MAX_ACCURACY_M = 250;
+    /** A phone's GPS circle is not exact: forgive up to this much of the reported accuracy (metres) so staff at the gate are not refused. */
+    private const GPS_FORGIVE_M = 100;
 
     /** @return array{lat: float, lng: float, radius: int}|null  null = school location not configured (no check) */
     public function config(): ?array
@@ -66,7 +68,8 @@ class GeoFenceService
             'lat' => round((float) $lat, 7), 'lng' => round((float) $lng, 7),
             'acc' => (int) round((float) $acc), 'dist' => $d,
         ];
-        if ($d > $cfg['radius']) {
+        $allowed = $cfg['radius'] + min((float) $acc, self::GPS_FORGIVE_M);
+        if ($d > $allowed) {
             return $this->deny('geo_outside_'.$d.'m', 'اوهان هن وقت اسڪول جي جڳهه کان ٻاهر آهيو. حاضري رڳو اسڪول جي ' . $cfg['radius'] . ' ميٽرن اندر لڳي سگهي ٿي (اوهان اسڪول کان تقريبن ' . $d . ' ميٽر پري آهيو).', $reading);
         }
 
