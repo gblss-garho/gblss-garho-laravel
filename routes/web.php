@@ -102,6 +102,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
 });
 Route::get('/teacher/absentees', [\App\Http\Controllers\TeacherAbsenteesController::class, 'index'])->name('teacher.absentees');
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('students-contacts', [\App\Http\Controllers\AdminContactsController::class, 'download'])->name('students.contacts');
     Route::resource('students', \App\Http\Controllers\AdminStudentController::class)->except(['show']);
     Route::get('results', [\App\Http\Controllers\AdminResultController::class, 'index'])->name('results.index');
 });
