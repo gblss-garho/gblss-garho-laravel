@@ -42,7 +42,7 @@ class AdminStaffIdCardController extends Controller
 
         return [
             'name' => $info?->name ?? 'Government Boys Lower Secondary School Garho',
-            'code' => $info?->semis_code ?? '404030082',
+            'code' => $info?->semis_code ?? '404030092',
             'address' => $info?->address ?? 'Garho, Sindh',
             'motto' => $info?->motto,
             'phone' => $info?->phone,

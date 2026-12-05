@@ -17,7 +17,7 @@ class StaffBioAndPhotoCropTest extends TestCase
             'designation' => 'JEST', 'qualification' => 'MA B.Ed', 'subject' => 'Math', 'created_at' => now()]);
         $code = $t->ensureQrCode();
 
-        $this->get('/staff/id/'.$code)->assertOk()->assertSee('Waris Ali')->assertSee('JEST')->assertSee('MA B.Ed')->assertSee('404030082')
+        $this->get('/staff/id/'.$code)->assertOk()->assertSee('Waris Ali')->assertSee('JEST')->assertSee('MA B.Ed')->assertSee('404030092')
             ->assertSee('*****975')->assertDontSee('10829975')->assertDontSee('41234')->assertDontSee('1990');
         $this->get('/staff/id/'.strtolower($code))->assertOk()->assertSee('Waris Ali');
         $this->get('/staff/id/ZZZZZZZZZZ')->assertNotFound();

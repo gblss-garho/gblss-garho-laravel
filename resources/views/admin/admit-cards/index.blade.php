@@ -12,6 +12,14 @@
     </form>
 
     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">
+    <form class="pc-noprint" method="GET" action="{{ route('admin.attendance-sheets.pdf', [], false) }}" target="_blank" style="margin:14px 0;padding:12px;border:1px solid #E3DCC7;border-radius:10px">
+        <b>Exam Attendance Sheet (PDF, A4, 25 students har page)</b><br>
+        <select name="class" style="margin-top:8px"><option value="all">Sab classes (VI, VII, VIII)</option>@foreach (array_keys(\App\Services\SeatNumbers::BASE) as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach</select>
+        <input type="text" name="subject" placeholder="Subject (jaise Mathematics)" style="margin-top:8px">
+        <input type="date" name="date" style="margin-top:8px">
+        <button type="submit" style="margin-top:8px">&#128424; Attendance Sheet PDF</button>
+        <br><small>Subject ya date khali chhor den to PDF me khali jagah rahegi, haath se likh saktay hain.</small>
+    </form>
     @if ($classes->isNotEmpty())
         <p class="pc-noprint" style="margin-top:12px"><b>Class chunein (preview aur Print All):</b><br>
             @foreach ($classes as $c)

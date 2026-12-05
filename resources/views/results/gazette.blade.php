@@ -24,7 +24,7 @@
 
     <div class="header">
         <div style="font-size:18px; font-weight:bold; color:#075C42;">Government Boys Lower Secondary School Garho</div>
-        <div style="font-size:13px;">SEMIS 404030082 | Result Gazette — Class {{ $class }} | {{ $examType }} ({{ $academicYear }})</div>
+        <div style="font-size:13px;">SEMIS 404030092 | Result Gazette — Class {{ $class }} | {{ $examType }} ({{ $academicYear }})</div>
     </div>
 
     <table>

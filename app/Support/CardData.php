@@ -21,7 +21,7 @@ class CardData
 
         return [
             'name' => $info?->name ?: 'Government Boys Lower Secondary School Garho',
-            'code' => $info?->semis_code ?: '404030082',
+            'code' => $info?->semis_code ?: '404030092',
             'address' => $info?->address ?: 'Taluka Ketibunder, District Thatta, Sindh, Pakistan',
             'phone' => $info?->phone, 'email' => $info?->email, 'motto' => $info?->motto,
             'exam_title' => $info?->current_exam_title, 'exam_year' => $info?->current_exam_year,
