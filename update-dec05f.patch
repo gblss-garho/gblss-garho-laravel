@@ -1,0 +1,67 @@
+diff --git a/resources/views/admin/parents-notice.blade.php b/resources/views/admin/parents-notice.blade.php
+index fb99709..ca4e5cd 100644
+--- a/resources/views/admin/parents-notice.blade.php
++++ b/resources/views/admin/parents-notice.blade.php
+@@ -13,6 +13,8 @@
+ 
+     <p><b>Paigham</b> (yahin badal saktay hain):</p>
+     <textarea id="msg" dir="auto" rows="6" style="width:100%;font-size:17px;line-height:1.7">{{ $message }}</textarea>
++    <p><label><input type="checkbox" id="withname" checked> Har message mein student ka naam, GR number aur class shamil karen</label><br>
++        <small id="bulknote">Is surat mein har number ko alag message jata hai, is liye "ek sath" SMS buttons band rehte hain. Ek sath bhejna ho to ye nishan hata den.</small></p>
+     <p>
+         <button type="button" id="copy">Paigham copy karen</button>
+         <small>Har number ke saamne wala button dabayen: WhatsApp (ya SMS) khulega aur paigham likha hua hoga, bas "Send" dabana hai. Bhejne ke baad number par &#10003; lag jata hai.</small>
+@@ -33,7 +35,7 @@
+     <table class="data" style="width:100%">
+         <tr><th>#</th><th>Class</th><th>Student(s)</th><th>Number</th><th></th></tr>
+         @foreach ($rows as $i => $r)
+-            <tr data-p="{{ $r['phone'] }}">
++            <tr data-p="{{ $r['phone'] }}" data-info="{{ collect($r['students'])->map(fn ($s) => 'Student: '.$s->name.' (GR '.$s->gr_number.', Class '.$s->class.')')->implode("\n") }}">
+                 <td>{{ $i + 1 }}</td>
+                 <td>{{ collect($r['students'])->pluck('class')->unique()->implode(', ') }}</td>
+                 <td>@foreach ($r['students'] as $s){{ $s->name }} <small>({{ $s->father_name }})</small>@if (! $loop->last)<br>@endif @endforeach</td>
+@@ -56,6 +58,8 @@
+     (function () {
+         var msg = document.getElementById('msg');
+         var KEY = 'parents-notice-sent-' + @json(md5($message));
++        var withname = document.getElementById('withname');
++        function text(tr) { return msg.value + (withname.checked ? '\n\n' + tr.dataset.info : ''); }
+         var sent = {};
+         try { sent = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+         function save() { try { localStorage.setItem(KEY, JSON.stringify(sent)); } catch (e) {} }
+@@ -63,8 +67,8 @@
+         document.querySelectorAll('tr[data-p]').forEach(function (tr) {
+             var p = tr.dataset.p;
+             var wa = tr.querySelector('.wa'), sm = tr.querySelector('.sm');
+-            function go() { wa.href = 'https://wa.me/' + p + '?text=' + encodeURIComponent(msg.value); sm.href = 'sms:+' + p + '?body=' + encodeURIComponent(msg.value); }
+-            go(); msg.addEventListener('input', go);
++            function go() { var t = text(tr); wa.href = 'https://wa.me/' + p + '?text=' + encodeURIComponent(t); sm.href = 'sms:+' + p + '?body=' + encodeURIComponent(t); }
++            go(); msg.addEventListener('input', go); withname.addEventListener('change', go);
+             [wa, sm].forEach(function (a) { a.addEventListener('click', function () { go(); sent[p] = 1; save(); paint(tr); }); });
+             paint(tr);
+         });
+@@ -72,6 +76,11 @@
+             return { p: tr.dataset.p, n: tr.children[2].textContent.replace(/\s+/g, ' ').trim(), c: tr.children[1].textContent.trim() };
+         });
+         var bulk = document.getElementById('bulk');
++        function bulkState() {
++            bulk.style.opacity = withname.checked ? .4 : 1; bulk.style.pointerEvents = withname.checked ? 'none' : 'auto';
++            document.getElementById('bulknote').style.display = withname.checked ? '' : 'none';
++        }
++        withname.addEventListener('change', bulkState); bulkState();
+         for (var i = 0; i < all.length; i += 20) {
+             (function (chunk, from) {
+                 var a = document.createElement('a');
+diff --git a/tests/Feature/ParentsNoticeTest.php b/tests/Feature/ParentsNoticeTest.php
+index a9547e5..0080256 100644
+--- a/tests/Feature/ParentsNoticeTest.php
++++ b/tests/Feature/ParentsNoticeTest.php
+@@ -44,6 +44,8 @@ class ParentsNoticeTest extends TestCase
+         $this->assertStringContainsString('Bilal', $html);
+         $this->assertStringContainsString('data-p="923001234567"', $html);
+         $this->assertStringNotContainsString('03111111111', $html);              // passed out left out
++        $this->assertStringContainsString('Student: Ali (GR ', $html);            // name + GR + class go in the message
++        $this->assertStringContainsString(', Class ', $html);
+         $r->assertSee('Number theek nahi')->assertSee('Faulty');
+     }
+ }
