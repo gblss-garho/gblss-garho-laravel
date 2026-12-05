@@ -1,0 +1,329 @@
+diff --git a/app/Http/Controllers/AdminAdmitCardController.php b/app/Http/Controllers/AdminAdmitCardController.php
+index 4d5d995..35c507d 100644
+--- a/app/Http/Controllers/AdminAdmitCardController.php
++++ b/app/Http/Controllers/AdminAdmitCardController.php
+@@ -47,6 +47,51 @@ class AdminAdmitCardController extends Controller
+         return redirect(route('admin.admit-cards.index', ['class' => $class], false))->with('status', $msg);
+     }
+ 
++    /** Exam attendance sheets (25 candidates per A4 page) from the active students; seat numbers are given first if missing. */
++    public function attendanceSheets(Request $request, \App\Services\SeatNumbers $seats)
++    {
++        @ini_set('memory_limit', '512M');
++        @set_time_limit(120);
++        $data = $request->validate([
++            'class' => ['nullable', 'string', 'max:10'],
++            'subject' => ['nullable', 'string', 'max:80'],
++            'date' => ['nullable', 'date'],
++        ]);
++        $classes = array_keys(\App\Services\SeatNumbers::BASE);
++        $only = (string) ($data['class'] ?? '');
++        if ($only !== '' && $only !== 'all') {
++            abort_unless(in_array($only, $classes, true), 422);
++            $classes = [$only];
++        }
++        $pages = [];
++        foreach ($classes as $class) {
++            $seats->assign($class);
++            $students = Student::query()->where('passed_out', false)->where('class', $class)
++                ->orderBy('seat_no')->orderByRaw('CAST(gr_number AS UNSIGNED)')->get();
++            \App\Support\GenderGuess::fill($students);
++            foreach ($students->chunk(25) as $chunk) {
++                $pages[] = ['class' => $class, 'students' => $chunk->values(), 'start' => count($pages) ? null : 0];
++            }
++        }
++        abort_if(! $pages, 404);
++        // serial numbers restart for every class
++        $run = [];
++        foreach ($pages as $i => $p) {
++            $run[$p['class']] = $run[$p['class']] ?? 0;
++            $pages[$i]['start'] = $run[$p['class']];
++            $run[$p['class']] += $p['students']->count();
++        }
++        $school = $this->schoolHeader();
++        $school['code'] = SchoolInfo::first()?->semis_code ?: '404030092';
++        $subject = trim((string) ($data['subject'] ?? ''));
++        $date = ! empty($data['date']) ? \Illuminate\Support\Carbon::parse($data['date'])->format('d-m-Y') : '';
++
++        return Pdf::loadView('admin.admit-cards.attendance-sheet', compact('pages', 'school', 'subject', 'date'))
++            ->setPaper('a4')
++            ->stream('attendance-sheets.pdf')
++            ->header('Cache-Control', 'no-store, max-age=0');
++    }
++
+     public function pdf(Student $student)
+     {
+         @ini_set('memory_limit', '512M');
+diff --git a/app/Http/Controllers/AdminIdCardController.php b/app/Http/Controllers/AdminIdCardController.php
+index f3bfd7b..27df6fa 100644
+--- a/app/Http/Controllers/AdminIdCardController.php
++++ b/app/Http/Controllers/AdminIdCardController.php
+@@ -65,7 +65,7 @@ class AdminIdCardController extends Controller
+ 
+         return [
+             'name' => $info?->name ?: 'Government Boys Lower Secondary School Garho',
+-            'code' => $info?->semis_code ?: '404030082',
++            'code' => $info?->semis_code ?: '404030092',
+             'address' => $info?->address ?: 'Taluka Ketibunder, District Thatta, Sindh, Pakistan',
+             'phone' => $info?->phone,
+             'motto' => $info?->motto,
+diff --git a/app/Http/Controllers/AdminLeavingCertificateController.php b/app/Http/Controllers/AdminLeavingCertificateController.php
+index 784bfce..f4371e5 100644
+--- a/app/Http/Controllers/AdminLeavingCertificateController.php
++++ b/app/Http/Controllers/AdminLeavingCertificateController.php
+@@ -119,7 +119,7 @@ class AdminLeavingCertificateController extends Controller
+ 
+         return [
+             'name' => $info?->name ?: 'Government Boys Lower Secondary School Garho',
+-            'code' => $info?->semis_code ?: '404030082',
++            'code' => $info?->semis_code ?: '404030092',
+             'address' => $info?->address ?: 'Taluka Ketibunder, District Thatta, Sindh, Pakistan',
+         ];
+     }
+diff --git a/app/Http/Controllers/AdminStaffIdCardController.php b/app/Http/Controllers/AdminStaffIdCardController.php
+index c6b011a..7dce79d 100644
+--- a/app/Http/Controllers/AdminStaffIdCardController.php
++++ b/app/Http/Controllers/AdminStaffIdCardController.php
+@@ -42,7 +42,7 @@ class AdminStaffIdCardController extends Controller
+ 
+         return [
+             'name' => $info?->name ?? 'Government Boys Lower Secondary School Garho',
+-            'code' => $info?->semis_code ?? '404030082',
++            'code' => $info?->semis_code ?? '404030092',
+             'address' => $info?->address ?? 'Garho, Sindh',
+             'motto' => $info?->motto,
+             'phone' => $info?->phone,
+diff --git a/app/Support/CardData.php b/app/Support/CardData.php
+index f431443..a07e8aa 100644
+--- a/app/Support/CardData.php
++++ b/app/Support/CardData.php
+@@ -21,7 +21,7 @@ class CardData
+ 
+         return [
+             'name' => $info?->name ?: 'Government Boys Lower Secondary School Garho',
+-            'code' => $info?->semis_code ?: '404030082',
++            'code' => $info?->semis_code ?: '404030092',
+             'address' => $info?->address ?: 'Taluka Ketibunder, District Thatta, Sindh, Pakistan',
+             'phone' => $info?->phone, 'email' => $info?->email, 'motto' => $info?->motto,
+             'exam_title' => $info?->current_exam_title, 'exam_year' => $info?->current_exam_year,
+diff --git a/app/Support/GenderGuess.php b/app/Support/GenderGuess.php
+index 8769d99..8be89e0 100644
+--- a/app/Support/GenderGuess.php
++++ b/app/Support/GenderGuess.php
+@@ -8,7 +8,7 @@ namespace App\Support;
+  */
+ class GenderGuess
+ {
+-    private const FEMALE = 'fatima fatema fatimah aisha ayesha aysha ayisha khadija khadeeja khadijah zainab zaynab zeenab maryam mariam marium maria sana sanam sara sarah hina saima samina shazia nazia nasreen nasrin bibi kumari bano banu begum parveen perveen shabana rukhsana rabia rabbia nimra nimrah iqra areeba areeba areej ayat anam aneeqa alina amna amina aminah asma asia afsheen bushra farah farzana fouzia fozia humaira hira huma ifra isha javeria jaweria kainat kanwal kiran laiba lubna madiha mahnoor mahira mahrukh mehwish mehreen minahil misbah momina muqaddas mubashira nadia nargis nida nosheen rida ridha rimsha rubina saba sadia safia sakina samreen saniya shaista sidra sobia tahira tehreem urooj uzma wajiha yasmeen zahra zara zubaida zulekha zunaira bakhtawar ambreen anila aneela kaneez mehak mahek neelam pari rafia razia rehana reshma shabnam shagufta sumaira sumbul sughra zeenat zohra zarina rozina sehrish nazish jannat aliza alishba fiza hajra hawa husna ghazala kinza maham mishal moomal marvi sassi sohni noori eman iman ayeza aiza rameen areesha hoorain hoor sadaf sawera sumayya sumaiya tabassum tooba tuba warda zoya zoha zunaira rukhsar hafsa hafsah halima hanifa sahar mahnoor mahnur qurat maheen mehnaz naila nailah nazneen shumaila shamim saira saeeda rasheeda zaheeda wahida najma munira mussarat musarrat shaheen ruqayya ruqaiya umaima uzma urwa zahida zakia laila leila lailah gulnaz gulzar gulshan gulbano kalsoom kulsoom sumera sonia sonya sunita rekha pooja anita geeta radha sita devi bai';
++    private const FEMALE = 'fatima fatema fatimah aisha ayesha aysha ayisha khadija khadeeja khadijah zainab zaynab zeenab maryam mariam marium maria sana sanam sara sarah hina saima samina shazia nazia nasreen nasrin bibi kumari bano banu begum parveen perveen shabana rukhsana rabia rabbia nimra nimrah iqra areeba areeba areej ayat anam aneeqa alina amna amina aminah asma asia afsheen bushra farah farzana fouzia fozia humaira hira huma ifra isha javeria jaweria kainat kanwal kiran laiba lubna madiha mahnoor mahira mahrukh mehwish mehreen minahil misbah momina muqaddas mubashira nadia nargis nida nosheen rida ridha rimsha rubina saba sadia safia sakina samreen saniya shaista sidra sobia tahira tehreem urooj uzma wajiha yasmeen zahra zara zubaida zulekha zunaira bakhtawar ambreen anila aneela kaneez mehak mahek neelam pari rafia razia rehana reshma shabnam shagufta sumaira sumbul sughra zeenat zohra zarina rozina sehrish nazish jannat aliza alishba fiza hajra hawa husna ghazala kinza maham mishal moomal marvi sassi sohni noori eman iman ayeza aiza rameen areesha hoorain hoor sadaf sawera sumayya sumaiya tabassum tooba tuba warda zoya zoha zunaira rukhsar hafsa hafsah halima hanifa sahar mahnoor mahnur qurat maheen mehnaz naila nailah nazneen shumaila shamim saira saeeda rasheeda zaheeda wahida najma munira mussarat musarrat shaheen ruqayya ruqaiya umaima uzma urwa zahida zakia laila leila lailah gulnaz gulshan gulbano kalsoom kulsoom sumera sonia sonya sunita rekha pooja anita geeta radha sita devi bai shahida naseema aleeza seema salma azra nisa maira javera asifa sajda muqdas';
+ 
+     private const MALE = 'muhammad mohammad mohd md mohammed muhammed ali ahmed ahmad hassan hasan hussain hussein husain abdul abdullah abdur abdulrehman bilal imran irfan usman umar omar hamza zain zayn kamran kashif asif arif nadeem shahid sajid zahid rashid farhan faisal fahad junaid khalid waseem waqas saif sohail suhail shoaib saad saeed salman sameer tariq yasir yousuf yusuf ibrahim ismail ishaq hamid majid naveed noman owais rizwan shan shehzad adnan anas ayaan daniyal danish ehsan fahim ghulam habib haider haris harris hashim ikram jawad kabir mansoor mehran mubarak mukhtiar mushtaq qasim raza rehman sadiq shafique sikandar wahid zubair zeeshan zulfiqar allah bux bakhsh hussain ameer amir akbar asghar azhar babar basit hammad hayat jameel javed kareem mazhar moin mudassir munir murtaza nasir nawaz parvez pervez qadir ramzan rafique riaz sabir sarfraz shabbir shakeel sharif sultan talha tahir toufiq waheed wasim younus zaheer zahoor ziaullah deen din lal kumar ram';
+ 
+diff --git a/database/migrations/2026_12_04_120000_fix_semis_code.php b/database/migrations/2026_12_04_120000_fix_semis_code.php
+new file mode 100644
+index 0000000..3a5d139
+--- /dev/null
++++ b/database/migrations/2026_12_04_120000_fix_semis_code.php
+@@ -0,0 +1,21 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    /** The school's SEMIS code is 404030092 (it had been saved as 404030082). */
++    public function up(): void
++    {
++        if (Schema::hasTable('school_info') && Schema::hasColumn('school_info', 'semis_code')) {
++            DB::table('school_info')->where(fn ($q) => $q->whereNull('semis_code')->orWhere('semis_code', '')->orWhere('semis_code', '404030082'))
++                ->update(['semis_code' => '404030092']);
++        }
++    }
++
++    public function down(): void
++    {
++    }
++};
+diff --git a/resources/views/admin/admit-cards/attendance-sheet.blade.php b/resources/views/admin/admit-cards/attendance-sheet.blade.php
+new file mode 100644
+index 0000000..6748950
+--- /dev/null
++++ b/resources/views/admin/admit-cards/attendance-sheet.blade.php
+@@ -0,0 +1,53 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<title>Attendance Sheets</title>
++<style>
++    @page { margin: 22px 30px 18px; }
++    body { font-family: DejaVu Sans, sans-serif; color: #000; font-size: 11px; margin: 0; }
++    table { border-collapse: collapse; }
++    .t1 { text-align: center; font-weight: bold; font-size: 16px; margin: 0; }
++    .t2 { text-align: center; font-weight: bold; font-size: 13px; margin: 2px 0; }
++    .t3 { text-align: center; font-size: 9.5px; margin: 0 0 6px; }
++    .meta td { padding: 2px 0; font-size: 11px; }
++    .g { width: 100%; }
++    .g th, .g td { border: 1px solid #000; padding: 0 4px; text-align: center; }
++    .g th { background: #E7E6E6; font-size: 10px; height: 30px; }
++    .g td { height: 25px; font-size: 10.5px; }
++    .g td.nm { text-align: left; }
++    .pg { page-break-after: always; }
++    .pg.last { page-break-after: auto; }
++    .ft { width: 100%; font-size: 9px; margin-top: 6px; }
++</style>
++</head>
++<body>
++@php $total = count($pages); $exam = trim(($school['exam_title'] ?: 'Examination').($school['exam_year'] ? ' '.$school['exam_year'] : '')); @endphp
++@foreach ($pages as $i => $p)
++    <div class="pg {{ $loop->last ? 'last' : '' }}">
++        <div class="t1">{{ $exam }}</div>
++        <div class="t2">Attendance Sheet</div>
++        <div class="t3">Centre: {{ $school['name'] }} (SEMIS Code: {{ $school['code'] }})</div>
++        <table class="meta" style="width:100%"><tr>
++            <td style="width:60%"><b>Subject:</b> {{ $subject !== '' ? $subject : '' }}@if ($subject === '') ______________________ @endif</td>
++            <td style="text-align:right"><b>Date:</b> {{ $date !== '' ? $date : '' }}@if ($date === '') ____ / ____ / ________ @endif</td>
++        </tr><tr><td colspan="2"><b>Class {{ $p['class'] }}</b></td></tr></table>
++        <table class="g">
++            <tr><th style="width:34px">SN</th><th style="width:44px">Seat No.</th><th style="width:40px">GR No.</th><th style="width:38px">Class</th><th>Name of Candidate<br>(with Father's Name)</th><th style="width:130px">Signature</th></tr>
++            @for ($k = 0; $k < 25; $k++)
++                @php $s = $p['students'][$k] ?? null; @endphp
++                <tr>
++                    <td>{{ $s ? $p['start'] + $k + 1 : '' }}</td>
++                    <td>{{ $s?->seat_no }}</td>
++                    <td>{{ $s?->gr_number }}</td>
++                    <td>{{ $s ? $p['class'] : '' }}</td>
++                    <td class="nm">@if ($s){{ $s->name }} {{ $s->gender === 'F' ? 'D/o' : 'S/o' }} {{ $s->father_name }}@endif</td>
++                    <td></td>
++                </tr>
++            @endfor
++        </table>
++        <table class="ft"><tr><td>Invigilator: ____________________</td><td style="text-align:right"><i>Page {{ $i + 1 }} of {{ $total }}</i></td></tr></table>
++    </div>
++@endforeach
++</body>
++</html>
+diff --git a/resources/views/admin/admit-cards/index.blade.php b/resources/views/admin/admit-cards/index.blade.php
+index b6004fe..9e9dc3d 100644
+--- a/resources/views/admin/admit-cards/index.blade.php
++++ b/resources/views/admin/admit-cards/index.blade.php
+@@ -12,6 +12,14 @@
+     </form>
+ 
+     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">
++    <form class="pc-noprint" method="GET" action="{{ route('admin.attendance-sheets.pdf', [], false) }}" target="_blank" style="margin:14px 0;padding:12px;border:1px solid #E3DCC7;border-radius:10px">
++        <b>Exam Attendance Sheet (PDF, A4, 25 students har page)</b><br>
++        <select name="class" style="margin-top:8px"><option value="all">Sab classes (VI, VII, VIII)</option>@foreach (array_keys(\App\Services\SeatNumbers::BASE) as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach</select>
++        <input type="text" name="subject" placeholder="Subject (jaise Mathematics)" style="margin-top:8px">
++        <input type="date" name="date" style="margin-top:8px">
++        <button type="submit" style="margin-top:8px">&#128424; Attendance Sheet PDF</button>
++        <br><small>Subject ya date khali chhor den to PDF me khali jagah rahegi, haath se likh saktay hain.</small>
++    </form>
+     @if ($classes->isNotEmpty())
+         <p class="pc-noprint" style="margin-top:12px"><b>Class chunein (preview aur Print All):</b><br>
+             @foreach ($classes as $c)
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index f7d0b97..6675c9b 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -135,7 +135,7 @@
+         <div class="paper-header">
+             @if(! empty($lay['banner']))<span class="banner">{{ $lay['banner'] }}</span>@endif
+             <span class="school-title">{{ $L['school'] }}</span>
+-            <span class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
++            <span class="school-sub">SEMIS 404030092 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
+             <div class="meta-grid">
+                 <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
+                 <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
+diff --git a/resources/views/results/gazette.blade.php b/resources/views/results/gazette.blade.php
+index 1b83a0d..b94cc90 100644
+--- a/resources/views/results/gazette.blade.php
++++ b/resources/views/results/gazette.blade.php
+@@ -24,7 +24,7 @@
+ 
+     <div class="header">
+         <div style="font-size:18px; font-weight:bold; color:#075C42;">Government Boys Lower Secondary School Garho</div>
+-        <div style="font-size:13px;">SEMIS 404030082 | Result Gazette — Class {{ $class }} | {{ $examType }} ({{ $academicYear }})</div>
++        <div style="font-size:13px;">SEMIS 404030092 | Result Gazette — Class {{ $class }} | {{ $examType }} ({{ $academicYear }})</div>
+     </div>
+ 
+     <table>
+diff --git a/routes/web.php b/routes/web.php
+index cdc3b9a..6a39931 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -65,6 +65,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::get('/admin/staff-id-cards', [\App\Http\Controllers\AdminStaffIdCardController::class, 'index'])->name('admin.staff-id-cards.index');
+     Route::get('/admin/staff-id-cards/{teacher}/pdf', [\App\Http\Controllers\AdminStaffIdCardController::class, 'pdf'])->name('admin.staff-id-cards.pdf');
+     Route::get('/admin/admit-cards', [\App\Http\Controllers\AdminAdmitCardController::class, 'index'])->name('admin.admit-cards.index');
++    Route::get('/admin/attendance-sheets/pdf', [\App\Http\Controllers\AdminAdmitCardController::class, 'attendanceSheets'])->name('admin.attendance-sheets.pdf');
+     Route::post('/admin/admit-cards/seats', [\App\Http\Controllers\AdminAdmitCardController::class, 'seats'])->name('admin.admit-cards.seats');
+     Route::get('/admin/admit-cards/class/{class}/pdf', [\App\Http\Controllers\AdminAdmitCardController::class, 'classPdf'])->name('admin.admit-cards.class-pdf');
+     Route::get('/admin/admit-cards/{student}/pdf', [\App\Http\Controllers\AdminAdmitCardController::class, 'pdf'])->name('admin.admit-cards.pdf');
+diff --git a/tests/Feature/AttendanceSheetTest.php b/tests/Feature/AttendanceSheetTest.php
+new file mode 100644
+index 0000000..5bbfeb6
+--- /dev/null
++++ b/tests/Feature/AttendanceSheetTest.php
+@@ -0,0 +1,46 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\Student;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class AttendanceSheetTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function admin(): User
++    {
++        return User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++    }
++
++    public function test_pdf_renders_gives_seat_numbers_and_needs_admin(): void
++    {
++        foreach (range(1, 30) as $i) {
++            Student::create(['id' => "s$i", 'name' => $i === 2 ? 'Fatima' : "Boy $i", 'father_name' => 'Father', 'gr_number' => (string) (100 + $i), 'class' => 'VI', 'dob' => '2013-01-01', 'passed_out' => false]);
++        }
++        Student::create(['id' => 'gone', 'name' => 'Left', 'gr_number' => '1', 'class' => 'VI', 'dob' => '2013-01-01', 'passed_out' => true]);
++        $url = '/admin/attendance-sheets/pdf?class=VI&subject=Maths&date=2026-12-14';
++        $this->get($url)->assertRedirect();                          // not logged in
++        $this->actingAs($this->admin());
++        $r = $this->get($url)->assertOk();
++        $this->assertSame('application/pdf', $r->headers->get('Content-Type'));
++        $this->assertSame(601, Student::find('s1')->seat_no);
++        $this->assertSame(630, Student::find('s30')->seat_no);
++        $this->assertNull(Student::find('gone')->seat_no);
++        $this->get('/admin/attendance-sheets/pdf?class=IX')->assertStatus(422);
++        $this->get('/admin/attendance-sheets/pdf?class=VIII')->assertNotFound();   // no students in that class
++    }
++
++    public function test_semis_code_migration_and_girl_names(): void
++    {
++        \Illuminate\Support\Facades\DB::table('school_info')->updateOrInsert(['id' => 1], ['name' => 'GBLSS Garho', 'semis_code' => '404030082']);
++        (require base_path('database/migrations/2026_12_04_120000_fix_semis_code.php'))->up();
++        $this->assertSame('404030092', \Illuminate\Support\Facades\DB::table('school_info')->where('id', 1)->value('semis_code'));
++        $this->assertSame('F', \App\Support\GenderGuess::guess('Muqdas'));
++        $this->assertSame('F', \App\Support\GenderGuess::guess('Mehar un Nisa'));
++        $this->assertNotSame('F', \App\Support\GenderGuess::guess('Gulzar Ahmed'));
++    }
++}
+diff --git a/tests/Feature/StaffBioAndPhotoCropTest.php b/tests/Feature/StaffBioAndPhotoCropTest.php
+index b57bbe4..3e03f46 100644
+--- a/tests/Feature/StaffBioAndPhotoCropTest.php
++++ b/tests/Feature/StaffBioAndPhotoCropTest.php
+@@ -17,7 +17,7 @@ class StaffBioAndPhotoCropTest extends TestCase
+             'designation' => 'JEST', 'qualification' => 'MA B.Ed', 'subject' => 'Math', 'created_at' => now()]);
+         $code = $t->ensureQrCode();
+ 
+-        $this->get('/staff/id/'.$code)->assertOk()->assertSee('Waris Ali')->assertSee('JEST')->assertSee('MA B.Ed')->assertSee('404030082')
++        $this->get('/staff/id/'.$code)->assertOk()->assertSee('Waris Ali')->assertSee('JEST')->assertSee('MA B.Ed')->assertSee('404030092')
+             ->assertSee('*****975')->assertDontSee('10829975')->assertDontSee('41234')->assertDontSee('1990');
+         $this->get('/staff/id/'.strtolower($code))->assertOk()->assertSee('Waris Ali');
+         $this->get('/staff/id/ZZZZZZZZZZ')->assertNotFound();
