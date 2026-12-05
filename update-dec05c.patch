@@ -1,0 +1,217 @@
+diff --git a/app/Http/Controllers/AdminParentsNoticeController.php b/app/Http/Controllers/AdminParentsNoticeController.php
+new file mode 100644
+index 0000000..7ab82a1
+--- /dev/null
++++ b/app/Http/Controllers/AdminParentsNoticeController.php
+@@ -0,0 +1,59 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Student;
++use Illuminate\Http\Request;
++
++/** One notice for the parents of all active students: a list with a WhatsApp / SMS button per phone number. */
++class AdminParentsNoticeController extends Controller
++{
++    public const DEFAULT_MESSAGE = "السلام عليڪم!\nگورنمينٽ بوائز لوئر سيڪنڊري اسڪول گڙهو جا ٽرمينل امتحان سومر (7 ڊسمبر 2026) کان شروع ٿي رهيا آهن.\nمهرباني ڪري پنهنجن ٻارن کي وقت تي اسڪول موڪليو. امتحان ۾ غير حاضر شاگردن کي فيل قرار ڏنو ويندو.\nهيڊ ماستر، GBLSS گڙهو";
++
++    /** 0300 1234567 / 923001234567 -> 923001234567, or null when it is not a mobile number. */
++    public static function wa(?string $p): ?string
++    {
++        $d = preg_replace('/\D+/', '', (string) $p);
++        if (preg_match('/^03\d{9}$/', $d)) {
++            return '92'.substr($d, 1);
++        }
++        if (preg_match('/^923\d{9}$/', $d)) {
++            return $d;
++        }
++
++        return null;
++    }
++
++    public function index(Request $request)
++    {
++        $class = (string) $request->query('class', '');
++        $classes = Student::where('passed_out', false)->distinct()->orderBy('class')->pluck('class');
++        $students = Student::where('passed_out', false)
++            ->when($class !== '', fn ($q) => $q->where('class', $class))
++            ->orderBy('class')->orderByRaw('CAST(gr_number AS UNSIGNED)')->get();
++
++        $rows = [];
++        $bad = [];
++        $noNumber = 0;
++        foreach ($students as $s) {
++            if (trim((string) $s->guardian_phone) === '') {
++                $noNumber++;
++
++                continue;
++            }
++            $wa = self::wa($s->guardian_phone);
++            if (! $wa) {
++                $bad[] = $s;
++
++                continue;
++            }
++            $rows[$wa]['phone'] = $wa;
++            $rows[$wa]['students'][] = $s;
++        }
++
++        return view('admin.parents-notice', [
++            'rows' => array_values($rows), 'bad' => $bad, 'noNumber' => $noNumber, 'classes' => $classes,
++            'selected' => $class, 'message' => self::DEFAULT_MESSAGE, 'total' => $students->count(),
++        ]);
++    }
++}
+diff --git a/resources/views/admin/parents-notice.blade.php b/resources/views/admin/parents-notice.blade.php
+new file mode 100644
+index 0000000..2bda8e9
+--- /dev/null
++++ b/resources/views/admin/parents-notice.blade.php
+@@ -0,0 +1,67 @@
++@extends('layouts.portal')
++
++@section('content')
++    <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
++    <div class="page-title" data-n="02"><h1>Parents ko Notice</h1></div>
++
++    <form method="GET" style="margin:8px 0">
++        <select name="class" onchange="this.form.submit()">
++            <option value="">Sab classes</option>
++            @foreach ($classes as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach
++        </select>
++    </form>
++
++    <p><b>Paigham</b> (yahin badal saktay hain):</p>
++    <textarea id="msg" dir="rtl" rows="6" style="width:100%;font-size:17px;line-height:1.7">{{ $message }}</textarea>
++    <p>
++        <button type="button" id="copy">Paigham copy karen</button>
++        <small>Har number ke saamne wala button dabayen: WhatsApp (ya SMS) khulega aur paigham likha hua hoga, bas "Send" dabana hai. Bhejne ke baad number par &#10003; lag jata hai.</small>
++    </p>
++
++    <p><b>{{ count($rows) }}</b> numbers par bhejna hai
++        ({{ $total }} active students; {{ $noNumber }} ka number nahi hai@if (count($bad)), {{ count($bad) }} ka number theek nahi@endif).
++        <button type="button" id="reset" class="ghost">&#10003; nishan saaf karen</button></p>
++
++    <table class="data" style="width:100%">
++        <tr><th>#</th><th>Class</th><th>Student(s)</th><th>Number</th><th></th></tr>
++        @foreach ($rows as $i => $r)
++            <tr data-p="{{ $r['phone'] }}">
++                <td>{{ $i + 1 }}</td>
++                <td>{{ collect($r['students'])->pluck('class')->unique()->implode(', ') }}</td>
++                <td>@foreach ($r['students'] as $s){{ $s->name }} <small>({{ $s->father_name }})</small>@if (! $loop->last)<br>@endif @endforeach</td>
++                <td dir="ltr">0{{ substr($r['phone'], 2) }}</td>
++                <td style="white-space:nowrap">
++                    <a class="wa" href="#" target="_blank" rel="noopener">WhatsApp</a> &middot;
++                    <a class="sm" href="#">SMS</a>
++                    <span class="ok" hidden>&#10003;</span>
++                </td>
++            </tr>
++        @endforeach
++    </table>
++
++    @if (count($bad))
++        <p><b>Number theek nahi (mobile format nahi):</b></p>
++        <ul>@foreach ($bad as $s)<li>{{ $s->name }} ({{ $s->class }}): {{ $s->guardian_phone }}</li>@endforeach</ul>
++    @endif
++
++    <script>
++    (function () {
++        var msg = document.getElementById('msg');
++        var KEY = 'parents-notice-sent-' + @json(md5($message));
++        var sent = {};
++        try { sent = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
++        function save() { try { localStorage.setItem(KEY, JSON.stringify(sent)); } catch (e) {} }
++        function paint(tr) { tr.querySelector('.ok').hidden = !sent[tr.dataset.p]; tr.style.opacity = sent[tr.dataset.p] ? .55 : 1; }
++        document.querySelectorAll('tr[data-p]').forEach(function (tr) {
++            var p = tr.dataset.p;
++            var wa = tr.querySelector('.wa'), sm = tr.querySelector('.sm');
++            function go() { wa.href = 'https://wa.me/' + p + '?text=' + encodeURIComponent(msg.value); sm.href = 'sms:+' + p + '?body=' + encodeURIComponent(msg.value); }
++            go(); msg.addEventListener('input', go);
++            [wa, sm].forEach(function (a) { a.addEventListener('click', function () { go(); sent[p] = 1; save(); paint(tr); }); });
++            paint(tr);
++        });
++        document.getElementById('copy').onclick = function () { msg.select(); try { document.execCommand('copy'); } catch (e) {} };
++        document.getElementById('reset').onclick = function () { sent = {}; save(); document.querySelectorAll('tr[data-p]').forEach(paint); };
++    })();
++    </script>
++@endsection
+diff --git a/resources/views/admin/students/index.blade.php b/resources/views/admin/students/index.blade.php
+index 72ea6b8..387b834 100644
+--- a/resources/views/admin/students/index.blade.php
++++ b/resources/views/admin/students/index.blade.php
+@@ -46,6 +46,7 @@
+         <a href="{{ route('admin.students.create') }}">+ Naya student</a>
+         <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 se)</a>
+         <a href="{{ route('admin.students.contacts', [], false) }}">&#128222; Parents Contacts (Excel)</a>
++        <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; Parents ko Notice</a>
+     </form>
+ 
+     <div class="scroll"><table>
+diff --git a/routes/web.php b/routes/web.php
+index 001580d..696a9fa 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -102,6 +102,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
+ });
+ Route::get('/teacher/absentees', [\App\Http\Controllers\TeacherAbsenteesController::class, 'index'])->name('teacher.absentees');
+ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
++    Route::get('parents-notice', [\App\Http\Controllers\AdminParentsNoticeController::class, 'index'])->name('parents-notice');
+     Route::get('students-contacts', [\App\Http\Controllers\AdminContactsController::class, 'download'])->name('students.contacts');
+     Route::resource('students', \App\Http\Controllers\AdminStudentController::class)->except(['show']);
+     Route::get('results', [\App\Http\Controllers\AdminResultController::class, 'index'])->name('results.index');
+diff --git a/tests/Feature/ParentsNoticeTest.php b/tests/Feature/ParentsNoticeTest.php
+new file mode 100644
+index 0000000..a9547e5
+--- /dev/null
++++ b/tests/Feature/ParentsNoticeTest.php
+@@ -0,0 +1,49 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Http\Controllers\AdminParentsNoticeController as C;
++use App\Models\Student;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Tests\TestCase;
++
++class ParentsNoticeTest extends TestCase
++{
++    use RefreshDatabase;
++
++    private function add(string $id, string $name, ?string $phone, bool $gone = false): void
++    {
++        Student::create(['id' => $id, 'name' => $name, 'father_name' => 'F', 'gr_number' => $id === 'a' ? '1' : '2'.ord($id), 'class' => 'VII', 'dob' => '2012-01-01', 'passed_out' => $gone, 'guardian_phone' => $phone]);
++    }
++
++    public function test_number_formats(): void
++    {
++        $this->assertSame('923228108786', C::wa('03228108786'));
++        $this->assertSame('923243049209', C::wa('0324 3049209'));
++        $this->assertSame('923001234567', C::wa('+92 300 1234567'));
++        $this->assertNull(C::wa('12345'));
++        $this->assertNull(C::wa(''));
++    }
++
++    public function test_page_lists_each_number_once_and_skips_passed_out(): void
++    {
++        $this->add('a', 'Ali', '03228108786');
++        $this->add('b', 'Bilal', '0322-8108786');          // brother: same number
++        $this->add('c', 'Chand', '03001234567');
++        $this->add('d', 'Dawood', null);
++        $this->add('e', 'Left', '03111111111', true);
++        $this->add('f', 'Faulty', '555');
++        $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
++        $this->get('/admin/parents-notice')->assertRedirect();
++        $r = $this->actingAs($admin)->get('/admin/parents-notice')->assertOk();
++        $r->assertSee('ٽرمينل امتحان')->assertSee('فيل قرار ڏنو ويندو');
++        $html = $r->getContent();
++        $this->assertSame(1, substr_count($html, 'data-p="923228108786"'));     // one row for both brothers
++        $this->assertStringContainsString('Ali', $html);
++        $this->assertStringContainsString('Bilal', $html);
++        $this->assertStringContainsString('data-p="923001234567"', $html);
++        $this->assertStringNotContainsString('03111111111', $html);              // passed out left out
++        $r->assertSee('Number theek nahi')->assertSee('Faulty');
++    }
++}
