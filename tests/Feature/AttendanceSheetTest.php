@@ -36,9 +36,9 @@ class AttendanceSheetTest extends TestCase
 
     public function test_semis_code_migration_and_girl_names(): void
     {
-        \Illuminate\Support\Facades\DB::table('school_info')->updateOrInsert(['id' => 1], ['name' => 'GBLSS Garho', 'semis_code' => '404030082']);
-        (require base_path('database/migrations/2026_12_04_120000_fix_semis_code.php'))->up();
-        $this->assertSame('404030092', \Illuminate\Support\Facades\DB::table('school_info')->where('id', 1)->value('semis_code'));
+        \Illuminate\Support\Facades\DB::table('school_info')->updateOrInsert(['id' => 1], ['name' => 'GBLSS Garho', 'semis_code' => '404030092']);
+        (require base_path('database/migrations/2026_12_05_100000_restore_semis_code.php'))->up();
+        $this->assertSame('404030082', \Illuminate\Support\Facades\DB::table('school_info')->where('id', 1)->value('semis_code'));
         $this->assertSame('F', \App\Support\GenderGuess::guess('Muqdas'));
         $this->assertSame('F', \App\Support\GenderGuess::guess('Mehar un Nisa'));
         $this->assertNotSame('F', \App\Support\GenderGuess::guess('Gulzar Ahmed'));

@@ -82,7 +82,7 @@ class AdminAdmitCardController extends Controller
             $run[$p['class']] += $p['students']->count();
         }
         $school = $this->schoolHeader();
-        $school['code'] = SchoolInfo::first()?->semis_code ?: '404030092';
+        $school['code'] = SchoolInfo::first()?->semis_code ?: '404030082';
         $subject = trim((string) ($data['subject'] ?? ''));
         $date = ! empty($data['date']) ? \Illuminate\Support\Carbon::parse($data['date'])->format('d-m-Y') : '';
 

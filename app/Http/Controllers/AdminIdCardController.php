@@ -65,7 +65,7 @@ class AdminIdCardController extends Controller
 
         return [
             'name' => $info?->name ?: 'Government Boys Lower Secondary School Garho',
-            'code' => $info?->semis_code ?: '404030092',
+            'code' => $info?->semis_code ?: '404030082',
             'address' => $info?->address ?: 'Taluka Ketibunder, District Thatta, Sindh, Pakistan',
             'phone' => $info?->phone,
             'motto' => $info?->motto,

@@ -135,7 +135,7 @@
         <div class="paper-header">
             @if(! empty($lay['banner']))<span class="banner">{{ $lay['banner'] }}</span>@endif
             <span class="school-title">{{ $L['school'] }}</span>
-            <span class="school-sub">SEMIS 404030092 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
+            <span class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
             <div class="meta-grid">
                 <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
                 <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
