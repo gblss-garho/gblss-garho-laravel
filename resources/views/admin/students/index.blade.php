@@ -46,6 +46,7 @@
         <a href="{{ route('admin.students.create') }}">+ Naya student</a>
         <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 se)</a>
         <a href="{{ route('admin.students.contacts', [], false) }}">&#128222; Parents Contacts (Excel)</a>
+        <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; Parents ko Notice</a>
     </form>
 
     <div class="scroll"><table>
