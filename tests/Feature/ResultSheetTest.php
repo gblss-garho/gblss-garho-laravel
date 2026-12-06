@@ -66,7 +66,7 @@ class ResultSheetTest extends TestCase
         $this->assertNull($sheet['rows'][1]['cells'][1]);         // absent in science
     }
 
-    public function test_marks_entry_never_saves_all_and_teacher_sees_only_own_subjects(): void
+    public function test_marks_entry_never_saves_all_and_teacher_sees_own_subjects_first(): void
     {
         $this->st('a', 'Ali', 1);
         DB::table('textbooks')->insert([
@@ -79,12 +79,13 @@ class ResultSheetTest extends TestCase
         \App\Models\TeachingAssignment::create(['class_name' => 'VI', 'subject' => 'Urdu', 'teacher_id' => 't1']);
 
         // the page opens on the teacher's subject, never "All"
-        $this->actingAs($u)->get('/marks-entry?class=VI&subject=All')->assertOk()->assertSee('value="Urdu" selected', false)->assertDontSee('>All<', false)->assertDontSee('English</option>', false);
+        $this->actingAs($u)->get('/marks-entry?class=VI&subject=All')->assertOk()->assertSee('value="Urdu" selected', false)->assertDontSee('>All<', false)
+            ->assertSee('Mere subjects')->assertSee('Baqi subjects')->assertSee('English</option>', false);   // other subjects stay available
 
         $post = ['class' => 'VI', 'academic_year' => '2026-2027', 'exam_type' => 'Terminal Examination', 'scores' => ['a' => 54]];
         $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'All'])->assertSessionHas('error');
-        $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'English'])->assertSessionHas('error');   // not his subject
         $this->assertSame(0, DB::table('student_results')->count());
+        $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'Drawing'])->assertSessionHas('error');   // not a subject of the class
         $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'Urdu'])->assertSessionHas('success');
         $this->assertSame('Urdu', DB::table('student_results')->value('subject'));
 

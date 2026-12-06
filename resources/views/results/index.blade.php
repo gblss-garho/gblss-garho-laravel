@@ -56,9 +56,16 @@
                 <div>
                     <label>Subject</label>
                     <select name="subject" onchange="this.form.submit()">
-                        @foreach($subjects as $sub)
-                            <option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>
-                        @endforeach
+                        @if($mine->isNotEmpty())
+                            <optgroup label="Mere subjects">
+                                @foreach($mine as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
+                            </optgroup>
+                            <optgroup label="Baqi subjects">
+                                @foreach($others as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
+                            </optgroup>
+                        @else
+                            @foreach($subjects as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
+                        @endif
                     </select>
                 </div>
             </div>

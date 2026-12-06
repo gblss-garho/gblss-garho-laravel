@@ -31,23 +31,21 @@ class ResultsController extends Controller
         return $subjects->isEmpty() ? collect(self::STANDARD_SUBJECTS) : $subjects;
     }
 
-    /** What this person may enter: a teacher only the subjects assigned to them in this class (all when none are assigned). */
-    private function allowedSubjects(string $class): \Illuminate\Support\Collection
+    /** The class subjects a teacher is assigned (matched by subject, not by spelling); empty for admin / no assignment. */
+    private function mySubjects(string $class): \Illuminate\Support\Collection
     {
-        $all = $this->classSubjects($class);
         $user = auth()->user();
         if (! $user || $user->role !== 'teacher') {
-            return $all;
+            return collect();
         }
         $teacher = \App\Models\Teacher::where('user_id', $user->id)->first();
         if (! $teacher) {
-            return $all;
+            return collect();
         }
         $mine = \App\Models\TeachingAssignment::where('teacher_id', $teacher->id)->where('class_name', $class)->pluck('subject')
             ->map(fn ($x) => ResultSheet::key($x))->all();
-        $own = $all->filter(fn ($x) => in_array(ResultSheet::key($x), $mine, true))->values();
 
-        return $own->isEmpty() ? $all : $own;
+        return $this->classSubjects($class)->filter(fn ($x) => in_array(ResultSheet::key($x), $mine, true))->values();
     }
 
     private function examTypes(string $current): array
@@ -70,10 +68,13 @@ class ResultsController extends Controller
             ->orderBy('id')
             ->get();
 
-        $subjects = $this->allowedSubjects($class);
+        // everybody may enter any subject (the teachers share the work); a teacher's own subjects are listed first
+        $subjects = $this->classSubjects($class);
+        $mine = $this->mySubjects($class);
+        $others = $subjects->reject(fn ($x) => $mine->contains($x))->values();
         $subject = (string) $request->get('subject', '');
         if (! $subjects->contains($subject)) {
-            $subject = (string) $subjects->first();     // "All" or a typo can never be the subject
+            $subject = (string) ($mine->first() ?? $subjects->first());     // "All" or a typo can never be the subject
         }
 
         $existingScores = DB::table('student_results')
@@ -92,6 +93,8 @@ class ResultsController extends Controller
             'subject',
             'students',
             'subjects',
+            'mine',
+            'others',
             'existingScores',
             'examTypes'
         ))->with('classes', $this->classes);
@@ -108,8 +111,8 @@ class ResultsController extends Controller
             'scores.*' => 'nullable|numeric|min:0|max:1000',
         ]);
 
-        if (! $this->allowedSubjects($data['class'])->contains($data['subject'])) {
-            return back()->withInput()->with('error', 'Ye subject is class ke liye (ya aap ke liye) nahi hai: '.$data['subject'].'. Upar se subject chun kar dobara try karen.');
+        if (! $this->classSubjects($data['class'])->contains($data['subject'])) {
+            return back()->withInput()->with('error', 'Ye subject is class ka nahi hai: '.$data['subject'].'. Upar se subject chun kar dobara try karen.');
         }
 
         $now = now();
