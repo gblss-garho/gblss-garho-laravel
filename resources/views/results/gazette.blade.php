@@ -58,7 +58,7 @@
         <div class="sheet">
             <h1>{{ $examType }} {{ $yearText }}</h1>
             <h1>Government Boys Lower Secondary School, Town Committee Garho (SEMIS Code: 404030082)</h1>
-            <h2>Taluka Ghorabari, District Thatta</h2>
+            <h2>Taluka Keti Bunder, District Thatta</h2>
             <h2>Consolidated Result Sheet of Class {{ $class }} Exam {{ $yearText }}</h2>
             <table class="rs">
                 <thead>
