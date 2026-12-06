@@ -42,6 +42,11 @@
         <button class="btn" onclick="window.print()">Print / Save PDF</button>
         <a class="btn" href="{{ route('results.index', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Back to Marks Entry</a>
         <a class="btn" href="{{ url('/') }}">Home</a>
+        <form method="GET" action="{{ route('results.gazette') }}" style="margin:6px 0">
+            <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>Class {{ $c }}</option>@endforeach</select>
+            <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
+            <input name="academic_year" value="{{ $academicYear }}" size="9" onchange="this.form.submit()">
+        </form>
         @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
         @if (empty($sheet['columns']))
             <div class="pend">Abhi koi marks entry nahi hui. Teachers apne subjects ke marks "Marks Entry" se enter karen, phir ye sheet khud ban jayegi.</div>

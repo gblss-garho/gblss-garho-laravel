@@ -35,6 +35,7 @@
         <div class="pane-b">
             <div class="tiles">
                 <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>Apne subject ke marks likhen</span></a>
 <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
 <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (face se)</span></a>
                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Chehra Enroll Karen</b><span>Apna chehra register karein</span></a>

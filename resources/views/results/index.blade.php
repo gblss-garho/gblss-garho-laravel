@@ -26,6 +26,9 @@
     @if(session('success'))
         <div class="alert-ok">{{ session('success') }}</div>
     @endif
+    @if(session('error'))
+        <div class="alert-ok" style="background:#fee2e2;border-color:#dc2626">{{ session('error') }}</div>
+    @endif
 
     <div class="card">
         <form method="GET" action="{{ route('results.index') }}">
@@ -40,15 +43,23 @@
                 </div>
                 <div>
                     <label>Academic Year</label>
-                    <input type="text" name="academic_year" value="{{ $academicYear }}">
+                    <input type="text" name="academic_year" value="{{ $academicYear }}" onchange="this.form.submit()">
                 </div>
                 <div>
                     <label>Exam Type</label>
-                    <input type="text" name="exam_type" value="{{ $examType }}">
+                    <select name="exam_type" onchange="this.form.submit()">
+                        @foreach($examTypes as $et)
+                            <option value="{{ $et }}" {{ $examType === $et ? 'selected' : '' }}>{{ $et }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div>
                     <label>Subject</label>
-                    <input type="text" name="subject" value="{{ $subject }}" list="res-subjects">
+                    <select name="subject" onchange="this.form.submit()">
+                        @foreach($subjects as $sub)
+                            <option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
             <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
@@ -62,7 +73,8 @@
     </div>
 
     <div class="card">
-        <h2>Marks Entry — Class {{ $class }} ({{ $subject }})</h2>
+        <h2>Marks Entry — Class {{ $class }} · {{ $subject }}</h2>
+        <p style="margin:0 0 6px;font-size:13px;color:#475569">{{ $examType }} {{ $academicYear }} &middot; {{ $existingScores->count() }} / {{ $students->count() }} students ke marks save hain. Subject ya exam badalne par list khud reload hoti hai.</p>
         <form method="POST" action="{{ route('results.marks.save') }}">
             @csrf
             <input type="hidden" name="class" value="{{ $class }}">
@@ -102,10 +114,6 @@
     </div>
 </div>
 
-<datalist id="res-subjects">
-    @foreach($subjects as $sub)
-        <option value="{{ $sub }}">
-    @endforeach
-</datalist>
+
 </body>
 </html>

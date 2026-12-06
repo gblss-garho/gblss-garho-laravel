@@ -41,6 +41,22 @@ class ResultSheet
         return [100, mb_substr(trim(preg_replace('/\(.*?\)/u', '', $subject)) ?: $subject, 0, 14)];
     }
 
+    /** Same subject written two ways ("Science" / "سائنس (Science)") gets the same key. */
+    public static function key(string $subject): string
+    {
+        [$order] = self::label($subject);
+
+        return $order < 100 ? 'k'.$order : 'x'.mb_strtolower(trim($subject));
+    }
+
+    /** "All" is not a subject (it was saved by mistake before the subject list was fixed). */
+    public static function isReal(?string $subject): bool
+    {
+        $s = mb_strtolower(trim((string) $subject));
+
+        return $s !== '' && $s !== 'all';
+    }
+
     /** Two digits for subject marks (06), three for totals (032), like the printed sheets. */
     public static function fmt($n, int $pad = 2): string
     {
@@ -57,16 +73,21 @@ class ResultSheet
      */
     public static function build(Collection $students, Collection $results, float $perSubject = 100): array
     {
-        // several saved subject names may land on one column (e.g. "Science" twice): keep the first
+        $results = $results->filter(fn ($r) => self::isReal($r->subject))->values();
+
+        // one column per subject; two spellings of the same subject share a column
         $columns = [];
         foreach ($results->pluck('subject')->unique() as $subject) {
-            [$order, $label] = self::label($subject);
-            $columns[$subject] = ['subject' => $subject, 'label' => $label, 'order' => $order];
+            $key = self::key($subject);
+            if (! isset($columns[$key])) {
+                [$order, $label] = self::label($subject);
+                $columns[$key] = ['key' => $key, 'subject' => $subject, 'label' => $label, 'order' => $order];
+            }
         }
         uasort($columns, fn ($a, $b) => [$a['order'], $a['subject']] <=> [$b['order'], $b['subject']]);
         $columns = array_values($columns);
 
-        $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy('subject'));
+        $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy(fn ($r) => self::key($r->subject)));
         $max = $perSubject * count($columns);
 
         $rows = [];
@@ -75,7 +96,7 @@ class ResultSheet
             $cells = [];
             $total = 0.0;
             foreach ($columns as $c) {
-                $row = $marks->get($c['subject']);
+                $row = $marks->get($c['key']);
                 $cells[] = $row ? (float) $row->score : null;      // null = absent / not entered
                 $total += $row ? (float) $row->score : 0;
             }
@@ -105,7 +126,7 @@ class ResultSheet
 
         $pending = [];
         foreach ($columns as $c) {
-            $done = $results->where('subject', $c['subject'])->pluck('student_id')->unique()->count();
+            $done = $results->filter(fn ($r) => self::key($r->subject) === $c['key'])->pluck('student_id')->unique()->count();
             $pending[] = ['label' => $c['label'], 'subject' => $c['subject'], 'done' => $done, 'of' => count($rows)];
         }
 

@@ -65,4 +65,41 @@ class ResultSheetTest extends TestCase
         $this->assertFalse($sheet['rows'][3]['appeared']);
         $this->assertNull($sheet['rows'][1]['cells'][1]);         // absent in science
     }
+
+    public function test_marks_entry_never_saves_all_and_teacher_sees_only_own_subjects(): void
+    {
+        $this->st('a', 'Ali', 1);
+        DB::table('textbooks')->insert([
+            ['id' => 'tb0', 'class_name' => 'VI', 'subject' => 'All', 'book_name' => 'b', 'book_url' => 'u', 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 'tb1', 'class_name' => 'VI', 'subject' => 'Urdu', 'book_name' => 'b', 'book_url' => 'u', 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 'tb2', 'class_name' => 'VI', 'subject' => 'English', 'book_name' => 'b', 'book_url' => 'u', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $u = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
+        \App\Models\Teacher::forceCreate(['id' => 't1', 'user_id' => $u->id, 'name' => 'Rasheed']);
+        \App\Models\TeachingAssignment::create(['class_name' => 'VI', 'subject' => 'Urdu', 'teacher_id' => 't1']);
+
+        // the page opens on the teacher's subject, never "All"
+        $this->actingAs($u)->get('/marks-entry?class=VI&subject=All')->assertOk()->assertSee('value="Urdu" selected', false)->assertDontSee('>All<', false)->assertDontSee('English</option>', false);
+
+        $post = ['class' => 'VI', 'academic_year' => '2026-2027', 'exam_type' => 'Terminal Examination', 'scores' => ['a' => 54]];
+        $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'All'])->assertSessionHas('error');
+        $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'English'])->assertSessionHas('error');   // not his subject
+        $this->assertSame(0, DB::table('student_results')->count());
+        $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'Urdu'])->assertSessionHas('success');
+        $this->assertSame('Urdu', DB::table('student_results')->value('subject'));
+
+        // the admin's gazette (no year / exam in the link) shows that teacher's entry
+        $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => 1]);
+        $this->actingAs($admin)->get('/marks-entry/gazette?class=VI')->assertOk()->assertSee('Terminal Examination 2026 - 2027')->assertSee('N.M.T')->assertSee('054');
+    }
+
+    public function test_all_rows_are_ignored_and_two_spellings_share_a_column(): void
+    {
+        $this->st('a', 'Ali', 1);
+        $this->mark('a', 'All', 99);
+        $this->mark('a', 'Science', 40);
+        $sheet = ResultSheet::build(Student::all(), DB::table('student_results')->get());
+        $this->assertSame(['G. Science'], array_column($sheet['columns'], 'label'));
+        $this->assertSame(40.0, $sheet['rows'][0]['total']);
+    }
 }

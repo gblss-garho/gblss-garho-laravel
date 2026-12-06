@@ -3,48 +3,77 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Support\ResultSheet;
 use Illuminate\Support\Facades\DB;
 
 class ResultsController extends Controller
 {
     private array $classes = ['VI', 'VII', 'VIII'];
 
+    public const EXAM_TYPES = ['Monthly Test', 'Terminal Examination', 'Annual Examination'];
+
+    private const STANDARD_SUBJECTS = ['English', 'Mathematics', 'General Science', 'Social Studies', 'Islamiat', 'Arabic', 'Drawing', 'Sindhi', 'Urdu', 'Computer', 'Home Economics'];
+
+    /** The school year starts in April: December 2026 is 2026-2027, February 2027 is still 2026-2027. */
+    public static function currentYear(): string
+    {
+        $y = (int) date('Y');
+
+        return (int) date('n') >= 4 ? $y.'-'.($y + 1) : ($y - 1).'-'.$y;
+    }
+
+    /** Subjects of a class, never "All". */
+    private function classSubjects(string $class): \Illuminate\Support\Collection
+    {
+        $subjects = DB::table('textbooks')->where('class_name', $class)->pluck('subject')
+            ->filter(fn ($x) => ResultSheet::isReal($x))->map(fn ($x) => trim($x))->unique()->values();
+
+        return $subjects->isEmpty() ? collect(self::STANDARD_SUBJECTS) : $subjects;
+    }
+
+    /** What this person may enter: a teacher only the subjects assigned to them in this class (all when none are assigned). */
+    private function allowedSubjects(string $class): \Illuminate\Support\Collection
+    {
+        $all = $this->classSubjects($class);
+        $user = auth()->user();
+        if (! $user || $user->role !== 'teacher') {
+            return $all;
+        }
+        $teacher = \App\Models\Teacher::where('user_id', $user->id)->first();
+        if (! $teacher) {
+            return $all;
+        }
+        $mine = \App\Models\TeachingAssignment::where('teacher_id', $teacher->id)->where('class_name', $class)->pluck('subject')
+            ->map(fn ($x) => ResultSheet::key($x))->all();
+        $own = $all->filter(fn ($x) => in_array(ResultSheet::key($x), $mine, true))->values();
+
+        return $own->isEmpty() ? $all : $own;
+    }
+
+    private function examTypes(string $current): array
+    {
+        return in_array($current, self::EXAM_TYPES, true) ? self::EXAM_TYPES : array_merge(self::EXAM_TYPES, [$current]);
+    }
+
     public function index(Request $request)
     {
         $class = $request->get('class', 'VI');
-        $academicYear = $request->get('academic_year', date('Y') . '-' . (date('Y') + 1));
-        $examType = $request->get('exam_type', 'Monthly Test');
-        $subject = $request->get('subject', '');
+        $academicYear = $request->get('academic_year', self::currentYear());
+        $examType = $request->get('exam_type', 'Terminal Examination');
 
         $students = DB::table('students')
             ->where('class', $class)
             ->where(function ($q) {
                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
             })
-            ->orderBy('gr_number')
+            ->orderByRaw('CAST(gr_number AS UNSIGNED)')
             ->orderBy('id')
             ->get();
 
-        $subjects = DB::table('textbooks')
-            ->where('class_name', $class)
-            ->pluck('subject')
-            ->unique()
-            ->values();
-
-        if ($subjects->isEmpty()) {
-            $subjects = collect([
-                'سائنس (Science)',
-                'رياضي (Mathematics)',
-                'سماجي اڀياس (Social Studies)',
-                'اسلاميات (Islamiat)',
-                'سنڌي (Sindhi)',
-                'اردو (Urdu)',
-                'English',
-            ]);
-        }
-
-        if ($subject === '' && $subjects->isNotEmpty()) {
-            $subject = $subjects->first();
+        $subjects = $this->allowedSubjects($class);
+        $subject = (string) $request->get('subject', '');
+        if (! $subjects->contains($subject)) {
+            $subject = (string) $subjects->first();     // "All" or a typo can never be the subject
         }
 
         $existingScores = DB::table('student_results')
@@ -54,12 +83,7 @@ class ResultsController extends Controller
             ->where('subject', $subject)
             ->pluck('score', 'student_id');
 
-        $gazetteRows = DB::table('student_results')
-            ->where('class', $class)
-            ->where('academic_year', $academicYear)
-            ->where('exam_type', $examType)
-            ->get()
-            ->groupBy('student_id');
+        $examTypes = $this->examTypes($examType);
 
         return view('results.index', compact(
             'class',
@@ -69,7 +93,7 @@ class ResultsController extends Controller
             'students',
             'subjects',
             'existingScores',
-            'gazetteRows'
+            'examTypes'
         ))->with('classes', $this->classes);
     }
 
@@ -83,6 +107,10 @@ class ResultsController extends Controller
             'scores' => 'nullable|array',
             'scores.*' => 'nullable|numeric|min:0|max:1000',
         ]);
+
+        if (! $this->allowedSubjects($data['class'])->contains($data['subject'])) {
+            return back()->withInput()->with('error', 'Ye subject is class ke liye (ya aap ke liye) nahi hai: '.$data['subject'].'. Upar se subject chun kar dobara try karen.');
+        }
 
         $now = now();
         $scores = $data['scores'] ?? [];
@@ -134,8 +162,10 @@ class ResultsController extends Controller
     public function printGazette(Request $request)
     {
         $class = $request->get('class', 'VI');
-        $academicYear = $request->get('academic_year', date('Y') . '-' . (date('Y') + 1));
-        $examType = $request->get('exam_type', 'Monthly Test');
+        // without a year / exam in the link (teacher dashboard tile) show the latest marks entered for this class
+        $latest = DB::table('student_results')->where('class', $class)->orderByDesc('updated_at')->orderByDesc('id')->first();
+        $academicYear = $request->get('academic_year', $latest->academic_year ?? self::currentYear());
+        $examType = $request->get('exam_type', $latest->exam_type ?? 'Terminal Examination');
         $perSubject = max(1, (float) $request->get('max', 100));
 
         $students = \App\Models\Student::where('class', $class)
@@ -152,8 +182,11 @@ class ResultsController extends Controller
             ->where('exam_type', $examType)
             ->get();
 
-        $sheet = \App\Support\ResultSheet::build($students, $results, $perSubject);
+        $sheet = ResultSheet::build($students, $results, $perSubject);
 
-        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet'));
+        $examTypes = $this->examTypes($examType);
+        $classes = $this->classes;
+
+        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes'));
     }
 }
