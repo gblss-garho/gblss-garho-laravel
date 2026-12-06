@@ -136,10 +136,13 @@ class ResultsController extends Controller
         $class = $request->get('class', 'VI');
         $academicYear = $request->get('academic_year', date('Y') . '-' . (date('Y') + 1));
         $examType = $request->get('exam_type', 'Monthly Test');
+        $perSubject = max(1, (float) $request->get('max', 100));
 
-        $students = DB::table('students')
-            ->where('class', $class)
-            ->orderBy('gr_number')
+        $students = \App\Models\Student::where('class', $class)
+            ->where(function ($q) {
+                $q->whereNull('passed_out')->orWhere('passed_out', 0);
+            })
+            ->orderByRaw('CAST(gr_number AS UNSIGNED)')
             ->orderBy('id')
             ->get();
 
@@ -149,16 +152,8 @@ class ResultsController extends Controller
             ->where('exam_type', $examType)
             ->get();
 
-        $subjects = $results->pluck('subject')->unique()->values();
-        $byStudent = $results->groupBy('student_id');
+        $sheet = \App\Support\ResultSheet::build($students, $results, $perSubject);
 
-        return view('results.gazette', compact(
-            'class',
-            'academicYear',
-            'examType',
-            'students',
-            'subjects',
-            'byStudent'
-        ));
+        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet'));
     }
 }

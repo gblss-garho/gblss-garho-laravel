@@ -2,60 +2,108 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Result Gazette - Class {{ $class }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Result Sheet - Class {{ $class }}</title>
+    @php
+        use App\Support\ResultSheet as RS;
+        $yearText = str_replace('-', ' - ', $academicYear);
+        $pages = collect($sheet['rows'])->chunk(25);
+        if ($pages->isEmpty()) { $pages = collect([collect()]); }
+    @endphp
     <style>
-        body { font-family: 'CustomSindhi', 'Noto Naskh Arabic', system-ui, serif; margin: 20px; color: #111; }
-        .no-print { margin-bottom: 14px; display: flex; gap: 10px; flex-wrap: wrap; font-family: system-ui, sans-serif; }
-        .btn { padding: 8px 14px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; font-size: 14px; border-radius: 6px; }
-        .header { text-align: center; border: 2px solid #075C42; padding: 10px; margin-bottom: 14px; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { border: 1px solid #333; padding: 6px; text-align: left; }
-        th { background: #eee; }
-        @media print { .no-print { display: none !important; } body { margin: 0; } }
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #000; background: #fff; }
+        .tools { padding: 12px; font-size: 14px; }
+        .tools .btn { display: inline-block; padding: 8px 14px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; border-radius: 6px; margin: 0 6px 6px 0; }
+        .tools .pend { margin: 6px 0; padding: 8px 10px; background: #fff8e1; border: 1px solid #e0c060; border-radius: 6px; }
+        .tools .pend.ok { background: #e8f5e9; border-color: #8bc34a; }
+        .sheet { width: 277mm; margin: 0 auto 10mm; padding: 0; box-sizing: border-box; }
+        .sheet h1, .sheet h2 { margin: 0; text-align: center; line-height: 1.25; }
+        .sheet h1 { font-size: 15px; } .sheet h2 { font-size: 13px; }
+        table.rs { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10.5px; }
+        .rs th, .rs td { border: 1px solid #000; padding: 0 3px; text-align: center; height: 5.1mm; line-height: 1; white-space: nowrap; }
+        .rs th { font-weight: bold; }
+        .rs td.name { text-align: left; }
+        .rs .v { writing-mode: vertical-rl; transform: rotate(180deg); height: 17mm; padding: 2px 0; margin: 0 auto; white-space: normal; line-height: 1.15; }
+        .rs th:has(.v) { white-space: normal; }
+        .rs .fail { font-weight: bold; }
+        .foot { display: flex; justify-content: space-between; font-size: 11px; margin-top: 5px; }
+        .sign { display: flex; justify-content: space-around; font-size: 11px; margin-top: 22px; }
+        .sign span { border-top: 1px solid #000; padding: 2px 24px 0; }
+        @page { size: A4 landscape; margin: 6mm 8mm; }
+        @media print {
+            .tools { display: none !important; }
+            .sheet { margin: 0 auto; page-break-after: always; break-after: page; }
+            .sheet:last-of-type { page-break-after: auto; break-after: auto; }
+        }
     </style>
 </head>
 <body>
-    <div class="no-print">
+    <div class="tools">
         <button class="btn" onclick="window.print()">Print / Save PDF</button>
         <a class="btn" href="{{ route('results.index', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Back to Marks Entry</a>
-        <a class="btn" href="{{ route('papers.index') }}">Auto Paper Generator</a>
         <a class="btn" href="{{ url('/') }}">Home</a>
+        @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
+        @if (empty($sheet['columns']))
+            <div class="pend">Abhi koi marks entry nahi hui. Teachers apne subjects ke marks "Marks Entry" se enter karen, phir ye sheet khud ban jayegi.</div>
+        @elseif ($notDone->isNotEmpty())
+            <div class="pend"><b>Marks poore nahi hain</b> (jin ke marks nahi hain unko sheet mein "A" likha jata hai):
+                @foreach ($notDone as $p) {{ $p['label'] }} {{ $p['done'] }}/{{ $p['of'] }}{{ $loop->last ? '' : ' · ' }} @endforeach
+            </div>
+        @else
+            <div class="pend ok">Sab subjects ke marks poore hain ({{ count($sheet['columns']) }} subjects).</div>
+        @endif
     </div>
 
-    <div class="header">
-        <div style="font-size:18px; font-weight:bold; color:#075C42;">Government Boys Lower Secondary School Garho</div>
-        <div style="font-size:13px;">SEMIS 404030082 | Result Gazette — Class {{ $class }} | {{ $examType }} ({{ $academicYear }})</div>
-    </div>
-
-    <table>
-        <thead>
-            <tr>
-                <th>#</th>
-                <th>GR No</th>
-                <th>Student Name</th>
-                @foreach($subjects as $sub)
-                    <th>{{ $sub }}</th>
-                @endforeach
-                <th>Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($students as $i => $st)
-                @php
-                    $rows = $byStudent->get($st->id, collect())->keyBy('subject');
-                    $total = $rows->sum('score');
-                @endphp
-                <tr>
-                    <td>{{ $i + 1 }}</td>
-                    <td>{{ $st->gr_number ?? '-' }}</td>
-                    <td>{{ $st->name }}</td>
-                    @foreach($subjects as $sub)
-                        <td>{{ isset($rows[$sub]) ? rtrim(rtrim((string)$rows[$sub]->score, '0'), '.') : '-' }}</td>
+    @foreach ($pages as $pi => $chunk)
+        <div class="sheet">
+            <h1>{{ $examType }} {{ $yearText }}</h1>
+            <h1>Government Boys Lower Secondary School, Town Committee Garho (SEMIS Code: 404030082)</h1>
+            <h2>Taluka Ghorabari, District Thatta</h2>
+            <h2>Consolidated Result Sheet of Class {{ $class }} Exam {{ $yearText }}</h2>
+            <table class="rs">
+                <thead>
+                    <tr>
+                        <th rowspan="2">Sr<br>No.</th>
+                        <th rowspan="2">Seat<br>No.</th>
+                        <th rowspan="2">General<br>Register<br>No.</th>
+                        <th rowspan="2" style="width:62mm">Student's Full Name</th>
+                        @foreach ($sheet['columns'] as $c)
+                            <th rowspan="2"><div class="v">{{ $c['label'] }}</div></th>
+                        @endforeach
+                        <th colspan="2">Marks</th>
+                        <th rowspan="2"><div class="v">Percentage</div></th>
+                        <th rowspan="2"><div class="v">Pass / Fail</div></th>
+                        <th rowspan="2">Remarks</th>
+                    </tr>
+                    <tr><th><div class="v">Obtained</div></th><th><div class="v">Total</div></th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($chunk as $r)
+                        @php $st = $r['student']; @endphp
+                        <tr>
+                            <td>{{ str_pad($r['sr'], 2, '0', STR_PAD_LEFT) }}</td>
+                            <td>{{ $st->seat_no ?: '-' }}</td>
+                            <td>{{ $st->gr_number ?: '-' }}</td>
+                            <td class="name">{{ $st->name }} {{ in_array(strtolower((string) $st->gender), ['f', 'female']) ? 'D/o' : 'S/o' }} {{ $st->father_name }}</td>
+                            @foreach ($r['cells'] as $v)
+                                <td>{{ $v === null ? 'A' : RS::fmt($v) }}</td>
+                            @endforeach
+                            <td>{{ RS::fmt($r['total'], 3) }}</td>
+                            <td>{{ RS::fmt($sheet['max'], 3) }}</td>
+                            <td>{{ str_pad(number_format($r['pct'], 1), 4, '0', STR_PAD_LEFT) }}%</td>
+                            <td class="{{ $r['pass'] ? '' : 'fail' }}">{{ $r['pass'] ? 'Pass' : 'Fail' }}</td>
+                            <td>{{ $r['rank'] ? 'Rank: '.str_pad($r['rank'], 2, '0', STR_PAD_LEFT) : '-' }}</td>
+                        </tr>
                     @endforeach
-                    <td><strong>{{ rtrim(rtrim((string)$total, '0'), '.') }}</strong></td>
-                </tr>
-            @endforeach
-        </tbody>
-    </table>
+                </tbody>
+            </table>
+            <div class="foot">
+                <div>Total on Roll: {{ $sheet['stats']['roll'] }}<br>Total Appeared: {{ $sheet['stats']['appeared'] }}</div>
+                <div>No. of Passed: {{ $sheet['stats']['passed'] }}<br>No. of Failed: {{ $sheet['stats']['failed'] }}</div>
+                <div>Page {{ $pi + 1 }} / {{ $pages->count() }}</div>
+            </div>
+            <div class="sign"><span>Checked by</span><span>Head Teacher</span><span>Taluka Education Officer</span></div>
+        </div>
+    @endforeach
 </body>
 </html>

@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Collection;
+
+/**
+ * Builds the consolidated result sheet (class gazette) from the marks the teachers entered:
+ * one column per subject, totals, percentage, pass/fail, rank and the roll statistics.
+ */
+class ResultSheet
+{
+    public const PASS_PERCENT = 33.0;
+
+    /** Column order and short heading of the printed sheet; words are matched against the saved subject name. */
+    private const SUBJECTS = [
+        ['English', ['english']],
+        ['Maths.', ['math', 'رياضي', 'ریاضی', 'حساب']],
+        ['G. Science', ['science', 'سائنس']],
+        ['S. Studies', ['social', 'سماجي', 'سماجی']],
+        ['Islamiat', ['islam', 'اسلام']],
+        ['Arabic', ['arabic', 'عربي', 'عربی']],
+        ['Drawing', ['draw', 'ڊرائنگ', 'ڈرائنگ']],
+        ['M.T', ['sindhi', 'سنڌي', 'سندھی']],
+        ['N.M.T', ['urdu', 'اردو']],
+        ['Computer', ['computer', 'ڪمپيوٽر', 'کمپیوٹر']],
+        ['Home Eco./ Agriculture', ['home', 'agri', 'زراعت']],
+    ];
+
+    public static function label(string $subject): array
+    {
+        $s = mb_strtolower($subject);
+        foreach (self::SUBJECTS as $i => [$label, $words]) {
+            foreach ($words as $w) {
+                if (str_contains($s, $w)) {
+                    return [$i, $label];
+                }
+            }
+        }
+
+        return [100, mb_substr(trim(preg_replace('/\(.*?\)/u', '', $subject)) ?: $subject, 0, 14)];
+    }
+
+    /** Two digits for subject marks (06), three for totals (032), like the printed sheets. */
+    public static function fmt($n, int $pad = 2): string
+    {
+        $n = round((float) $n, 1);
+        $t = $n == floor($n) ? (string) (int) $n : (string) $n;
+
+        return $n < 10 ** $pad && $n == floor($n) ? str_pad($t, $pad, '0', STR_PAD_LEFT) : $t;
+    }
+
+    /**
+     * @param Collection $students  active students of the class, in the order they must be printed
+     * @param Collection $results   student_results rows of this class / year / exam
+     * @return array{columns:array,rows:array,stats:array,max:float,pending:array}
+     */
+    public static function build(Collection $students, Collection $results, float $perSubject = 100): array
+    {
+        // several saved subject names may land on one column (e.g. "Science" twice): keep the first
+        $columns = [];
+        foreach ($results->pluck('subject')->unique() as $subject) {
+            [$order, $label] = self::label($subject);
+            $columns[$subject] = ['subject' => $subject, 'label' => $label, 'order' => $order];
+        }
+        uasort($columns, fn ($a, $b) => [$a['order'], $a['subject']] <=> [$b['order'], $b['subject']]);
+        $columns = array_values($columns);
+
+        $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy('subject'));
+        $max = $perSubject * count($columns);
+
+        $rows = [];
+        foreach ($students as $i => $st) {
+            $marks = $by->get($st->id, collect());
+            $cells = [];
+            $total = 0.0;
+            foreach ($columns as $c) {
+                $row = $marks->get($c['subject']);
+                $cells[] = $row ? (float) $row->score : null;      // null = absent / not entered
+                $total += $row ? (float) $row->score : 0;
+            }
+            $appeared = $marks->isNotEmpty();
+            $pct = $max > 0 ? $total / $max * 100 : 0;
+            $rows[] = [
+                'sr' => $i + 1, 'student' => $st, 'cells' => $cells, 'total' => $total, 'pct' => $pct,
+                'appeared' => $appeared, 'pass' => $appeared && $pct >= self::PASS_PERCENT, 'rank' => null,
+            ];
+        }
+
+        // rank: passed students by total marks, equal marks share a rank; only the first three are printed
+        $passed = collect($rows)->filter(fn ($r) => $r['pass'])->sortByDesc('total');
+        $rank = 0;
+        $prev = null;
+        $n = 0;
+        foreach ($passed as $k => $r) {
+            $n++;
+            if ($prev === null || $r['total'] < $prev) {
+                $rank = $n;
+            }
+            $prev = $r['total'];
+            if ($rank <= 3) {
+                $rows[$k]['rank'] = $rank;
+            }
+        }
+
+        $pending = [];
+        foreach ($columns as $c) {
+            $done = $results->where('subject', $c['subject'])->pluck('student_id')->unique()->count();
+            $pending[] = ['label' => $c['label'], 'subject' => $c['subject'], 'done' => $done, 'of' => count($rows)];
+        }
+
+        $stats = [
+            'roll' => count($rows),
+            'appeared' => count(array_filter($rows, fn ($r) => $r['appeared'])),
+            'passed' => count(array_filter($rows, fn ($r) => $r['pass'])),
+        ];
+        $stats['failed'] = $stats['roll'] - $stats['passed'];
+
+        return ['columns' => $columns, 'rows' => $rows, 'stats' => $stats, 'max' => $max, 'pending' => $pending];
+    }
+}
