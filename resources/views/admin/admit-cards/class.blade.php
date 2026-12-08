@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Admit Cards - Class {{ $class }}</title>
 <style>
-    @page { margin: 20px 26px; }
+    @page { margin: 14px 18px; }
     body { font-family: DejaVu Sans, sans-serif; color: #1F2A24; font-size: 11px; margin: 0; }
     table { border-collapse: collapse; }
     td { padding: 0; vertical-align: top; }
@@ -19,10 +19,20 @@
 <style>.slip-wrap { margin: 0 auto 16px; page-break-inside: avoid; }</style>
 </head>
 <body>
-@foreach ($students as $student)
-    <div class="slip-wrap">
-        @include('admin.admit-cards._slip', ['student' => $student, 'school' => $school])
-    </div>
+{{-- 4 admit cards per A4 page: 2 x 2, with dashed cut lines --}}
+@foreach ($students->chunk(4) as $page)
+    <table style="width:100%;border-collapse:collapse;@if (! $loop->last)page-break-after:always;@endif">
+        @foreach ($page->chunk(2) as $pair)
+            <tr>
+                @foreach ($pair as $student)
+                    <td style="width:50%;height:520px;vertical-align:middle;border:1px dashed #B8B0A0;padding:8px 6px;">
+                        @include('admin.admit-cards._slip-small', ['student' => $student, 'school' => $school])
+                    </td>
+                @endforeach
+                @if ($pair->count() < 2)<td style="width:50%;border:1px dashed #B8B0A0;"></td>@endif
+            </tr>
+        @endforeach
+    </table>
 @endforeach
 </body>
 </html>

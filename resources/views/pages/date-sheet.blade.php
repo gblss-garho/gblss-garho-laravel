@@ -19,23 +19,28 @@
     <div class="hero-lk">
         <div class="ring"><img src="{{ file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg')) }}" alt=""></div>
         <h2>Government Boys Lower Secondary School Garho</h2>
-        <span class="pill">Date Sheet &mdash; Imtihan ka schedule</span>
+        <span class="pill">ڊيٽ شيٽ — امتحانن جو شيڊيول</span>
         <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
     </div>
 
-    <p class="ds-tools" style="text-align:center">
-        <a href="{{ route('public.datesheet', [], false) }}" style="{{ $class === null ? 'font-weight:bold' : '' }}">Sab classes</a>
-        @foreach ($classes as $c) &middot; <a href="{{ route('public.datesheet', ['class' => $c], false) }}" style="{{ $class === $c ? 'font-weight:bold' : '' }}">Class {{ $c }}</a>@endforeach
-        &middot; <a href="#" onclick="window.print();return false">🖨️ Print</a>
+    <style>
+        .ds-tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:0 0 18px; }
+        .ds-tabs a { padding:9px 18px; border-radius:999px; background:#EAF3EF; color:#0F5132; text-decoration:none; font-weight:700; font-size:14px; }
+        .ds-tabs a.on { background:#0F5132; color:#fff; box-shadow:0 6px 14px -6px rgba(15,81,50,.6); }
+        .ds-tabs a.pr { background:#C9A227; color:#fff; }
+    </style>
+    <p class="ds-tools ds-tabs">
+        <a href="{{ route('public.datesheet', [], false) }}" class="sd {{ $class === null ? 'on' : '' }}">سڀ ڪلاس</a>
+        @foreach ($classes as $c)<a href="{{ route('public.datesheet', ['class' => $c], false) }}" class="{{ $class === $c ? 'on' : '' }}">Class {{ $c }}</a>@endforeach
+        <a href="#" class="pr sd" onclick="window.print();return false">🖨️ پرنٽ</a>
     </p>
 
     @forelse ($sheets as $sheet)
         <div class="lk-card ds-sheet">
-            <div class="lk-title">{{ $sheet->title }}</div>
             @if ($sheet->notes)<p dir="auto" style="font-size:14px">{{ $sheet->notes }}</p>@endif
             @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => $class, 'today' => $today])
         </div>
     @empty
-        <div class="lk-card">Abhi koi date sheet jari nahi hui.</div>
+        <div class="lk-card sd" dir="rtl" style="text-align:center">اڃا ڪا ڊيٽ شيٽ جاري نه ٿي آهي.</div>
     @endforelse
 @endsection

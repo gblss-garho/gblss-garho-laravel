@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
@@ -24,6 +24,8 @@
 
         /* Sindhi text uses CustomSindhi (the home-page hero look). Its ڄ looks like ڃ, so words containing ڄ get Noto Naskh Arabic (.sd-j, added by script below). */
         .sd-j { font-family: 'Noto Naskh Arabic', serif !important; }
+        /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
+        .ur, .sd.ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
         .sd, .err, .ok { unicode-bidi: plaintext; }
         .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif !important; font-size: 1.08em; line-height: 1.9; }
         .sd-note { color: var(--muted); }
@@ -239,6 +241,10 @@
     if ($role === 'teacher') {
         $nav = [
             ['Dashboard', route('teacher.dashboard', [], false), 'teacher/dashboard*'],
+            ['Marks Entry', route('results.index', [], false), 'marks-entry*'],
+            ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*'],
+            ['Auto Paper', route('papers.index', [], false), 'papers*'],
+            ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
             ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*'],
             ['Chehra Enroll', route('teacher.face.enroll', [], false), 'teacher/face*'],
             ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*'],
@@ -400,6 +406,11 @@
                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱️'],
                 ['Chehra Enroll', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
+                ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
+                ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
+                ['Auto Paper', route('papers.index', [], false), 'papers*', '📄'],
+                ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*', '✅'],
+                ['Dictionary', route('public.dictionary', [], false), 'dictionary*', '🔤'],
                 ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*', '📋'],
                 ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*', '📊'],
                 ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*', '📖'],
@@ -505,7 +516,20 @@
             t.parentNode.replaceChild(frag, t);
         });
     }
-    document.addEventListener('DOMContentLoaded', function () { wrap(document.body); });
+    // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
+    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
+    function markUrdu(root) {
+        var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+        while ((n = w.nextNode())) {
+            var el = n.parentNode;
+            if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(el.nodeName) || el.classList.contains('ur')) { continue; }
+            if (URDU.test(n.nodeValue) && !SINDHI.test(n.nodeValue)) { el.classList.add('ur'); }
+        }
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        wrap(document.body); markUrdu(document.body);
+        var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { markUrdu(document.body); }, 150); }).observe(document.body, { childList: true, subtree: true });
+    });
 })();
 </script>
 </body>

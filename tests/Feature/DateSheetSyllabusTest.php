@@ -40,7 +40,7 @@ class DateSheetSyllabusTest extends TestCase
         $this->assertSame(4, $sheet->entries()->count());
 
         // Draft is not public.
-        $this->get('/date-sheet')->assertOk()->assertDontSee('Annual Exam 2027')->assertSee('Abhi koi date sheet');
+        $this->get('/date-sheet')->assertOk()->assertDontSee('Annual Exam 2027')->assertSee('اڃا ڪا ڊيٽ شيٽ جاري نه ٿي آهي');
 
         $this->actingAs($a)->put("/admin/date-sheets/{$sheet->id}", ['title' => 'Annual Exam 2027', 'published' => '1'])
             ->assertRedirect();

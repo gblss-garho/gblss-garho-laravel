@@ -119,6 +119,7 @@
     </tr></table>
 </div>
 
+<!--BACK-->
 {{-- BACK --}}
 <div class="card">
     <table class="w" style="background:#123B7A;"><tr>
