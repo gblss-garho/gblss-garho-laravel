@@ -148,7 +148,7 @@ class GenderAwardsWordTest extends TestCase
             $this->assertNotSame('', $w['urdu']);
             $this->assertMatchesRegularExpression('/'.preg_quote(substr($w['word'], 0, max(3, strlen($w['word']) - 2)), '/').'/i', $w['example'], $w['word']);
         }
-        $this->get('/word-of-the-day')->assertOk()->assertSee($a['word'])->assertSee($a['meaning'])->assertSee('Apna sentence banayen');
+        $this->get('/word-of-the-day')->assertOk()->assertSee($a['word'])->assertSee($a['meaning'])->assertSee('پنهنجو جملو ٺاهيو');
         $this->get('/')->assertOk()->assertSee('WORD OF THE DAY', false)->assertSee($a['word']);
         $this->get('/kids-corner')->assertOk()->assertSee('Word of the Day');
     }

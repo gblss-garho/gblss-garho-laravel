@@ -50,10 +50,10 @@ class DateSheetVisibilityTest extends TestCase
     public function test_home_shows_upcoming_papers_only_when_published(): void
     {
         $s = $this->sheet(false);
-        $this->get('/')->assertOk()->assertDontSee('Mathematics-VII')->assertDontSee('Aane wale papers');
+        $this->get('/')->assertOk()->assertDontSee('Mathematics-VII')->assertDontSee('ايندڙ پيپر');
 
         $s->update(['published' => true]);
-        $this->get('/')->assertOk()->assertSee('Aane wale papers')->assertSee('Mathematics-VII')->assertSee('Science-VIII')
+        $this->get('/')->assertOk()->assertSee('ايندڙ پيپر')->assertSee('Mathematics-VII')->assertSee('Science-VIII')
             ->assertDontSee('Old-Paper-VII');
     }
 

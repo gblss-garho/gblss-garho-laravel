@@ -48,7 +48,7 @@
     @if ($student)
         <div class="lk-card">
             <h2 style="margin-top:0">{{ $student->name }}</h2>
-            <p>Walid: {{ $student->father_name }} &middot; Class: {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; GR: {{ $student->gr_number }}</p>
+            <p>پيءُ: {{ $student->father_name }} &middot; Class: {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; GR: {{ $student->gr_number }}</p>
         </div>
     @endif
 

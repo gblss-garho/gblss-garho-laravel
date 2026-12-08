@@ -92,7 +92,7 @@
 </style>
 
 @if (count($notices))
-    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n){{ $n->pinned ? '📌' : ($n->type === 'urgent' ? '🔴' : 'ℹ️') }} {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach<a href="{{ route('public.notices') }}" style="color:#FFD66B">&nbsp;Sab notices &rarr;</a></div></div></div>
+    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n){{ $n->pinned ? '📌' : ($n->type === 'urgent' ? '🔴' : 'ℹ️') }} {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach<a href="{{ route('public.notices') }}" style="color:#FFD66B">&nbsp;سڀ نوٽيس &rarr;</a></div></div></div>
 @endif
 
 @if (($festive ?? null) === 'sindhi')
@@ -126,7 +126,7 @@
 
 @if (($papers ?? collect())->isNotEmpty())
 <div class="hm-sec">
-    <div class="hm-head"><small>EXAMS</small><h2>Aane wale papers</h2></div>
+    <div class="hm-head"><small>EXAMS</small><h2>ايندڙ پيپر</h2></div>
     <div class="hm-lead">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => true])</div>
 </div>
 @endif
@@ -284,7 +284,7 @@ document.querySelectorAll('[data-lt]').forEach(function (b) {
 @endif
 
 @if (count($events))
-    <h2>Aane Wale Events</h2>
+    <h2>ايندڙ ايونٽس</h2>
     <div class="card">
         @foreach ($events as $e)
             <div class="row"><b>{{ $e->title ?? ($e->name ?? '') }}</b><br><small>{{ substr($e->date ?? '', 0, 10) }}</small></div>

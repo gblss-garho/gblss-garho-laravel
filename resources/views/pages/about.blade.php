@@ -11,7 +11,7 @@
         <div class="card">{!! nl2br(e($info->about_text)) !!}</div>
     @endif
 
-    <h2>School ki maloomat</h2>
+    <h2>اسڪول جي ڄاڻ</h2>
     <div class="card">
         @php
             $shift = trim((string) ($info->shifts ?? ''), " \t\n\r\"[]");
@@ -36,7 +36,7 @@
                 ? $normalLbl.': 8:00 AM – 1:30 PM'.($fri ? ', Friday: 8:00 AM – 12:00 PM' : '').' (1 April – 31 October)'
                 : $normalLbl.': 8:30 AM – 2:00 PM'.($fri ? ', Friday: 8:30 AM – 12:30 PM' : '').' (1 November – 31 March)';
         @endphp
-        <div class="row"><b>School ka waqt:</b> {{ $timing }}</div>
+        <div class="row"><b>اسڪول جو وقت:</b> {{ $timing }}</div>
         @if (!empty($info->address))<div class="row"><b>Pata:</b> {{ $info->address }}</div>@endif
         @if (!empty($info->phone))<div class="row"><b>Phone:</b> {{ $info->phone }}</div>@endif
         @if (!empty($info->email))<div class="row"><b>Email:</b> {{ $info->email }}</div>@endif
@@ -58,7 +58,7 @@
 
     @foreach ([['minister_name', 'minister_message', 'minister_photo_url', 'Minister for Education, Sindh'], ['secretary_name', 'secretary_message', 'secretary_photo_url', 'Secretary School Education, Sindh'], ['principal_name', 'principal_message', 'principal_photo_url', 'Head Master'], ['teo_name', 'teo_message', 'teo_photo_url', 'TEO'], ['deo_name', 'deo_message', 'deo_photo_url', 'DEO']] as [$n, $m, $p, $label])
         @if (!empty($info->$m))
-            <h2>{{ $label }} ka paigham</h2>
+            <h2>{{ $label }} جو پيغام</h2>
             <div class="card">
                 <div class="flex">
                     @if (!empty($info->$p))<img class="pic" src="{{ $info->$p }}" alt="">@endif

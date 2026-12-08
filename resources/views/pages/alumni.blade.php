@@ -11,7 +11,7 @@
             <input id="q" name="q" value="{{ $q }}" placeholder="GR number ya naam">
             <label for="year">Pass-out session</label>
             <select id="year" name="year">
-                <option value="">Sab sessions</option>
+                <option value="">سڀ سيشن</option>
                 @foreach ($years as $y)<option value="{{ $y }}" @selected((string) $y === $year)>{{ $y }}</option>@endforeach
             </select>
             <div class="btn-row">

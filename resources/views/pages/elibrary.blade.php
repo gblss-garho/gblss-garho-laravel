@@ -13,7 +13,7 @@
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
 
-    <p class="sd sd-note">Padhen, khelen aur seekhen hamari activities ke sath.</p>
+    <p class="sd sd-note">پڙهو، راند ڪريو ۽ اسان جي سرگرمين سان سکو.</p>
 
     @if (! $type)
         <div class="tiles">
@@ -45,7 +45,7 @@
                 @if ($f->content)<p dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
             </div>
         @empty
-            <p class="sd sd-note">Is category mein abhi kuch nahi.</p>
+            <p class="sd sd-note">هن ڪيٽيگري ۾ اڃا ڪجهه ناهي.</p>
         @endforelse
     @endif
 @endsection

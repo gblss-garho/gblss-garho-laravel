@@ -22,7 +22,7 @@ class DictionaryTest extends TestCase
         $this->get('/dictionary?q=Abandon')->assertOk()->assertSee('Abandon')->assertSee('ترک کرنا');     // vocabulary list, Urdu only
         $this->get('/dictionary?letter=Z')->assertOk()->assertSee('Zero')->assertDontSee('Mother');           // A-Z browsing
         $this->get('/dictionary?q=zzzzzz')->assertOk()->assertSee('translate.google.com');
-        $this->get('/dictionary?q=zzzzzz')->assertOk()->assertSee('Koi lafz nahi mila');
+        $this->get('/dictionary?q=zzzzzz')->assertOk()->assertSee('ڪو لفظ نه مليو');
     }
 
     public function test_admin_can_add_edit_import_and_delete(): void

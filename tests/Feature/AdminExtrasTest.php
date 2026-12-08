@@ -70,7 +70,7 @@ class AdminExtrasTest extends TestCase
         $this->get('/admin/students')->assertOk()->assertSee('conic-gradient', false)->assertSee('Passed out');
         auth()->logout();
         $this->get('/alumni?year=2024-2025')->assertOk()->assertSee('Old Boy')->assertDontSee('Older Boy');
-        $this->get('/alumni')->assertOk()->assertSee('Sab sessions');
+        $this->get('/alumni')->assertOk()->assertSee('سڀ سيشن');
     }
 
     public function test_session_fix_moves_results_to_last_session_and_previous_class(): void

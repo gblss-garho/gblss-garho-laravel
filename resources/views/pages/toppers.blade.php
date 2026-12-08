@@ -21,7 +21,7 @@
                 </div>
             </div>
         @empty
-            <div class="lk-card">Is class ka annual result abhi publish nahi hua.</div>
+            <div class="lk-card">هن ڪلاس جو سالياني نتيجو اڃا شايع نه ٿيو آهي.</div>
         @endforelse
     @endforeach
 @endsection

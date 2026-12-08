@@ -4,40 +4,40 @@
 
 @section('content')
     <h1>Privacy &amp; Data</h1>
-    <p>Ye page batata hai ke {{ $info->name ?? 'GBLSS Garho' }} ki website par bachon aur staff ka kaun sa data rakha jata hai, kyun, aur kaun dekh sakta hai.</p>
+    <p>هي صفحو ٻڌائي ٿو ته {{ $info->name ?? 'GBLSS Garho' }} جي ويب سائيٽ تي ٻارن ۽ اسٽاف جو ڪهڙو ڊيٽا رکيو وڃي ٿو، ڇو رکيو وڃي ٿو، ۽ ڪير ڏسي سگهي ٿو.</p>
 
-    <h2>Kaun sa data rakha jata hai</h2>
+    <h2>ڪهڙو ڊيٽا رکيو وڃي ٿو</h2>
     <div class="card">
-        <div class="row"><b>Students:</b> naam, walid ka naam, GR number, class, tareekh paidaish, photo, hazri aur imtihan ke nateeje.</div>
-        <div class="row"><b>Teachers / Staff:</b> naam, rabta ki tafseel, hazri, aur (sirf jab teacher razamandi de) chehre ki pehchan ka numerical data.</div>
-        <div class="row"><b>Website visitors:</b> sirf login ke liye zaroori session cookie. Hum advertising ya tracking cookies istemal nahi karte.</div>
+        <div class="row"><b>Students:</b> نالو، پيء جو نالو، GR نمبر، ڪلاس، تاريخ ولادت، فوٽو، حاضري ۽ امتحانن جا نتيجا.</div>
+        <div class="row"><b>استاد / اسٽاف:</b> نالو، رابطي جون تفصيل، حاضري، ۽ (رڳو جڏهن استاد رضامندي ڏئي) چهري جي سڃاڻپ جو انگن وارو ڊيٽا.</div>
+        <div class="row"><b>ويب سائيٽ ڏسندڙ:</b> رڳو لاگ اِن لاءِ ضروري سيشن ڪوڪي. اسين اشتهار يا ٽريڪنگ ڪوڪيز استعمال نٿا ڪريون.</div>
     </div>
 
-    <h2>Data kyun istemal hota hai</h2>
+    <h2>ڊيٽا ڇو استعمال ٿئي ٿو</h2>
     <div class="card">
-        <div class="row">School ka record (General Register), hazri, nateeje, ID aur Admit cards, aur Leaving Certificate banane ke liye.</div>
-        <div class="row">Data bechna, ishtihar ya kisi tijarati maqsad ke liye istemal nahi hota.</div>
+        <div class="row">اسڪول جو رڪارڊ (جنرل رجسٽر)، حاضري، نتيجا، ID ۽ ايڊمٽ ڪارڊ، ۽ ليونگ سرٽيفڪيٽ ٺاهڻ لاءِ.</div>
+        <div class="row">ڊيٽا وڪڻڻ، اشتهار يا ڪنهن واپاري مقصد لاءِ استعمال نٿو ٿئي.</div>
     </div>
 
-    <h2>Kaun dekh sakta hai</h2>
+    <h2>ڪير ڏسي سگهي ٿو</h2>
     <div class="card">
-        <div class="row"><b>Public:</b> school ki maloomat, gallery, textbooks, staff ke naam aur toppers ki list. Kisi bachay ka nateeja ya ID card sirf us ke <b>GR number aur tareekh paidaish</b> dalne par milta hai.</div>
-        <div class="row"><b>Teachers:</b> sirf apni classes ka data.</div>
-        <div class="row"><b>Admin (Head Master):</b> poora school record.</div>
+        <div class="row"><b>عام ماڻهو:</b> اسڪول جي ڄاڻ، گيلري، درسي ڪتاب، اسٽاف جا نالا ۽ ٽاپرز جي لسٽ. ڪنهن ٻار جو نتيجو يا ID ڪارڊ رڳو سندس <b>GR نمبر ۽ تاريخ ولادت</b> لکڻ سان ملي ٿو.</div>
+        <div class="row"><b>استاد:</b> رڳو پنهنجن ڪلاسن جو ڊيٽا.</div>
+        <div class="row"><b>ايڊمن (هيڊ ماستر):</b> پورو اسڪول رڪارڊ.</div>
     </div>
 
-    <h2>Teachers ka face data</h2>
+    <h2>استادن جو چهري وارو ڊيٽا</h2>
     <div class="card">
-        <div class="row">Face attendance ke liye chehre ki tasveer nahi, balkay chehre ke numbers (descriptor) mehfooz hote hain, aur sirf hazri tasdeeq ke liye istemal hote hain. Ye data teacher ki razamandi se liya jata hai.</div>
+        <div class="row">فيس اٽينڊنس لاءِ چهري جي تصوير نه، پر چهري جا انگ (ڊسڪرپٽر) محفوظ ٿين ٿا، ۽ رڳو حاضري جي تصديق لاءِ استعمال ٿين ٿا. هي ڊيٽا استاد جي رضامندي سان ورتو وڃي ٿو.</div>
     </div>
 
-    <h2>Hifazat</h2>
+    <h2>حفاظت</h2>
     <div class="card">
-        <div class="row">Website HTTPS par chalti hai, har staff member ka alag login hai, galat password ki bar bar koshish par login kuch der ke liye band ho jata hai, aur database ka roz ka backup liya jata hai.</div>
+        <div class="row">ويب سائيٽ HTTPS تي هلي ٿي، هر اسٽاف ميمبر جو الڳ لاگ اِن آهي، غلط پاسورڊ جي ورجائي ڪوشش تي لاگ اِن ڪجهه وقت لاءِ بند ٿي وڃي ٿو، ۽ ڊيٽابيس جو روزانو بيڪ اپ ورتو وڃي ٿو.</div>
     </div>
 
-    <h2>Ghalti ya shikayat</h2>
+    <h2>غلطي يا شڪايت</h2>
     <div class="card">
-        <div class="row">Agar kisi bachay ya staff ka data ghalat ho, ya aap kuch hatwana / theek karwana chahein, to school office mein Head Master se rabta karein. Theek karne ka kaam admin panel se kiya jata hai.</div>
+        <div class="row">جيڪڏهن ڪنهن ٻار يا اسٽاف جو ڊيٽا غلط هجي، يا توهان ڪجهه هٽائڻ / درست ڪرائڻ چاهيو ٿا، ته اسڪول آفيس ۾ هيڊ ماستر سان رابطو ڪريو. درست ڪرڻ جو ڪم ايڊمن پينل مان ٿئي ٿو.</div>
     </div>
 @endsection

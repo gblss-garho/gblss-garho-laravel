@@ -18,7 +18,7 @@
         <div class="lk-card sd">اڃا ڪئلينڊر ۾ ڪا تاريخ شامل نه ڪئي وئي.</div>
     @endif
 
-    @foreach ([['Aane wali tareekhein', $upcoming], ['Guzri hui tareekhein', $past]] as [$heading, $rows])
+    @foreach ([['ايندڙ تاريخون', $upcoming], ['گذريل تاريخون', $past]] as [$heading, $rows])
         @if ($rows->isNotEmpty())
             <h2>{{ $heading }}</h2>
             <div class="lk-card cal-list" style="padding:0;overflow:hidden">

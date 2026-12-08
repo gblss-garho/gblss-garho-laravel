@@ -3,7 +3,7 @@
 @section('title', 'Our Staff')
 
 @section('content')
-    <h1>Hamara Staff ({{ count($teachers) }})</h1>
+    <h1>اسان جو اسٽاف ({{ count($teachers) }})</h1>
     <p class="sd sd-note">اسان جا تجربيڪار استاد.</p>
     <div class="grid">
         @foreach ($teachers as $t)

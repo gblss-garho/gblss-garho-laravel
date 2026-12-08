@@ -12,7 +12,7 @@
 
     <div class="lk-card">
         <div class="lk-title sd">پنهنجي ٻار جي تفصيل ڏسو</div>
-        <p>Apne bachay ka GR number aur date of birth likh kar result dekhein.</p>
+        <p>پنهنجي ٻار جو GR نمبر ۽ تاريخ ولادت لکي نتيجو ڏسو.</p>
 
         @if ($error)<div class="err"><p>{{ $error }}</p></div>@endif
 
@@ -35,15 +35,15 @@
         <link rel="stylesheet" href="{{ asset('css/parent-portal.css') }}">
         @if ($ok)<div class="pp-ok">{{ $ok }}</div>@endif
         <div class="lk-card pp-head">
-            <div class="pp-name"><h2>{{ $student->name }}</h2><small>GR {{ $student->gr_number }} &middot; Class {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; Walid: {{ $student->father_name }}</small></div>
+            <div class="pp-name"><h2>{{ $student->name }}</h2><small>GR {{ $student->gr_number }} &middot; Class {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; پيءُ: {{ $student->father_name }}</small></div>
             <div class="pp-stats">
                 <div><small>ATTENDANCE</small>
-                    @if ($att['percent'] !== null)<b class="{{ $att['percent'] >= 85 ? 'g' : ($att['percent'] >= 70 ? 'y' : 'r') }}">{{ $att['percent'] }}%</b><em>{{ $att['present'] }} / {{ $att['days'] }} din</em>
-                    @else<b class="y">&mdash;</b><em>abhi record nahi</em>@endif
+                    @if ($att['percent'] !== null)<b class="{{ $att['percent'] >= 85 ? 'g' : ($att['percent'] >= 70 ? 'y' : 'r') }}">{{ $att['percent'] }}%</b><em>{{ $att['present'] }} / {{ $att['days'] }} ڏينهن</em>
+                    @else<b class="y">&mdash;</b><em>اڃا رڪارڊ ناهي</em>@endif
                 </div>
                 <div><small>OVERALL PROGRESS</small>
                     @if ($progress['percent'] !== null)<b class="{{ $progress['percent'] >= 60 ? 'g' : ($progress['percent'] >= 40 ? 'y' : 'r') }}">{{ $progress['percent'] }}%</b><em>{{ $progress['got'] }} / {{ $progress['max'] }} marks</em>
-                    @else<b class="y">&mdash;</b><em>result shaya nahi hua</em>@endif
+                    @else<b class="y">&mdash;</b><em>نتيجو اڃا جاري نه ٿيو</em>@endif
                 </div>
             </div>
         </div>
@@ -95,7 +95,7 @@
                         <small>&mdash; {{ $h->teacher_name }}</small>
                     </div>
                 @endforeach
-                <div class="pp-empty" id="hwNone" hidden>Is filter ke mutabiq koi Homework nahi.</div>
+                <div class="pp-empty" id="hwNone" hidden>هن فلٽر مطابق ڪو هوم ورڪ ناهي.</div>
             </div>
         </div>
         <script>
@@ -140,7 +140,7 @@
             $tot = $p + $a + $l;
         @endphp
         <div class="card">
-            <h3>Is mahine ki attendance ({{ now()->format('F Y') }})</h3>
+            <h3>هن مهيني جي حاضري ({{ now()->format('F Y') }})</h3>
             @if ($tot > 0)
                 <p>Present: {{ $p }} | Absent: {{ $a }} | Leave: {{ $l }} | Fi sad: {{ round((($p + $l) / $tot) * 100) }}%</p>
             @else
@@ -149,11 +149,11 @@
         </div>
 
         <div class="card">
-            <h3>&#128221; Aane wale papers &mdash; Class {{ $student->class }}</h3>
+            <h3>&#128221; ايندڙ پيپر &mdash; ڪلاس {{ $student->class }}</h3>
             @if (($papers ?? collect())->isNotEmpty())
                 @include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => false])
             @else
-                <p>Abhi is class ka koi paper jari nahi hua. <a href="{{ route('public.datesheet', [], false) }}">Date sheet dekhein</a></p>
+                <p>اڃا هن ڪلاس جو ڪو پيپر جاري نه ٿيو آهي. <a href="{{ route('public.datesheet', [], false) }}">ڊيٽ شيٽ ڏسو</a></p>
             @endif
         </div>
 
@@ -162,16 +162,16 @@
             @forelse ($notices as $n)
                 <p><b>{{ substr($n->date, 0, 10) }}</b> &mdash; {{ $n->text }}</p>
             @empty
-                <p>Koi notice nahi.</p>
+                <p>ڪو نوٽيس ناهي.</p>
             @endforelse
         </div>
 
         <div class="card">
-            <h3>Aane wale events</h3>
+            <h3>ايندڙ ايونٽس</h3>
             @forelse ($events as $e)
                 <p><b>{{ substr($e->date, 0, 10) }}</b> &mdash; {{ $e->title }}</p>
             @empty
-                <p>Koi event nahi.</p>
+                <p>ڪو ايونٽ ناهي.</p>
             @endforelse
         </div>
     @endif

@@ -37,7 +37,7 @@ class NoticeBoardTest extends TestCase
         $this->assertStringContainsString('Old finished notice', $html);
         $this->assertLessThan(strpos($html, 'Normal active notice'), strpos($html, 'Pinned important notice'));
         $this->assertLessThan(strpos($html, 'Old finished notice'), strpos($html, 'Purane notices'));
-        $this->assertStringContainsString('Zaroori notices', $html);
+        $this->assertStringContainsString('ضروري نوٽيس', $html);
     }
 
     public function test_home_ticker_shows_only_active_notices_pinned_first(): void

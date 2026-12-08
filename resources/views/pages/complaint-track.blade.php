@@ -4,15 +4,15 @@
 
 @section('content')
     <div class="hero-lk">
-        <h2>Shikayat / Mashwara ka status</h2>
+        <h2>شڪايت / صلاح جو اسٽيٽس</h2>
         <span class="pill">Tracking</span>
     </div>
 
     @if (session('submitted') && $complaint)
         <div class="ok">
-            <b>Shukriya, aap ki baat mil gayi.</b><br>
-            Aap ka tracking code: <b style="font-size:22px;letter-spacing:2px">{{ $complaint->code }}</b><br>
-            Ye code kahin likh lein ya screenshot le lein, isi se aap status dekh sakte hain.
+            <b>مهرباني، توهان جي ڳالهه ملي وئي.</b><br>
+            توهان جو ٽريڪنگ ڪوڊ: <b style="font-size:22px;letter-spacing:2px">{{ $complaint->code }}</b><br>
+            هي ڪوڊ ڪٿي لکي ڇڏيو يا اسڪرين شاٽ وٺو، ان سان ئي توهان اسٽيٽس ڏسي سگهندا.
         </div>
     @endif
 
@@ -25,7 +25,7 @@
     </div>
 
     @if ($searched && ! $complaint)
-        <div class="err">Ye code nahi mila. Dobara check karein.</div>
+        <div class="err">هي ڪوڊ نه مليو. ٻيهر چيڪ ڪريو.</div>
     @endif
 
     @if ($complaint)
@@ -37,10 +37,10 @@
             </p>
             <p dir="auto" style="background:#f6f4ec;padding:10px;border-radius:8px">{{ $complaint->message }}</p>
             @if ($complaint->reply)
-                <p><b>School ka jawab:</b></p>
+                <p><b>اسڪول جو جواب:</b></p>
                 <p dir="auto" style="background:#e8f3ec;padding:10px;border-radius:8px">{{ $complaint->reply }}</p>
             @else
-                <p style="color:#555">Abhi school ka jawab nahi aaya. Thori der baad dobara dekhein.</p>
+                <p style="color:#555">اڃا اسڪول جو جواب نه آيو آهي. ٿوري دير کان پوءِ ٻيهر ڏسو.</p>
             @endif
         </div>
     @endif

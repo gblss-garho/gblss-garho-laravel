@@ -16,7 +16,7 @@
         @endforeach
     </p>
     <p style="text-align:center">
-        <a href="{{ route('public.syllabus', ['class' => $class], false) }}" style="margin:0 6px;{{ $term === null ? 'font-weight:bold' : '' }}">Sab</a>
+        <a href="{{ route('public.syllabus', ['class' => $class], false) }}" style="margin:0 6px;{{ $term === null ? 'font-weight:bold' : '' }}">سڀ</a>
         @foreach ($terms as $t)
             <a href="{{ route('public.syllabus', ['class' => $class, 'term' => $t], false) }}" style="margin:0 6px;{{ $term === $t ? 'font-weight:bold' : '' }}">{{ $t }}</a>
         @endforeach
@@ -28,6 +28,6 @@
             <div dir="auto" style="white-space:pre-line;line-height:1.7">{{ $i->content }}</div>
         </div>
     @empty
-        <div class="lk-card">Class {{ $class }} ka syllabus abhi shamil nahi hua.</div>
+        <div class="lk-card">ڪلاس {{ $class }} جو سليبس اڃا شامل نه ٿيو آهي.</div>
     @endforelse
 @endsection

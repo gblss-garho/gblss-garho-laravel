@@ -44,7 +44,7 @@ class ComplaintTest extends TestCase
         $r->assertRedirect('/complaints/track?code='.$c->code);
 
         $this->get('/complaints/track?code='.$c->code)->assertOk()
-            ->assertSee($c->code)->assertSee('Naya')->assertSee('Shukriya');
+            ->assertSee($c->code)->assertSee('Naya')->assertSee('مهرباني');
     }
 
     public function test_validation_and_honeypot(): void
@@ -65,7 +65,7 @@ class ComplaintTest extends TestCase
         $r = $this->get('/complaints/track?code='.strtolower($c->code));
         $r->assertOk()->assertSee('Washroom ki safai')->assertDontSee('Ali Khan')->assertDontSee('03001234567');
 
-        $this->get('/complaints/track?code=GB-ZZZZZZ')->assertOk()->assertSee('Ye code nahi mila');
+        $this->get('/complaints/track?code=GB-ZZZZZZ')->assertOk()->assertSee('هي ڪوڊ نه مليو');
     }
 
     public function test_admin_updates_status_and_reply_shown_publicly_but_not_note(): void

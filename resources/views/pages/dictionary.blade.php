@@ -24,14 +24,14 @@
 </style>
 <div class="dc-wrap">
     <div class="page-title" data-n="10"><h1>Dictionary</h1></div>
-    <p class="sd-note">English &harr; Urdu &harr; Sindhi &mdash; {{ $total }} words. English, Urdu ya Sindhi koi bhi lafz likh kar dhoondhen.</p>
+    <p class="sd-note">English &harr; Urdu &harr; Sindhi &mdash; {{ $total }} words. انگريزي، اردو يا سنڌي ڪو به لفظ لکي ڳوليو.</p>
     <form method="GET" action="{{ route('public.dictionary') }}">
         @if ($cat !== 'All')<input type="hidden" name="cat" value="{{ $cat }}">@endif
         @if ($letter !== '')<input type="hidden" name="letter" value="{{ $letter }}">@endif
         <input class="dc-input" type="search" name="q" value="{{ $q }}" placeholder="Search a word (English, Urdu or Sindhi)…" autocomplete="off">
     </form>
     @if ($q !== '')
-        <p class="dc-tr">Lafz yahan na mile to Google Translate mein dekhen:
+        <p class="dc-tr">لفظ هتي نه ملي ته Google Translate ۾ ڏسو:
             <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=ur&text={{ urlencode($q) }}&op=translate">Urdu</a> &middot;
             <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=sd&text={{ urlencode($q) }}&op=translate">Sindhi</a> &middot;
             <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=en&text={{ urlencode($q) }}&op=translate">English</a></p>
@@ -61,7 +61,7 @@
                 @if ($w->sd !== '')<div class="dc-sd">{{ $w->sd }}</div>@endif
             </div>
         @empty
-            <p>Koi lafz nahi mila. Spelling check karen, ya Admin se is lafz ko add karwayen.</p>
+            <p>ڪو لفظ نه مليو. اسپيلنگ چيڪ ڪريو، يا ايڊمن کان هي لفظ شامل ڪرايو.</p>
         @endforelse
     </div>
     <div style="margin-top:14px">{{ $words->links() }}</div>

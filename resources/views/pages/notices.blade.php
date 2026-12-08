@@ -18,7 +18,7 @@
         <div class="lk-card sd">اڃا ڪو نوٽيس شامل نه ڪيو ويو آهي.</div>
     @endif
 
-    @foreach ([['📌 Zaroori notices', $pinned, true], ['Naye notices', $recent, false]] as [$heading, $rows, $isPin])
+    @foreach ([['📌 ضروري نوٽيس', $pinned, true], ['نوان نوٽيس', $recent, false]] as [$heading, $rows, $isPin])
         @if ($rows->isNotEmpty())
             <h2>{{ $heading }}</h2>
             <div class="nb-list">
@@ -28,7 +28,7 @@
                         <div class="nb-top">
                             <span class="nb-date">{{ $n->date->format('d M Y') }}</span>
                             <span class="nb-badge" style="background:{{ $bg }};color:{{ $fg }}">{{ $lbl }}</span>
-                            @if ($n->expires_on)<span class="nb-exp">Tak: {{ $n->expires_on->format('d M Y') }}</span>@endif
+                            @if ($n->expires_on)<span class="nb-exp">تائين: {{ $n->expires_on->format('d M Y') }}</span>@endif
                         </div>
                         <p class="nb-text" dir="auto">{{ $n->text }}</p>
                     </article>

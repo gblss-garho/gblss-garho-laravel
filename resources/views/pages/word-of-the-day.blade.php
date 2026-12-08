@@ -3,7 +3,7 @@
 @section('title', 'Word of the Day')
 
 @section('content')
-    @include('pages._hero', ['pill' => 'Word of the Day — Roz ek naya lafz'])
+    @include('pages._hero', ['pill' => 'Word of the Day — روز هڪ نئون لفظ'])
     <style>
         .wd { max-width: 640px; margin: 0 auto 40px; }
         .wd-card { background: linear-gradient(160deg,#0B7A5B,#063F31); color: #fff; border-radius: 20px; padding: 22px; text-align: center; box-shadow: 0 10px 28px rgba(6,54,50,.28); }
@@ -36,18 +36,18 @@
         </div>
 
         <div class="wd-box">
-            <h3>Aaj ke kaam (poora din)</h3>
+            <h3>اڄ جا ڪم (سڄو ڏينهن)</h3>
             <p class="sd sd-note" style="margin:0 0 6px">اڄ جو لفظ ڏينهن ۾ ڪيترائي ڀيرا استعمال ڪريو.</p>
-            <label class="wd-task"><input type="checkbox" data-t="0"> <span>Subah: lafz 3 baar bol kar parhen aur meaning yaad karen.</span></label>
-            <label class="wd-task"><input type="checkbox" data-t="1"> <span>Class mein: copy mein is lafz ka ek sentence likhen.</span></label>
-            <label class="wd-task"><input type="checkbox" data-t="2"> <span>Break mein: dost ko apna sentence suna kar is lafz ko bol-chaal mein istemal karen.</span></label>
-            <label class="wd-task"><input type="checkbox" data-t="3"> <span>Ghar par: walidain ko lafz ka matlab batayen.</span></label>
-            <label class="wd-task"><input type="checkbox" data-t="4"> <span>Raat ko: aaj ke apne sentences copy mein saaf likhen.</span></label>
+            <label class="wd-task"><input type="checkbox" data-t="0"> <span>صبح جو: لفظ 3 ڀيرا ڳالهائي پڙهو ۽ معنيٰ ياد ڪريو.</span></label>
+            <label class="wd-task"><input type="checkbox" data-t="1"> <span>ڪلاس ۾: ڪاپي ۾ هن لفظ جو هڪ جملو لکو.</span></label>
+            <label class="wd-task"><input type="checkbox" data-t="2"> <span>بريڪ ۾: دوست کي پنهنجو جملو ٻڌائي هي لفظ ڳالهه ٻولهه ۾ استعمال ڪريو.</span></label>
+            <label class="wd-task"><input type="checkbox" data-t="3"> <span>گهر تي: والدين کي لفظ جو مطلب ٻڌايو.</span></label>
+            <label class="wd-task"><input type="checkbox" data-t="4"> <span>رات جو: اڄ جا پنهنجا جملا ڪاپي ۾ صاف لکو.</span></label>
             <div class="wd-bar"><i id="wdBar"></i></div><small id="wdProg"></small>
         </div>
 
         <div class="wd-box">
-            <h3>1. Apna sentence banayen</h3>
+            <h3>1. پنهنجو جملو ٺاهيو</h3>
             <input type="text" id="wdSent" maxlength="200" placeholder="Is lafz ke saath apna sentence likhen (kam az kam 5 alfaz)">
             <button type="button" class="go" id="wdAdd">Check &amp; Save</button>
             <div id="wdMsg" style="margin-top:6px"></div>
@@ -63,7 +63,7 @@
 
         <div class="wd-box">
             <h3>3. Same meaning wala lafz (Synonym)</h3>
-            <div>Is lafz ke barabar matlab: <b>{{ $w['word'] }}</b></div>
+            <div>هن لفظ جي برابر مطلب: <b>{{ $w['word'] }}</b></div>
             <div class="wd-opts" id="wdSynOpts"></div>
         </div>
         <p><a href="{{ route('public.kids-corner', [], false) }}">&larr; Kids Corner</a></p>
@@ -109,12 +109,12 @@
         }
         document.getElementById('wdAdd').onclick = function () {
             var inp = document.getElementById('wdSent'), s = inp.value.trim(), m = document.getElementById('wdMsg');
-            if (s.split(/\s+/).length < 5) { m.innerHTML = '<span class="wd-bad">Sentence thora bara likhen (kam az kam 5 alfaz).</span>'; return; }
-            if (!usesWord(s)) { m.innerHTML = '<span class="wd-bad">Sentence mein lafz "' + esc(W.word) + '" istemal karen.</span>'; return; }
-            if (!/^[A-Z]/.test(s) || !/[.!?]$/.test(s)) { m.innerHTML = '<span class="wd-bad">Capital letter se shuru karen aur full stop (.) ya ? ! par khatam karen.</span>'; return; }
-            if (data.s.indexOf(s) >= 0) { m.innerHTML = '<span class="wd-bad">Ye sentence pehle likh chuke hain. Naya likhen.</span>'; return; }
+            if (s.split(/\s+/).length < 5) { m.innerHTML = '<span class="wd-bad">جملو ٿورو ڊگهو لکو (گهٽ ۾ گهٽ 5 لفظ).</span>'; return; }
+            if (!usesWord(s)) { m.innerHTML = '<span class="wd-bad">جملي ۾ لفظ "' + esc(W.word) + '" استعمال ڪريو.</span>'; return; }
+            if (!/^[A-Z]/.test(s) || !/[.!?]$/.test(s)) { m.innerHTML = '<span class="wd-bad">ڪيپيٽل اکر سان شروع ڪريو ۽ فل اسٽاپ (.) يا ? ! تي ختم ڪريو.</span>'; return; }
+            if (data.s.indexOf(s) >= 0) { m.innerHTML = '<span class="wd-bad">هي جملو اڳ ۾ لکي چڪا آهيو. نئون لکو.</span>'; return; }
             data.s.push(s); save(data); bumpStreak(); inp.value = '';
-            m.innerHTML = '<span class="wd-ok">Bohat khoob! Sentence #' + data.s.length + ' mukammal. Ab doosra likhen.</span>'; paintSent();
+            m.innerHTML = '<span class="wd-ok">تمام سٺو! جملو #' + data.s.length + ' مڪمل. هاڻي ٻيو لکو.</span>'; paintSent();
         };
 
         // fill in the blank

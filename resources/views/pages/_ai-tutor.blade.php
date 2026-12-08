@@ -1,6 +1,6 @@
 <div class="lk-card" id="ai-tutor">
     <div class="lk-title">🤖 AI Tutor <span class="sd" style="font-size:14px">(پڙهائي ۾ مدد)</span></div>
-    <p class="sd" style="margin:0 0 10px">Apne school ke subjects ke sawal poochein — Sindhi, Urdu, Roman Urdu ya English mein. Roz {{ config('ai_tutor.daily_limit') }} sawal. Chats school safety ke liye dekhi ja sakti hain.</p>
+    <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. Roz {{ config('ai_tutor.daily_limit') }} sawal. Chats school safety ke liye dekhi ja sakti hain.</p>
     <div id="ai-log" style="max-height:340px;overflow-y:auto;margin-bottom:10px"></div>
     <form id="ai-form">
         <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="Apna sawal yahan likhein…" required></textarea>
@@ -23,9 +23,9 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (x.ok) { wait.textContent = x.j.reply; left.textContent = 'Aaj baqi sawal: ' + x.j.remaining; }
-        else { wait.textContent = (x.j && (x.j.error || (x.j.errors && Object.values(x.j.errors)[0][0]))) || 'Kuch masla aa gaya.'; }
+        else { wait.textContent = (x.j && (x.j.error || (x.j.errors && Object.values(x.j.errors)[0][0]))) || 'ڪو مسئلو ٿي پيو.'; }
       })
-      .catch(function () { wait.textContent = 'AI Tutor se connect nahi ho saka.'; })
+      .catch(function () { wait.textContent = 'AI ٽيوٽر سان ڪنيڪٽ نه ٿي سگهيو.'; })
       .then(function () { send.disabled = false; log.scrollTop = log.scrollHeight; });
   });
 })();

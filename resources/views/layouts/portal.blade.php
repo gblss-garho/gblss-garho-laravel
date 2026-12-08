@@ -315,7 +315,7 @@
             ['About', route('public.about', [], false), 'about*'],
             ['Contact Us', route('public.contact', [], false), 'contact*'],
             ['Feedback', route('public.feedback', [], false), 'feedback*'],
-            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
+            ['شڪايت', route('public.complaints', [], false), 'complaints*'],
         ];
     }
     // Signed-in staff see only their own tabs (plus one link back to the public website).
@@ -346,7 +346,7 @@
         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
-        ['Shikayat / Mashwara', route('public.complaints', [], false), 'complaints*', '📣'],
+        ['شڪايت / صلاح', route('public.complaints', [], false), 'complaints*', '📣'],
     ];
     if ($role === 'admin') {
         $bottom = [
@@ -524,6 +524,7 @@
             var el = n.parentNode;
             if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(el.nodeName) || el.classList.contains('ur')) { continue; }
             if (URDU.test(n.nodeValue) && !SINDHI.test(n.nodeValue)) { el.classList.add('ur'); }
+            else if (/[\u0600-\u06FF]/.test(n.nodeValue) && !el.classList.contains('sd')) { el.classList.add('sd'); }
         }
     }
     document.addEventListener('DOMContentLoaded', function () {

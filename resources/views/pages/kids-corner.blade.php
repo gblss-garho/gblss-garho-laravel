@@ -6,7 +6,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet">
 <div class="kc-wrap">
     @include('pages._hero', ['pill' => 'Kids Corner — Dictionary & Mind Games'])
-    <p style="margin:0 0 10px"><a class="btn" href="{{ route('public.word', [], false) }}">&#128214; Aaj ka Word of the Day</a></p>
+    <p style="margin:0 0 10px"><a class="btn" href="{{ route('public.word', [], false) }}">&#128214; اڄ جو لفظ (Word of the Day)</a></p>
     <style>
         .kc-wrap { min-width:0; max-width:100%; overflow-x:hidden; }
         #kids-app, #kids-panel { min-width:0; max-width:100%; }
@@ -35,7 +35,7 @@
         .kc-tile { aspect-ratio:1; border-radius:14px; border:1px solid #E3DCC7; background:#EAF3EF; font-size:26px; padding:4px; cursor:pointer; word-break:break-word; }
         .kc-mem.w .kc-tile { font-size:14px; aspect-ratio:auto; min-height:64px; } .kc-tile.up { background:#fff; } .kc-tile.ok { background:#DFF3E6; border-color:#3FD17A; }
     </style>
-    <p class="sd sd-note">English ↔ Urdu ↔ Sindhi dictionary aur mazedaar games.</p>
+    <p class="sd sd-note">انگريزي ↔ اردو ↔ سنڌي ڊڪشنري ۽ مزيدار راندين.</p>
     <div class="kc-nav">
         <button type="button" data-kids-tab="dictionary" class="on">📖 Dictionary</button>
         <button type="button" data-kids-tab="wordmatch">🔗 Word Match</button>
