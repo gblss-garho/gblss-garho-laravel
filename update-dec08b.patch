@@ -1,0 +1,725 @@
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index a3099f5..662144c 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -315,7 +315,7 @@
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+             ['Feedback', route('public.feedback', [], false), 'feedback*'],
+-            ['Shikayat', route('public.complaints', [], false), 'complaints*'],
++            ['شڪايت', route('public.complaints', [], false), 'complaints*'],
+         ];
+     }
+     // Signed-in staff see only their own tabs (plus one link back to the public website).
+@@ -346,7 +346,7 @@
+         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
+         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
+         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
+-        ['Shikayat / Mashwara', route('public.complaints', [], false), 'complaints*', '📣'],
++        ['شڪايت / صلاح', route('public.complaints', [], false), 'complaints*', '📣'],
+     ];
+     if ($role === 'admin') {
+         $bottom = [
+@@ -524,6 +524,7 @@
+             var el = n.parentNode;
+             if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(el.nodeName) || el.classList.contains('ur')) { continue; }
+             if (URDU.test(n.nodeValue) && !SINDHI.test(n.nodeValue)) { el.classList.add('ur'); }
++            else if (/[\u0600-\u06FF]/.test(n.nodeValue) && !el.classList.contains('sd')) { el.classList.add('sd'); }
+         }
+     }
+     document.addEventListener('DOMContentLoaded', function () {
+diff --git a/resources/views/pages/_ai-tutor.blade.php b/resources/views/pages/_ai-tutor.blade.php
+index 978b930..7781a0e 100644
+--- a/resources/views/pages/_ai-tutor.blade.php
++++ b/resources/views/pages/_ai-tutor.blade.php
+@@ -1,6 +1,6 @@
+ <div class="lk-card" id="ai-tutor">
+     <div class="lk-title">🤖 AI Tutor <span class="sd" style="font-size:14px">(پڙهائي ۾ مدد)</span></div>
+-    <p class="sd" style="margin:0 0 10px">Apne school ke subjects ke sawal poochein — Sindhi, Urdu, Roman Urdu ya English mein. Roz {{ config('ai_tutor.daily_limit') }} sawal. Chats school safety ke liye dekhi ja sakti hain.</p>
++    <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. Roz {{ config('ai_tutor.daily_limit') }} sawal. Chats school safety ke liye dekhi ja sakti hain.</p>
+     <div id="ai-log" style="max-height:340px;overflow-y:auto;margin-bottom:10px"></div>
+     <form id="ai-form">
+         <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="Apna sawal yahan likhein…" required></textarea>
+@@ -23,9 +23,9 @@
+       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+       .then(function (x) {
+         if (x.ok) { wait.textContent = x.j.reply; left.textContent = 'Aaj baqi sawal: ' + x.j.remaining; }
+-        else { wait.textContent = (x.j && (x.j.error || (x.j.errors && Object.values(x.j.errors)[0][0]))) || 'Kuch masla aa gaya.'; }
++        else { wait.textContent = (x.j && (x.j.error || (x.j.errors && Object.values(x.j.errors)[0][0]))) || 'ڪو مسئلو ٿي پيو.'; }
+       })
+-      .catch(function () { wait.textContent = 'AI Tutor se connect nahi ho saka.'; })
++      .catch(function () { wait.textContent = 'AI ٽيوٽر سان ڪنيڪٽ نه ٿي سگهيو.'; })
+       .then(function () { send.disabled = false; log.scrollTop = log.scrollHeight; });
+   });
+ })();
+diff --git a/resources/views/pages/about.blade.php b/resources/views/pages/about.blade.php
+index 27d93bb..f29d767 100644
+--- a/resources/views/pages/about.blade.php
++++ b/resources/views/pages/about.blade.php
+@@ -11,7 +11,7 @@
+         <div class="card">{!! nl2br(e($info->about_text)) !!}</div>
+     @endif
+ 
+-    <h2>School ki maloomat</h2>
++    <h2>اسڪول جي ڄاڻ</h2>
+     <div class="card">
+         @php
+             $shift = trim((string) ($info->shifts ?? ''), " \t\n\r\"[]");
+@@ -36,7 +36,7 @@
+                 ? $normalLbl.': 8:00 AM – 1:30 PM'.($fri ? ', Friday: 8:00 AM – 12:00 PM' : '').' (1 April – 31 October)'
+                 : $normalLbl.': 8:30 AM – 2:00 PM'.($fri ? ', Friday: 8:30 AM – 12:30 PM' : '').' (1 November – 31 March)';
+         @endphp
+-        <div class="row"><b>School ka waqt:</b> {{ $timing }}</div>
++        <div class="row"><b>اسڪول جو وقت:</b> {{ $timing }}</div>
+         @if (!empty($info->address))<div class="row"><b>Pata:</b> {{ $info->address }}</div>@endif
+         @if (!empty($info->phone))<div class="row"><b>Phone:</b> {{ $info->phone }}</div>@endif
+         @if (!empty($info->email))<div class="row"><b>Email:</b> {{ $info->email }}</div>@endif
+@@ -58,7 +58,7 @@
+ 
+     @foreach ([['minister_name', 'minister_message', 'minister_photo_url', 'Minister for Education, Sindh'], ['secretary_name', 'secretary_message', 'secretary_photo_url', 'Secretary School Education, Sindh'], ['principal_name', 'principal_message', 'principal_photo_url', 'Head Master'], ['teo_name', 'teo_message', 'teo_photo_url', 'TEO'], ['deo_name', 'deo_message', 'deo_photo_url', 'DEO']] as [$n, $m, $p, $label])
+         @if (!empty($info->$m))
+-            <h2>{{ $label }} ka paigham</h2>
++            <h2>{{ $label }} جو پيغام</h2>
+             <div class="card">
+                 <div class="flex">
+                     @if (!empty($info->$p))<img class="pic" src="{{ $info->$p }}" alt="">@endif
+diff --git a/resources/views/pages/alumni.blade.php b/resources/views/pages/alumni.blade.php
+index c6aa2c5..feb1171 100644
+--- a/resources/views/pages/alumni.blade.php
++++ b/resources/views/pages/alumni.blade.php
+@@ -11,7 +11,7 @@
+             <input id="q" name="q" value="{{ $q }}" placeholder="GR number ya naam">
+             <label for="year">Pass-out session</label>
+             <select id="year" name="year">
+-                <option value="">Sab sessions</option>
++                <option value="">سڀ سيشن</option>
+                 @foreach ($years as $y)<option value="{{ $y }}" @selected((string) $y === $year)>{{ $y }}</option>@endforeach
+             </select>
+             <div class="btn-row">
+diff --git a/resources/views/pages/calendar.blade.php b/resources/views/pages/calendar.blade.php
+index e4ee8dc..c72c11d 100644
+--- a/resources/views/pages/calendar.blade.php
++++ b/resources/views/pages/calendar.blade.php
+@@ -18,7 +18,7 @@
+         <div class="lk-card sd">اڃا ڪئلينڊر ۾ ڪا تاريخ شامل نه ڪئي وئي.</div>
+     @endif
+ 
+-    @foreach ([['Aane wali tareekhein', $upcoming], ['Guzri hui tareekhein', $past]] as [$heading, $rows])
++    @foreach ([['ايندڙ تاريخون', $upcoming], ['گذريل تاريخون', $past]] as [$heading, $rows])
+         @if ($rows->isNotEmpty())
+             <h2>{{ $heading }}</h2>
+             <div class="lk-card cal-list" style="padding:0;overflow:hidden">
+diff --git a/resources/views/pages/complaint-track.blade.php b/resources/views/pages/complaint-track.blade.php
+index 1fdfbe9..ea9b765 100644
+--- a/resources/views/pages/complaint-track.blade.php
++++ b/resources/views/pages/complaint-track.blade.php
+@@ -4,15 +4,15 @@
+ 
+ @section('content')
+     <div class="hero-lk">
+-        <h2>Shikayat / Mashwara ka status</h2>
++        <h2>شڪايت / صلاح جو اسٽيٽس</h2>
+         <span class="pill">Tracking</span>
+     </div>
+ 
+     @if (session('submitted') && $complaint)
+         <div class="ok">
+-            <b>Shukriya, aap ki baat mil gayi.</b><br>
+-            Aap ka tracking code: <b style="font-size:22px;letter-spacing:2px">{{ $complaint->code }}</b><br>
+-            Ye code kahin likh lein ya screenshot le lein, isi se aap status dekh sakte hain.
++            <b>مهرباني، توهان جي ڳالهه ملي وئي.</b><br>
++            توهان جو ٽريڪنگ ڪوڊ: <b style="font-size:22px;letter-spacing:2px">{{ $complaint->code }}</b><br>
++            هي ڪوڊ ڪٿي لکي ڇڏيو يا اسڪرين شاٽ وٺو، ان سان ئي توهان اسٽيٽس ڏسي سگهندا.
+         </div>
+     @endif
+ 
+@@ -25,7 +25,7 @@
+     </div>
+ 
+     @if ($searched && ! $complaint)
+-        <div class="err">Ye code nahi mila. Dobara check karein.</div>
++        <div class="err">هي ڪوڊ نه مليو. ٻيهر چيڪ ڪريو.</div>
+     @endif
+ 
+     @if ($complaint)
+@@ -37,10 +37,10 @@
+             </p>
+             <p dir="auto" style="background:#f6f4ec;padding:10px;border-radius:8px">{{ $complaint->message }}</p>
+             @if ($complaint->reply)
+-                <p><b>School ka jawab:</b></p>
++                <p><b>اسڪول جو جواب:</b></p>
+                 <p dir="auto" style="background:#e8f3ec;padding:10px;border-radius:8px">{{ $complaint->reply }}</p>
+             @else
+-                <p style="color:#555">Abhi school ka jawab nahi aaya. Thori der baad dobara dekhein.</p>
++                <p style="color:#555">اڃا اسڪول جو جواب نه آيو آهي. ٿوري دير کان پوءِ ٻيهر ڏسو.</p>
+             @endif
+         </div>
+     @endif
+diff --git a/resources/views/pages/complaints.blade.php b/resources/views/pages/complaints.blade.php
+index 237228f..0a5c784 100644
+--- a/resources/views/pages/complaints.blade.php
++++ b/resources/views/pages/complaints.blade.php
+@@ -1,12 +1,12 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Shikayat / Mashwara')
++@section('title', 'شڪايت / صلاح')
+ 
+ @section('content')
+     <div class="hero-lk">
+         <div class="ring"><img src="{{ file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg')) }}" alt=""></div>
+         <h2>Government Boys Lower Secondary School Garho</h2>
+-        <span class="pill">Shikayat &amp; Mashwara</span>
++        <span class="pill">شڪايت ۽ صلاح</span>
+         <span class="dev">Designed &amp; Developed by Sir Waris Ghafoor</span>
+     </div>
+ 
+@@ -14,31 +14,31 @@
+ 
+     <div class="lk-card">
+         <div class="lk-title sd">پنهنجي شڪايت يا صلاح موڪليو</div>
+-        <p style="font-size:14px">Aap ki baat seedhi Head Master tak pahunchti hai. Bhejne par ek <b>tracking code</b> milega jis se aap baad mein dekh sakte hain ke kya hua.</p>
++        <p style="font-size:14px">توهان جي ڳالهه سڌو هيڊ ماستر تائين پهچي ٿي. موڪلڻ تي هڪ <b>ٽريڪنگ ڪوڊ</b> ملندو جنهن سان توهان پوءِ ڏسي سگهو ٿا ته ڇا ٿيو.</p>
+         <form method="POST" action="{{ route('public.complaints.store', [], false) }}">
+             @csrf
+             <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+-            <label for="kind">KIYA BHEJNA HAI</label>
++            <label for="kind">ڇا موڪلڻ چاهيو ٿا</label>
+             <select id="kind" name="kind" required>
+                 @foreach ($kinds as $k => $label)<option value="{{ $k }}" @selected(old('kind', 'complaint') === $k)>{{ $label }}</option>@endforeach
+             </select>
+-            <label for="category">MAUZOO</label>
++            <label for="category">موضوع</label>
+             <select id="category" name="category" required>
+-                <option value="">Select one</option>
++                <option value="">چونڊيو</option>
+                 @foreach ($categories as $c)<option value="{{ $c }}" @selected(old('category') === $c)>{{ $c }}</option>@endforeach
+             </select>
+-            <label for="message">AAP KI BAAT</label>
+-            <textarea id="message" name="message" rows="5" dir="auto" minlength="10" maxlength="2000" required placeholder="Tafseel se likhein (kam az kam 10 harf)">{{ old('message') }}</textarea>
+-            <label for="name">NAAM (OPTIONAL)</label>
+-            <input id="name" name="name" maxlength="80" value="{{ old('name') }}" placeholder="Chhor sakte hain">
+-            <label for="phone">PHONE (OPTIONAL)</label>
++            <label for="message">توهان جي ڳالهه</label>
++            <textarea id="message" name="message" rows="5" dir="auto" minlength="10" maxlength="2000" required placeholder="تفصيل سان لکو (گهٽ ۾ گهٽ 10 اکر)">{{ old('message') }}</textarea>
++            <label for="name">نالو (اختياري)</label>
++            <input id="name" name="name" maxlength="80" value="{{ old('name') }}" placeholder="ڇڏي سگهو ٿا">
++            <label for="phone">فون (اختياري)</label>
+             <input id="phone" name="phone" maxlength="30" value="{{ old('phone') }}" placeholder="03XX-XXXXXXX">
+-            <p style="font-size:12px;color:#555">Naam aur phone dena zaroori nahi. Dene se school aap se rabta kar sakta hai.</p>
+-            <div class="btn-row"><button type="submit" class="gold">Bhejein</button></div>
++            <p style="font-size:12px;color:#555">نالو ۽ فون ڏيڻ ضروري ناهي. ڏيڻ سان اسڪول توهان سان رابطو ڪري سگهي ٿو.</p>
++            <div class="btn-row"><button type="submit" class="gold">موڪليو</button></div>
+         </form>
+     </div>
+ 
+     <div class="lk-card">
+-        <a class="btn ghost" href="{{ route('public.complaints.track', [], false) }}">🔎 Pehle se bheji hui baat ka status dekhein</a>
++        <a class="btn ghost" href="{{ route('public.complaints.track', [], false) }}">🔎 اڳ موڪليل ڳالهه جو اسٽيٽس ڏسو</a>
+     </div>
+ @endsection
+diff --git a/resources/views/pages/dictionary.blade.php b/resources/views/pages/dictionary.blade.php
+index 4c362c8..ff5be04 100644
+--- a/resources/views/pages/dictionary.blade.php
++++ b/resources/views/pages/dictionary.blade.php
+@@ -24,14 +24,14 @@
+ </style>
+ <div class="dc-wrap">
+     <div class="page-title" data-n="10"><h1>Dictionary</h1></div>
+-    <p class="sd-note">English &harr; Urdu &harr; Sindhi &mdash; {{ $total }} words. English, Urdu ya Sindhi koi bhi lafz likh kar dhoondhen.</p>
++    <p class="sd-note">English &harr; Urdu &harr; Sindhi &mdash; {{ $total }} words. انگريزي، اردو يا سنڌي ڪو به لفظ لکي ڳوليو.</p>
+     <form method="GET" action="{{ route('public.dictionary') }}">
+         @if ($cat !== 'All')<input type="hidden" name="cat" value="{{ $cat }}">@endif
+         @if ($letter !== '')<input type="hidden" name="letter" value="{{ $letter }}">@endif
+         <input class="dc-input" type="search" name="q" value="{{ $q }}" placeholder="Search a word (English, Urdu or Sindhi)…" autocomplete="off">
+     </form>
+     @if ($q !== '')
+-        <p class="dc-tr">Lafz yahan na mile to Google Translate mein dekhen:
++        <p class="dc-tr">لفظ هتي نه ملي ته Google Translate ۾ ڏسو:
+             <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=ur&text={{ urlencode($q) }}&op=translate">Urdu</a> &middot;
+             <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=sd&text={{ urlencode($q) }}&op=translate">Sindhi</a> &middot;
+             <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=en&text={{ urlencode($q) }}&op=translate">English</a></p>
+@@ -61,7 +61,7 @@
+                 @if ($w->sd !== '')<div class="dc-sd">{{ $w->sd }}</div>@endif
+             </div>
+         @empty
+-            <p>Koi lafz nahi mila. Spelling check karen, ya Admin se is lafz ko add karwayen.</p>
++            <p>ڪو لفظ نه مليو. اسپيلنگ چيڪ ڪريو، يا ايڊمن کان هي لفظ شامل ڪرايو.</p>
+         @endforelse
+     </div>
+     <div style="margin-top:14px">{{ $words->links() }}</div>
+diff --git a/resources/views/pages/elibrary.blade.php b/resources/views/pages/elibrary.blade.php
+index dd142cc..139d0f4 100644
+--- a/resources/views/pages/elibrary.blade.php
++++ b/resources/views/pages/elibrary.blade.php
+@@ -13,7 +13,7 @@
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+ 
+-    <p class="sd sd-note">Padhen, khelen aur seekhen hamari activities ke sath.</p>
++    <p class="sd sd-note">پڙهو، راند ڪريو ۽ اسان جي سرگرمين سان سکو.</p>
+ 
+     @if (! $type)
+         <div class="tiles">
+@@ -45,7 +45,7 @@
+                 @if ($f->content)<p dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
+             </div>
+         @empty
+-            <p class="sd sd-note">Is category mein abhi kuch nahi.</p>
++            <p class="sd sd-note">هن ڪيٽيگري ۾ اڃا ڪجهه ناهي.</p>
+         @endforelse
+     @endif
+ @endsection
+diff --git a/resources/views/pages/home.blade.php b/resources/views/pages/home.blade.php
+index 688031b..ee40982 100644
+--- a/resources/views/pages/home.blade.php
++++ b/resources/views/pages/home.blade.php
+@@ -92,7 +92,7 @@
+ </style>
+ 
+ @if (count($notices))
+-    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n){{ $n->pinned ? '📌' : ($n->type === 'urgent' ? '🔴' : 'ℹ️') }} {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach<a href="{{ route('public.notices') }}" style="color:#FFD66B">&nbsp;Sab notices &rarr;</a></div></div></div>
++    <div class="notice-bar"><span class="lbl">&#128226; NOTICE</span><div class="run"><div>@foreach ($notices as $n){{ $n->pinned ? '📌' : ($n->type === 'urgent' ? '🔴' : 'ℹ️') }} {{ str($n->text ?? '')->limit(160) }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endforeach<a href="{{ route('public.notices') }}" style="color:#FFD66B">&nbsp;سڀ نوٽيس &rarr;</a></div></div></div>
+ @endif
+ 
+ @if (($festive ?? null) === 'sindhi')
+@@ -126,7 +126,7 @@
+ 
+ @if (($papers ?? collect())->isNotEmpty())
+ <div class="hm-sec">
+-    <div class="hm-head"><small>EXAMS</small><h2>Aane wale papers</h2></div>
++    <div class="hm-head"><small>EXAMS</small><h2>ايندڙ پيپر</h2></div>
+     <div class="hm-lead">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => true])</div>
+ </div>
+ @endif
+@@ -284,7 +284,7 @@ document.querySelectorAll('[data-lt]').forEach(function (b) {
+ @endif
+ 
+ @if (count($events))
+-    <h2>Aane Wale Events</h2>
++    <h2>ايندڙ ايونٽس</h2>
+     <div class="card">
+         @foreach ($events as $e)
+             <div class="row"><b>{{ $e->title ?? ($e->name ?? '') }}</b><br><small>{{ substr($e->date ?? '', 0, 10) }}</small></div>
+diff --git a/resources/views/pages/kids-corner.blade.php b/resources/views/pages/kids-corner.blade.php
+index 732552d..dbf475a 100644
+--- a/resources/views/pages/kids-corner.blade.php
++++ b/resources/views/pages/kids-corner.blade.php
+@@ -6,7 +6,7 @@
+     <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap" rel="stylesheet">
+ <div class="kc-wrap">
+     @include('pages._hero', ['pill' => 'Kids Corner — Dictionary & Mind Games'])
+-    <p style="margin:0 0 10px"><a class="btn" href="{{ route('public.word', [], false) }}">&#128214; Aaj ka Word of the Day</a></p>
++    <p style="margin:0 0 10px"><a class="btn" href="{{ route('public.word', [], false) }}">&#128214; اڄ جو لفظ (Word of the Day)</a></p>
+     <style>
+         .kc-wrap { min-width:0; max-width:100%; overflow-x:hidden; }
+         #kids-app, #kids-panel { min-width:0; max-width:100%; }
+@@ -35,7 +35,7 @@
+         .kc-tile { aspect-ratio:1; border-radius:14px; border:1px solid #E3DCC7; background:#EAF3EF; font-size:26px; padding:4px; cursor:pointer; word-break:break-word; }
+         .kc-mem.w .kc-tile { font-size:14px; aspect-ratio:auto; min-height:64px; } .kc-tile.up { background:#fff; } .kc-tile.ok { background:#DFF3E6; border-color:#3FD17A; }
+     </style>
+-    <p class="sd sd-note">English ↔ Urdu ↔ Sindhi dictionary aur mazedaar games.</p>
++    <p class="sd sd-note">انگريزي ↔ اردو ↔ سنڌي ڊڪشنري ۽ مزيدار راندين.</p>
+     <div class="kc-nav">
+         <button type="button" data-kids-tab="dictionary" class="on">📖 Dictionary</button>
+         <button type="button" data-kids-tab="wordmatch">🔗 Word Match</button>
+diff --git a/resources/views/pages/lookup.blade.php b/resources/views/pages/lookup.blade.php
+index c0da5a7..2cc8597 100644
+--- a/resources/views/pages/lookup.blade.php
++++ b/resources/views/pages/lookup.blade.php
+@@ -12,7 +12,7 @@
+ 
+     <div class="lk-card">
+         <div class="lk-title sd">پنهنجي ٻار جي تفصيل ڏسو</div>
+-        <p>Apne bachay ka GR number aur date of birth likh kar result dekhein.</p>
++        <p>پنهنجي ٻار جو GR نمبر ۽ تاريخ ولادت لکي نتيجو ڏسو.</p>
+ 
+         @if ($error)<div class="err"><p>{{ $error }}</p></div>@endif
+ 
+@@ -35,15 +35,15 @@
+         <link rel="stylesheet" href="{{ asset('css/parent-portal.css') }}">
+         @if ($ok)<div class="pp-ok">{{ $ok }}</div>@endif
+         <div class="lk-card pp-head">
+-            <div class="pp-name"><h2>{{ $student->name }}</h2><small>GR {{ $student->gr_number }} &middot; Class {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; Walid: {{ $student->father_name }}</small></div>
++            <div class="pp-name"><h2>{{ $student->name }}</h2><small>GR {{ $student->gr_number }} &middot; Class {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; پيءُ: {{ $student->father_name }}</small></div>
+             <div class="pp-stats">
+                 <div><small>ATTENDANCE</small>
+-                    @if ($att['percent'] !== null)<b class="{{ $att['percent'] >= 85 ? 'g' : ($att['percent'] >= 70 ? 'y' : 'r') }}">{{ $att['percent'] }}%</b><em>{{ $att['present'] }} / {{ $att['days'] }} din</em>
+-                    @else<b class="y">&mdash;</b><em>abhi record nahi</em>@endif
++                    @if ($att['percent'] !== null)<b class="{{ $att['percent'] >= 85 ? 'g' : ($att['percent'] >= 70 ? 'y' : 'r') }}">{{ $att['percent'] }}%</b><em>{{ $att['present'] }} / {{ $att['days'] }} ڏينهن</em>
++                    @else<b class="y">&mdash;</b><em>اڃا رڪارڊ ناهي</em>@endif
+                 </div>
+                 <div><small>OVERALL PROGRESS</small>
+                     @if ($progress['percent'] !== null)<b class="{{ $progress['percent'] >= 60 ? 'g' : ($progress['percent'] >= 40 ? 'y' : 'r') }}">{{ $progress['percent'] }}%</b><em>{{ $progress['got'] }} / {{ $progress['max'] }} marks</em>
+-                    @else<b class="y">&mdash;</b><em>result shaya nahi hua</em>@endif
++                    @else<b class="y">&mdash;</b><em>نتيجو اڃا جاري نه ٿيو</em>@endif
+                 </div>
+             </div>
+         </div>
+@@ -95,7 +95,7 @@
+                         <small>&mdash; {{ $h->teacher_name }}</small>
+                     </div>
+                 @endforeach
+-                <div class="pp-empty" id="hwNone" hidden>Is filter ke mutabiq koi Homework nahi.</div>
++                <div class="pp-empty" id="hwNone" hidden>هن فلٽر مطابق ڪو هوم ورڪ ناهي.</div>
+             </div>
+         </div>
+         <script>
+@@ -140,7 +140,7 @@
+             $tot = $p + $a + $l;
+         @endphp
+         <div class="card">
+-            <h3>Is mahine ki attendance ({{ now()->format('F Y') }})</h3>
++            <h3>هن مهيني جي حاضري ({{ now()->format('F Y') }})</h3>
+             @if ($tot > 0)
+                 <p>Present: {{ $p }} | Absent: {{ $a }} | Leave: {{ $l }} | Fi sad: {{ round((($p + $l) / $tot) * 100) }}%</p>
+             @else
+@@ -149,11 +149,11 @@
+         </div>
+ 
+         <div class="card">
+-            <h3>&#128221; Aane wale papers &mdash; Class {{ $student->class }}</h3>
++            <h3>&#128221; ايندڙ پيپر &mdash; ڪلاس {{ $student->class }}</h3>
+             @if (($papers ?? collect())->isNotEmpty())
+                 @include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => false])
+             @else
+-                <p>Abhi is class ka koi paper jari nahi hua. <a href="{{ route('public.datesheet', [], false) }}">Date sheet dekhein</a></p>
++                <p>اڃا هن ڪلاس جو ڪو پيپر جاري نه ٿيو آهي. <a href="{{ route('public.datesheet', [], false) }}">ڊيٽ شيٽ ڏسو</a></p>
+             @endif
+         </div>
+ 
+@@ -162,16 +162,16 @@
+             @forelse ($notices as $n)
+                 <p><b>{{ substr($n->date, 0, 10) }}</b> &mdash; {{ $n->text }}</p>
+             @empty
+-                <p>Koi notice nahi.</p>
++                <p>ڪو نوٽيس ناهي.</p>
+             @endforelse
+         </div>
+ 
+         <div class="card">
+-            <h3>Aane wale events</h3>
++            <h3>ايندڙ ايونٽس</h3>
+             @forelse ($events as $e)
+                 <p><b>{{ substr($e->date, 0, 10) }}</b> &mdash; {{ $e->title }}</p>
+             @empty
+-                <p>Koi event nahi.</p>
++                <p>ڪو ايونٽ ناهي.</p>
+             @endforelse
+         </div>
+     @endif
+diff --git a/resources/views/pages/notices.blade.php b/resources/views/pages/notices.blade.php
+index 2d88799..fe03934 100644
+--- a/resources/views/pages/notices.blade.php
++++ b/resources/views/pages/notices.blade.php
+@@ -18,7 +18,7 @@
+         <div class="lk-card sd">اڃا ڪو نوٽيس شامل نه ڪيو ويو آهي.</div>
+     @endif
+ 
+-    @foreach ([['📌 Zaroori notices', $pinned, true], ['Naye notices', $recent, false]] as [$heading, $rows, $isPin])
++    @foreach ([['📌 ضروري نوٽيس', $pinned, true], ['نوان نوٽيس', $recent, false]] as [$heading, $rows, $isPin])
+         @if ($rows->isNotEmpty())
+             <h2>{{ $heading }}</h2>
+             <div class="nb-list">
+@@ -28,7 +28,7 @@
+                         <div class="nb-top">
+                             <span class="nb-date">{{ $n->date->format('d M Y') }}</span>
+                             <span class="nb-badge" style="background:{{ $bg }};color:{{ $fg }}">{{ $lbl }}</span>
+-                            @if ($n->expires_on)<span class="nb-exp">Tak: {{ $n->expires_on->format('d M Y') }}</span>@endif
++                            @if ($n->expires_on)<span class="nb-exp">تائين: {{ $n->expires_on->format('d M Y') }}</span>@endif
+                         </div>
+                         <p class="nb-text" dir="auto">{{ $n->text }}</p>
+                     </article>
+diff --git a/resources/views/pages/privacy.blade.php b/resources/views/pages/privacy.blade.php
+index b6adfcf..97ebd7e 100644
+--- a/resources/views/pages/privacy.blade.php
++++ b/resources/views/pages/privacy.blade.php
+@@ -4,40 +4,40 @@
+ 
+ @section('content')
+     <h1>Privacy &amp; Data</h1>
+-    <p>Ye page batata hai ke {{ $info->name ?? 'GBLSS Garho' }} ki website par bachon aur staff ka kaun sa data rakha jata hai, kyun, aur kaun dekh sakta hai.</p>
++    <p>هي صفحو ٻڌائي ٿو ته {{ $info->name ?? 'GBLSS Garho' }} جي ويب سائيٽ تي ٻارن ۽ اسٽاف جو ڪهڙو ڊيٽا رکيو وڃي ٿو، ڇو رکيو وڃي ٿو، ۽ ڪير ڏسي سگهي ٿو.</p>
+ 
+-    <h2>Kaun sa data rakha jata hai</h2>
++    <h2>ڪهڙو ڊيٽا رکيو وڃي ٿو</h2>
+     <div class="card">
+-        <div class="row"><b>Students:</b> naam, walid ka naam, GR number, class, tareekh paidaish, photo, hazri aur imtihan ke nateeje.</div>
+-        <div class="row"><b>Teachers / Staff:</b> naam, rabta ki tafseel, hazri, aur (sirf jab teacher razamandi de) chehre ki pehchan ka numerical data.</div>
+-        <div class="row"><b>Website visitors:</b> sirf login ke liye zaroori session cookie. Hum advertising ya tracking cookies istemal nahi karte.</div>
++        <div class="row"><b>Students:</b> نالو، پيء جو نالو، GR نمبر، ڪلاس، تاريخ ولادت، فوٽو، حاضري ۽ امتحانن جا نتيجا.</div>
++        <div class="row"><b>استاد / اسٽاف:</b> نالو، رابطي جون تفصيل، حاضري، ۽ (رڳو جڏهن استاد رضامندي ڏئي) چهري جي سڃاڻپ جو انگن وارو ڊيٽا.</div>
++        <div class="row"><b>ويب سائيٽ ڏسندڙ:</b> رڳو لاگ اِن لاءِ ضروري سيشن ڪوڪي. اسين اشتهار يا ٽريڪنگ ڪوڪيز استعمال نٿا ڪريون.</div>
+     </div>
+ 
+-    <h2>Data kyun istemal hota hai</h2>
++    <h2>ڊيٽا ڇو استعمال ٿئي ٿو</h2>
+     <div class="card">
+-        <div class="row">School ka record (General Register), hazri, nateeje, ID aur Admit cards, aur Leaving Certificate banane ke liye.</div>
+-        <div class="row">Data bechna, ishtihar ya kisi tijarati maqsad ke liye istemal nahi hota.</div>
++        <div class="row">اسڪول جو رڪارڊ (جنرل رجسٽر)، حاضري، نتيجا، ID ۽ ايڊمٽ ڪارڊ، ۽ ليونگ سرٽيفڪيٽ ٺاهڻ لاءِ.</div>
++        <div class="row">ڊيٽا وڪڻڻ، اشتهار يا ڪنهن واپاري مقصد لاءِ استعمال نٿو ٿئي.</div>
+     </div>
+ 
+-    <h2>Kaun dekh sakta hai</h2>
++    <h2>ڪير ڏسي سگهي ٿو</h2>
+     <div class="card">
+-        <div class="row"><b>Public:</b> school ki maloomat, gallery, textbooks, staff ke naam aur toppers ki list. Kisi bachay ka nateeja ya ID card sirf us ke <b>GR number aur tareekh paidaish</b> dalne par milta hai.</div>
+-        <div class="row"><b>Teachers:</b> sirf apni classes ka data.</div>
+-        <div class="row"><b>Admin (Head Master):</b> poora school record.</div>
++        <div class="row"><b>عام ماڻهو:</b> اسڪول جي ڄاڻ، گيلري، درسي ڪتاب، اسٽاف جا نالا ۽ ٽاپرز جي لسٽ. ڪنهن ٻار جو نتيجو يا ID ڪارڊ رڳو سندس <b>GR نمبر ۽ تاريخ ولادت</b> لکڻ سان ملي ٿو.</div>
++        <div class="row"><b>استاد:</b> رڳو پنهنجن ڪلاسن جو ڊيٽا.</div>
++        <div class="row"><b>ايڊمن (هيڊ ماستر):</b> پورو اسڪول رڪارڊ.</div>
+     </div>
+ 
+-    <h2>Teachers ka face data</h2>
++    <h2>استادن جو چهري وارو ڊيٽا</h2>
+     <div class="card">
+-        <div class="row">Face attendance ke liye chehre ki tasveer nahi, balkay chehre ke numbers (descriptor) mehfooz hote hain, aur sirf hazri tasdeeq ke liye istemal hote hain. Ye data teacher ki razamandi se liya jata hai.</div>
++        <div class="row">فيس اٽينڊنس لاءِ چهري جي تصوير نه، پر چهري جا انگ (ڊسڪرپٽر) محفوظ ٿين ٿا، ۽ رڳو حاضري جي تصديق لاءِ استعمال ٿين ٿا. هي ڊيٽا استاد جي رضامندي سان ورتو وڃي ٿو.</div>
+     </div>
+ 
+-    <h2>Hifazat</h2>
++    <h2>حفاظت</h2>
+     <div class="card">
+-        <div class="row">Website HTTPS par chalti hai, har staff member ka alag login hai, galat password ki bar bar koshish par login kuch der ke liye band ho jata hai, aur database ka roz ka backup liya jata hai.</div>
++        <div class="row">ويب سائيٽ HTTPS تي هلي ٿي، هر اسٽاف ميمبر جو الڳ لاگ اِن آهي، غلط پاسورڊ جي ورجائي ڪوشش تي لاگ اِن ڪجهه وقت لاءِ بند ٿي وڃي ٿو، ۽ ڊيٽابيس جو روزانو بيڪ اپ ورتو وڃي ٿو.</div>
+     </div>
+ 
+-    <h2>Ghalti ya shikayat</h2>
++    <h2>غلطي يا شڪايت</h2>
+     <div class="card">
+-        <div class="row">Agar kisi bachay ya staff ka data ghalat ho, ya aap kuch hatwana / theek karwana chahein, to school office mein Head Master se rabta karein. Theek karne ka kaam admin panel se kiya jata hai.</div>
++        <div class="row">جيڪڏهن ڪنهن ٻار يا اسٽاف جو ڊيٽا غلط هجي، يا توهان ڪجهه هٽائڻ / درست ڪرائڻ چاهيو ٿا، ته اسڪول آفيس ۾ هيڊ ماستر سان رابطو ڪريو. درست ڪرڻ جو ڪم ايڊمن پينل مان ٿئي ٿو.</div>
+     </div>
+ @endsection
+diff --git a/resources/views/pages/results.blade.php b/resources/views/pages/results.blade.php
+index 6dd0942..dd8c348 100644
+--- a/resources/views/pages/results.blade.php
++++ b/resources/views/pages/results.blade.php
+@@ -48,7 +48,7 @@
+     @if ($student)
+         <div class="lk-card">
+             <h2 style="margin-top:0">{{ $student->name }}</h2>
+-            <p>Walid: {{ $student->father_name }} &middot; Class: {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; GR: {{ $student->gr_number }}</p>
++            <p>پيءُ: {{ $student->father_name }} &middot; Class: {{ $student->class }}{{ $student->section ? '-'.$student->section : '' }} &middot; GR: {{ $student->gr_number }}</p>
+         </div>
+     @endif
+ 
+diff --git a/resources/views/pages/staff.blade.php b/resources/views/pages/staff.blade.php
+index b247aef..5d14677 100644
+--- a/resources/views/pages/staff.blade.php
++++ b/resources/views/pages/staff.blade.php
+@@ -3,7 +3,7 @@
+ @section('title', 'Our Staff')
+ 
+ @section('content')
+-    <h1>Hamara Staff ({{ count($teachers) }})</h1>
++    <h1>اسان جو اسٽاف ({{ count($teachers) }})</h1>
+     <p class="sd sd-note">اسان جا تجربيڪار استاد.</p>
+     <div class="grid">
+         @foreach ($teachers as $t)
+diff --git a/resources/views/pages/syllabus.blade.php b/resources/views/pages/syllabus.blade.php
+index c8792b5..948dabe 100644
+--- a/resources/views/pages/syllabus.blade.php
++++ b/resources/views/pages/syllabus.blade.php
+@@ -16,7 +16,7 @@
+         @endforeach
+     </p>
+     <p style="text-align:center">
+-        <a href="{{ route('public.syllabus', ['class' => $class], false) }}" style="margin:0 6px;{{ $term === null ? 'font-weight:bold' : '' }}">Sab</a>
++        <a href="{{ route('public.syllabus', ['class' => $class], false) }}" style="margin:0 6px;{{ $term === null ? 'font-weight:bold' : '' }}">سڀ</a>
+         @foreach ($terms as $t)
+             <a href="{{ route('public.syllabus', ['class' => $class, 'term' => $t], false) }}" style="margin:0 6px;{{ $term === $t ? 'font-weight:bold' : '' }}">{{ $t }}</a>
+         @endforeach
+@@ -28,6 +28,6 @@
+             <div dir="auto" style="white-space:pre-line;line-height:1.7">{{ $i->content }}</div>
+         </div>
+     @empty
+-        <div class="lk-card">Class {{ $class }} ka syllabus abhi shamil nahi hua.</div>
++        <div class="lk-card">ڪلاس {{ $class }} جو سليبس اڃا شامل نه ٿيو آهي.</div>
+     @endforelse
+ @endsection
+diff --git a/resources/views/pages/toppers.blade.php b/resources/views/pages/toppers.blade.php
+index d36dbd4..c899c27 100644
+--- a/resources/views/pages/toppers.blade.php
++++ b/resources/views/pages/toppers.blade.php
+@@ -21,7 +21,7 @@
+                 </div>
+             </div>
+         @empty
+-            <div class="lk-card">Is class ka annual result abhi publish nahi hua.</div>
++            <div class="lk-card">هن ڪلاس جو سالياني نتيجو اڃا شايع نه ٿيو آهي.</div>
+         @endforelse
+     @endforeach
+ @endsection
+diff --git a/resources/views/pages/word-of-the-day.blade.php b/resources/views/pages/word-of-the-day.blade.php
+index b49a467..95d7c00 100644
+--- a/resources/views/pages/word-of-the-day.blade.php
++++ b/resources/views/pages/word-of-the-day.blade.php
+@@ -3,7 +3,7 @@
+ @section('title', 'Word of the Day')
+ 
+ @section('content')
+-    @include('pages._hero', ['pill' => 'Word of the Day — Roz ek naya lafz'])
++    @include('pages._hero', ['pill' => 'Word of the Day — روز هڪ نئون لفظ'])
+     <style>
+         .wd { max-width: 640px; margin: 0 auto 40px; }
+         .wd-card { background: linear-gradient(160deg,#0B7A5B,#063F31); color: #fff; border-radius: 20px; padding: 22px; text-align: center; box-shadow: 0 10px 28px rgba(6,54,50,.28); }
+@@ -36,18 +36,18 @@
+         </div>
+ 
+         <div class="wd-box">
+-            <h3>Aaj ke kaam (poora din)</h3>
++            <h3>اڄ جا ڪم (سڄو ڏينهن)</h3>
+             <p class="sd sd-note" style="margin:0 0 6px">اڄ جو لفظ ڏينهن ۾ ڪيترائي ڀيرا استعمال ڪريو.</p>
+-            <label class="wd-task"><input type="checkbox" data-t="0"> <span>Subah: lafz 3 baar bol kar parhen aur meaning yaad karen.</span></label>
+-            <label class="wd-task"><input type="checkbox" data-t="1"> <span>Class mein: copy mein is lafz ka ek sentence likhen.</span></label>
+-            <label class="wd-task"><input type="checkbox" data-t="2"> <span>Break mein: dost ko apna sentence suna kar is lafz ko bol-chaal mein istemal karen.</span></label>
+-            <label class="wd-task"><input type="checkbox" data-t="3"> <span>Ghar par: walidain ko lafz ka matlab batayen.</span></label>
+-            <label class="wd-task"><input type="checkbox" data-t="4"> <span>Raat ko: aaj ke apne sentences copy mein saaf likhen.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="0"> <span>صبح جو: لفظ 3 ڀيرا ڳالهائي پڙهو ۽ معنيٰ ياد ڪريو.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="1"> <span>ڪلاس ۾: ڪاپي ۾ هن لفظ جو هڪ جملو لکو.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="2"> <span>بريڪ ۾: دوست کي پنهنجو جملو ٻڌائي هي لفظ ڳالهه ٻولهه ۾ استعمال ڪريو.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="3"> <span>گهر تي: والدين کي لفظ جو مطلب ٻڌايو.</span></label>
++            <label class="wd-task"><input type="checkbox" data-t="4"> <span>رات جو: اڄ جا پنهنجا جملا ڪاپي ۾ صاف لکو.</span></label>
+             <div class="wd-bar"><i id="wdBar"></i></div><small id="wdProg"></small>
+         </div>
+ 
+         <div class="wd-box">
+-            <h3>1. Apna sentence banayen</h3>
++            <h3>1. پنهنجو جملو ٺاهيو</h3>
+             <input type="text" id="wdSent" maxlength="200" placeholder="Is lafz ke saath apna sentence likhen (kam az kam 5 alfaz)">
+             <button type="button" class="go" id="wdAdd">Check &amp; Save</button>
+             <div id="wdMsg" style="margin-top:6px"></div>
+@@ -63,7 +63,7 @@
+ 
+         <div class="wd-box">
+             <h3>3. Same meaning wala lafz (Synonym)</h3>
+-            <div>Is lafz ke barabar matlab: <b>{{ $w['word'] }}</b></div>
++            <div>هن لفظ جي برابر مطلب: <b>{{ $w['word'] }}</b></div>
+             <div class="wd-opts" id="wdSynOpts"></div>
+         </div>
+         <p><a href="{{ route('public.kids-corner', [], false) }}">&larr; Kids Corner</a></p>
+@@ -109,12 +109,12 @@
+         }
+         document.getElementById('wdAdd').onclick = function () {
+             var inp = document.getElementById('wdSent'), s = inp.value.trim(), m = document.getElementById('wdMsg');
+-            if (s.split(/\s+/).length < 5) { m.innerHTML = '<span class="wd-bad">Sentence thora bara likhen (kam az kam 5 alfaz).</span>'; return; }
+-            if (!usesWord(s)) { m.innerHTML = '<span class="wd-bad">Sentence mein lafz "' + esc(W.word) + '" istemal karen.</span>'; return; }
+-            if (!/^[A-Z]/.test(s) || !/[.!?]$/.test(s)) { m.innerHTML = '<span class="wd-bad">Capital letter se shuru karen aur full stop (.) ya ? ! par khatam karen.</span>'; return; }
+-            if (data.s.indexOf(s) >= 0) { m.innerHTML = '<span class="wd-bad">Ye sentence pehle likh chuke hain. Naya likhen.</span>'; return; }
++            if (s.split(/\s+/).length < 5) { m.innerHTML = '<span class="wd-bad">جملو ٿورو ڊگهو لکو (گهٽ ۾ گهٽ 5 لفظ).</span>'; return; }
++            if (!usesWord(s)) { m.innerHTML = '<span class="wd-bad">جملي ۾ لفظ "' + esc(W.word) + '" استعمال ڪريو.</span>'; return; }
++            if (!/^[A-Z]/.test(s) || !/[.!?]$/.test(s)) { m.innerHTML = '<span class="wd-bad">ڪيپيٽل اکر سان شروع ڪريو ۽ فل اسٽاپ (.) يا ? ! تي ختم ڪريو.</span>'; return; }
++            if (data.s.indexOf(s) >= 0) { m.innerHTML = '<span class="wd-bad">هي جملو اڳ ۾ لکي چڪا آهيو. نئون لکو.</span>'; return; }
+             data.s.push(s); save(data); bumpStreak(); inp.value = '';
+-            m.innerHTML = '<span class="wd-ok">Bohat khoob! Sentence #' + data.s.length + ' mukammal. Ab doosra likhen.</span>'; paintSent();
++            m.innerHTML = '<span class="wd-ok">تمام سٺو! جملو #' + data.s.length + ' مڪمل. هاڻي ٻيو لکو.</span>'; paintSent();
+         };
+ 
+         // fill in the blank
+diff --git a/tests/Feature/AdminExtrasTest.php b/tests/Feature/AdminExtrasTest.php
+index 461fc92..2f00d1e 100644
+--- a/tests/Feature/AdminExtrasTest.php
++++ b/tests/Feature/AdminExtrasTest.php
+@@ -70,7 +70,7 @@ class AdminExtrasTest extends TestCase
+         $this->get('/admin/students')->assertOk()->assertSee('conic-gradient', false)->assertSee('Passed out');
+         auth()->logout();
+         $this->get('/alumni?year=2024-2025')->assertOk()->assertSee('Old Boy')->assertDontSee('Older Boy');
+-        $this->get('/alumni')->assertOk()->assertSee('Sab sessions');
++        $this->get('/alumni')->assertOk()->assertSee('سڀ سيشن');
+     }
+ 
+     public function test_session_fix_moves_results_to_last_session_and_previous_class(): void
+diff --git a/tests/Feature/ComplaintTest.php b/tests/Feature/ComplaintTest.php
+index 7a216d4..db54424 100644
+--- a/tests/Feature/ComplaintTest.php
++++ b/tests/Feature/ComplaintTest.php
+@@ -44,7 +44,7 @@ class ComplaintTest extends TestCase
+         $r->assertRedirect('/complaints/track?code='.$c->code);
+ 
+         $this->get('/complaints/track?code='.$c->code)->assertOk()
+-            ->assertSee($c->code)->assertSee('Naya')->assertSee('Shukriya');
++            ->assertSee($c->code)->assertSee('Naya')->assertSee('مهرباني');
+     }
+ 
+     public function test_validation_and_honeypot(): void
+@@ -65,7 +65,7 @@ class ComplaintTest extends TestCase
+         $r = $this->get('/complaints/track?code='.strtolower($c->code));
+         $r->assertOk()->assertSee('Washroom ki safai')->assertDontSee('Ali Khan')->assertDontSee('03001234567');
+ 
+-        $this->get('/complaints/track?code=GB-ZZZZZZ')->assertOk()->assertSee('Ye code nahi mila');
++        $this->get('/complaints/track?code=GB-ZZZZZZ')->assertOk()->assertSee('هي ڪوڊ نه مليو');
+     }
+ 
+     public function test_admin_updates_status_and_reply_shown_publicly_but_not_note(): void
+diff --git a/tests/Feature/DateSheetVisibilityTest.php b/tests/Feature/DateSheetVisibilityTest.php
+index b2037f4..769246e 100644
+--- a/tests/Feature/DateSheetVisibilityTest.php
++++ b/tests/Feature/DateSheetVisibilityTest.php
+@@ -50,10 +50,10 @@ class DateSheetVisibilityTest extends TestCase
+     public function test_home_shows_upcoming_papers_only_when_published(): void
+     {
+         $s = $this->sheet(false);
+-        $this->get('/')->assertOk()->assertDontSee('Mathematics-VII')->assertDontSee('Aane wale papers');
++        $this->get('/')->assertOk()->assertDontSee('Mathematics-VII')->assertDontSee('ايندڙ پيپر');
+ 
+         $s->update(['published' => true]);
+-        $this->get('/')->assertOk()->assertSee('Aane wale papers')->assertSee('Mathematics-VII')->assertSee('Science-VIII')
++        $this->get('/')->assertOk()->assertSee('ايندڙ پيپر')->assertSee('Mathematics-VII')->assertSee('Science-VIII')
+             ->assertDontSee('Old-Paper-VII');
+     }
+ 
+diff --git a/tests/Feature/DictionaryTest.php b/tests/Feature/DictionaryTest.php
+index e2b07bd..bd4c37a 100644
+--- a/tests/Feature/DictionaryTest.php
++++ b/tests/Feature/DictionaryTest.php
+@@ -22,7 +22,7 @@ class DictionaryTest extends TestCase
+         $this->get('/dictionary?q=Abandon')->assertOk()->assertSee('Abandon')->assertSee('ترک کرنا');     // vocabulary list, Urdu only
+         $this->get('/dictionary?letter=Z')->assertOk()->assertSee('Zero')->assertDontSee('Mother');           // A-Z browsing
+         $this->get('/dictionary?q=zzzzzz')->assertOk()->assertSee('translate.google.com');
+-        $this->get('/dictionary?q=zzzzzz')->assertOk()->assertSee('Koi lafz nahi mila');
++        $this->get('/dictionary?q=zzzzzz')->assertOk()->assertSee('ڪو لفظ نه مليو');
+     }
+ 
+     public function test_admin_can_add_edit_import_and_delete(): void
+diff --git a/tests/Feature/GenderAwardsWordTest.php b/tests/Feature/GenderAwardsWordTest.php
+index 92876d5..88abeb0 100644
+--- a/tests/Feature/GenderAwardsWordTest.php
++++ b/tests/Feature/GenderAwardsWordTest.php
+@@ -148,7 +148,7 @@ class GenderAwardsWordTest extends TestCase
+             $this->assertNotSame('', $w['urdu']);
+             $this->assertMatchesRegularExpression('/'.preg_quote(substr($w['word'], 0, max(3, strlen($w['word']) - 2)), '/').'/i', $w['example'], $w['word']);
+         }
+-        $this->get('/word-of-the-day')->assertOk()->assertSee($a['word'])->assertSee($a['meaning'])->assertSee('Apna sentence banayen');
++        $this->get('/word-of-the-day')->assertOk()->assertSee($a['word'])->assertSee($a['meaning'])->assertSee('پنهنجو جملو ٺاهيو');
+         $this->get('/')->assertOk()->assertSee('WORD OF THE DAY', false)->assertSee($a['word']);
+         $this->get('/kids-corner')->assertOk()->assertSee('Word of the Day');
+     }
+diff --git a/tests/Feature/NoticeBoardTest.php b/tests/Feature/NoticeBoardTest.php
+index 0031055..89204fa 100644
+--- a/tests/Feature/NoticeBoardTest.php
++++ b/tests/Feature/NoticeBoardTest.php
+@@ -37,7 +37,7 @@ class NoticeBoardTest extends TestCase
+         $this->assertStringContainsString('Old finished notice', $html);
+         $this->assertLessThan(strpos($html, 'Normal active notice'), strpos($html, 'Pinned important notice'));
+         $this->assertLessThan(strpos($html, 'Old finished notice'), strpos($html, 'Purane notices'));
+-        $this->assertStringContainsString('Zaroori notices', $html);
++        $this->assertStringContainsString('ضروري نوٽيس', $html);
+     }
+ 
+     public function test_home_ticker_shows_only_active_notices_pinned_first(): void
+diff --git a/tests/Feature/ParentPortalTest.php b/tests/Feature/ParentPortalTest.php
+index e99fadf..3e7b4e7 100644
+--- a/tests/Feature/ParentPortalTest.php
++++ b/tests/Feature/ParentPortalTest.php
+@@ -30,7 +30,7 @@ class ParentPortalTest extends TestCase
+         Homework::create(['id' => 'h2', 'date' => now()->subDays(10)->toDateString(), 'text' => 'Old work', 'subject' => 'math', 'class_name' => 'VII', 'status' => 'published']);
+ 
+         $this->post('/parent-lookup', ['gr_number' => '55', 'dob' => '2012-01-02'])->assertOk()
+-            ->assertSee('50%')->assertSee('1 / 2 din')->assertSee("Today's Homework", false)->assertSee('Do exercise 1')->assertSee('Old work')
++            ->assertSee('50%')->assertSee('1 / 2 ڏينهن')->assertSee("Today's Homework", false)->assertSee('Do exercise 1')->assertSee('Old work')
+             ->assertSee('Previous Homework')->assertSee('Leave / Absence Application');
+     }
+ 
