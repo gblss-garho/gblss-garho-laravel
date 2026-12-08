@@ -1,0 +1,1298 @@
+[
+{
+"en": "Accident",
+"ur": "حادثہ",
+"sd": "حادثو",
+"cat": "Common Words"
+},
+{
+"en": "Address",
+"ur": "پتہ",
+"sd": "پتو",
+"cat": "Common Words"
+},
+{
+"en": "Age",
+"ur": "عمر",
+"sd": "عمر",
+"cat": "Common Words"
+},
+{
+"en": "Agriculture",
+"ur": "زراعت",
+"sd": "زراعت",
+"cat": "Common Words"
+},
+{
+"en": "Aim",
+"ur": "مقصد",
+"sd": "مقصد",
+"cat": "Common Words"
+},
+{
+"en": "Alone",
+"ur": "اکیلا",
+"sd": "اڪيلو",
+"cat": "Adjectives"
+},
+{
+"en": "Angel",
+"ur": "فرشتہ",
+"sd": "ملائڪ",
+"cat": "Common Words"
+},
+{
+"en": "Arrow",
+"ur": "تیر",
+"sd": "تير",
+"cat": "Common Words"
+},
+{
+"en": "Art",
+"ur": "فن",
+"sd": "فن",
+"cat": "Common Words"
+},
+{
+"en": "Ash",
+"ur": "راکھ",
+"sd": "رک",
+"cat": "Common Words"
+},
+{
+"en": "Axe",
+"ur": "کلہاڑی",
+"sd": "ڪهاڙي",
+"cat": "Common Words"
+},
+{
+"en": "Baby",
+"ur": "بچہ",
+"sd": "ٻار",
+"cat": "Family"
+},
+{
+"en": "Child",
+"ur": "بچہ",
+"sd": "ٻار",
+"cat": "Family"
+},
+{
+"en": "Boy",
+"ur": "لڑکا",
+"sd": "ڇوڪرو",
+"cat": "Family"
+},
+{
+"en": "Girl",
+"ur": "لڑکی",
+"sd": "ڇوڪري",
+"cat": "Family"
+},
+{
+"en": "Man",
+"ur": "آدمی",
+"sd": "ماڻهو",
+"cat": "Family"
+},
+{
+"en": "Woman",
+"ur": "عورت",
+"sd": "عورت",
+"cat": "Family"
+},
+{
+"en": "Bank",
+"ur": "بینک",
+"sd": "بئنڪ",
+"cat": "Common Words"
+},
+{
+"en": "Basket",
+"ur": "ٹوکری",
+"sd": "ٽوڪري",
+"cat": "Home"
+},
+{
+"en": "Beard",
+"ur": "داڑھی",
+"sd": "ڏاڙهي",
+"cat": "Body"
+},
+{
+"en": "Beginning",
+"ur": "آغاز",
+"sd": "شروعات",
+"cat": "Common Words"
+},
+{
+"en": "Belt",
+"ur": "پٹہ",
+"sd": "پٽو",
+"cat": "Common Words"
+},
+{
+"en": "Birth",
+"ur": "پیدائش",
+"sd": "ڄم",
+"cat": "Common Words"
+},
+{
+"en": "Border",
+"ur": "سرحد",
+"sd": "سرحد",
+"cat": "Geography"
+},
+{
+"en": "Bottle",
+"ur": "بوتل",
+"sd": "بوتل",
+"cat": "Home"
+},
+{
+"en": "Bowl",
+"ur": "کٹورا",
+"sd": "ڪٽورو",
+"cat": "Home"
+},
+{
+"en": "Box",
+"ur": "ڈبہ",
+"sd": "دٻو",
+"cat": "Home"
+},
+{
+"en": "Brush",
+"ur": "برش",
+"sd": "برش",
+"cat": "Home"
+},
+{
+"en": "Burn",
+"ur": "جلنا",
+"sd": "سڙڻ",
+"cat": "Verbs"
+},
+{
+"en": "Business",
+"ur": "کاروبار",
+"sd": "ڪاروبار",
+"cat": "Common Words"
+},
+{
+"en": "Candle",
+"ur": "موم بتی",
+"sd": "ميڻ بتي",
+"cat": "Home"
+},
+{
+"en": "Cap",
+"ur": "ٹوپی",
+"sd": "ٽوپي",
+"cat": "Common Words"
+},
+{
+"en": "Care",
+"ur": "خیال",
+"sd": "خيال",
+"cat": "Common Words"
+},
+{
+"en": "Cave",
+"ur": "غار",
+"sd": "غار",
+"cat": "Nature & Science"
+},
+{
+"en": "Chain",
+"ur": "زنجیر",
+"sd": "زنجير",
+"cat": "Common Words"
+},
+{
+"en": "Chance",
+"ur": "موقع",
+"sd": "موقعو",
+"cat": "Common Words"
+},
+{
+"en": "Change",
+"ur": "تبدیلی",
+"sd": "تبديلي",
+"cat": "Common Words"
+},
+{
+"en": "Cheek",
+"ur": "گال",
+"sd": "ڳل",
+"cat": "Body"
+},
+{
+"en": "Chest",
+"ur": "سینہ",
+"sd": "ڇاتي",
+"cat": "Body"
+},
+{
+"en": "Cloth",
+"ur": "کپڑا",
+"sd": "ڪپڙو",
+"cat": "Common Words"
+},
+{
+"en": "Coat",
+"ur": "کوٹ",
+"sd": "ڪوٽ",
+"cat": "Common Words"
+},
+{
+"en": "Coin",
+"ur": "سکہ",
+"sd": "سکو",
+"cat": "Common Words"
+},
+{
+"en": "Comb",
+"ur": "کنگھی",
+"sd": "ڪنگهي",
+"cat": "Common Words"
+},
+{
+"en": "Copy",
+"ur": "نقل",
+"sd": "نقل",
+"cat": "Common Words"
+},
+{
+"en": "Cotton",
+"ur": "کپاس",
+"sd": "ڪپهه",
+"cat": "Common Words"
+},
+{
+"en": "Courage",
+"ur": "ہمت",
+"sd": "همت",
+"cat": "Common Words"
+},
+{
+"en": "Crowd",
+"ur": "بھیڑ",
+"sd": "ميڙ",
+"cat": "Common Words"
+},
+{
+"en": "Crop",
+"ur": "فصل",
+"sd": "فصل",
+"cat": "Nature & Science"
+},
+{
+"en": "Danger",
+"ur": "خطرہ",
+"sd": "خطرو",
+"cat": "Common Words"
+},
+{
+"en": "Date (fruit)",
+"ur": "کھجور",
+"sd": "کجور",
+"cat": "Fruits"
+},
+{
+"en": "Death",
+"ur": "موت",
+"sd": "موت",
+"cat": "Common Words"
+},
+{
+"en": "Debt",
+"ur": "قرض",
+"sd": "قرض",
+"cat": "Common Words"
+},
+{
+"en": "Decision",
+"ur": "فیصلہ",
+"sd": "فيصلو",
+"cat": "Common Words"
+},
+{
+"en": "Diamond",
+"ur": "ہیرا",
+"sd": "هيرو",
+"cat": "Common Words"
+},
+{
+"en": "Dirt",
+"ur": "گندگی",
+"sd": "گندگي",
+"cat": "Common Words"
+},
+{
+"en": "Disease",
+"ur": "بیماری",
+"sd": "بيماري",
+"cat": "Common Words"
+},
+{
+"en": "Distance",
+"ur": "فاصلہ",
+"sd": "فاصلو",
+"cat": "Common Words"
+},
+{
+"en": "Duty",
+"ur": "فرض",
+"sd": "فرض",
+"cat": "Common Words"
+},
+{
+"en": "Edge",
+"ur": "کنارہ",
+"sd": "ڪنارو",
+"cat": "Common Words"
+},
+{
+"en": "Education",
+"ur": "تعلیم",
+"sd": "تعليم",
+"cat": "School"
+},
+{
+"en": "Enemy",
+"ur": "دشمن",
+"sd": "دشمن",
+"cat": "Common Words"
+},
+{
+"en": "Example",
+"ur": "مثال",
+"sd": "مثال",
+"cat": "School"
+},
+{
+"en": "Eyebrow",
+"ur": "بھنویں",
+"sd": "ڀرون",
+"cat": "Body"
+},
+{
+"en": "Fear",
+"ur": "ڈر",
+"sd": "ڏپ",
+"cat": "Emotions"
+},
+{
+"en": "Feather",
+"ur": "پر",
+"sd": "پر",
+"cat": "Nature & Science"
+},
+{
+"en": "Feast",
+"ur": "دعوت",
+"sd": "دعوت",
+"cat": "Food"
+},
+{
+"en": "Floor",
+"ur": "فرش",
+"sd": "فرش",
+"cat": "Home"
+},
+{
+"en": "Friendship",
+"ur": "دوستی",
+"sd": "دوستي",
+"cat": "Common Words"
+},
+{
+"en": "Fruit",
+"ur": "پھل",
+"sd": "ميوو",
+"cat": "Fruits"
+},
+{
+"en": "Future",
+"ur": "مستقبل",
+"sd": "مستقبل",
+"cat": "Time"
+},
+{
+"en": "Gold",
+"ur": "سونا",
+"sd": "سون",
+"cat": "Common Words"
+},
+{
+"en": "Silver",
+"ur": "چاندی",
+"sd": "چاندي",
+"cat": "Common Words"
+},
+{
+"en": "Iron",
+"ur": "لوہا",
+"sd": "لوهه",
+"cat": "Common Words"
+},
+{
+"en": "Copper",
+"ur": "تانبا",
+"sd": "ٽامو",
+"cat": "Common Words"
+},
+{
+"en": "Grass",
+"ur": "گھاس",
+"sd": "گاهه",
+"cat": "Nature & Science"
+},
+{
+"en": "Ground",
+"ur": "زمین",
+"sd": "زمين",
+"cat": "Nature & Science"
+},
+{
+"en": "Guest",
+"ur": "مہمان",
+"sd": "مهمان",
+"cat": "Family"
+},
+{
+"en": "Habit",
+"ur": "عادت",
+"sd": "عادت",
+"cat": "Common Words"
+},
+{
+"en": "Hill",
+"ur": "ٹیلا",
+"sd": "ٽڪري",
+"cat": "Geography"
+},
+{
+"en": "History",
+"ur": "تاریخ",
+"sd": "تاريخ",
+"cat": "School"
+},
+{
+"en": "Hope",
+"ur": "امید",
+"sd": "اميد",
+"cat": "Emotions"
+},
+{
+"en": "Horn",
+"ur": "سینگ",
+"sd": "سڱ",
+"cat": "Animals"
+},
+{
+"en": "Hunger",
+"ur": "بھوک",
+"sd": "بک",
+"cat": "Common Words"
+},
+{
+"en": "Idea",
+"ur": "سوچ",
+"sd": "سوچ",
+"cat": "Common Words"
+},
+{
+"en": "Job",
+"ur": "نوکری",
+"sd": "نوڪري",
+"cat": "Occupations"
+},
+{
+"en": "Joy",
+"ur": "خوشی",
+"sd": "خوشي",
+"cat": "Emotions"
+},
+{
+"en": "Justice",
+"ur": "انصاف",
+"sd": "انصاف",
+"cat": "Common Words"
+},
+{
+"en": "King",
+"ur": "بادشاہ",
+"sd": "بادشاهه",
+"cat": "Occupations"
+},
+{
+"en": "Queen",
+"ur": "ملکہ",
+"sd": "راڻي",
+"cat": "Occupations"
+},
+{
+"en": "Knowledge",
+"ur": "علم",
+"sd": "علم",
+"cat": "School"
+},
+{
+"en": "Ladder",
+"ur": "سیڑھی",
+"sd": "ڏاڪڻ",
+"cat": "Home"
+},
+{
+"en": "Leaf",
+"ur": "پتا",
+"sd": "پن",
+"cat": "Nature & Science"
+},
+{
+"en": "Letter",
+"ur": "خط",
+"sd": "خط",
+"cat": "School"
+},
+{
+"en": "Life",
+"ur": "زندگی",
+"sd": "زندگي",
+"cat": "Common Words"
+},
+{
+"en": "Lock",
+"ur": "تالا",
+"sd": "تالو",
+"cat": "Home"
+},
+{
+"en": "Luck",
+"ur": "قسمت",
+"sd": "نصيب",
+"cat": "Common Words"
+},
+{
+"en": "Meaning",
+"ur": "مطلب",
+"sd": "مطلب",
+"cat": "School"
+},
+{
+"en": "Meeting",
+"ur": "ملاقات",
+"sd": "ملاقات",
+"cat": "Common Words"
+},
+{
+"en": "Memory",
+"ur": "یاد",
+"sd": "ياد",
+"cat": "Common Words"
+},
+{
+"en": "Message",
+"ur": "پیغام",
+"sd": "پيغام",
+"cat": "Common Words"
+},
+{
+"en": "Mind",
+"ur": "دماغ",
+"sd": "دماغ",
+"cat": "Body"
+},
+{
+"en": "Mistake",
+"ur": "غلطی",
+"sd": "غلطي",
+"cat": "Common Words"
+},
+{
+"en": "Moment",
+"ur": "لمحہ",
+"sd": "پل",
+"cat": "Time"
+},
+{
+"en": "Neighbour",
+"ur": "پڑوسی",
+"sd": "پاڙيسري",
+"cat": "Family"
+},
+{
+"en": "Nest",
+"ur": "گھونسلا",
+"sd": "آکيرو",
+"cat": "Animals"
+},
+{
+"en": "News",
+"ur": "خبر",
+"sd": "خبر",
+"cat": "Common Words"
+},
+{
+"en": "Noise",
+"ur": "شور",
+"sd": "شور",
+"cat": "Common Words"
+},
+{
+"en": "Opinion",
+"ur": "رائے",
+"sd": "راءِ",
+"cat": "Common Words"
+},
+{
+"en": "Order",
+"ur": "حکم",
+"sd": "حڪم",
+"cat": "Common Words"
+},
+{
+"en": "Part",
+"ur": "حصہ",
+"sd": "حصو",
+"cat": "Common Words"
+},
+{
+"en": "Path",
+"ur": "راستہ",
+"sd": "پنڌ",
+"cat": "Common Words"
+},
+{
+"en": "Pearl",
+"ur": "موتی",
+"sd": "موتي",
+"cat": "Common Words"
+},
+{
+"en": "Place",
+"ur": "جگہ",
+"sd": "جاءِ",
+"cat": "Places"
+},
+{
+"en": "Plan",
+"ur": "منصوبہ",
+"sd": "منصوبو",
+"cat": "Common Words"
+},
+{
+"en": "Plant",
+"ur": "پودا",
+"sd": "ٻوٽو",
+"cat": "Nature & Science"
+},
+{
+"en": "Poem",
+"ur": "نظم",
+"sd": "نظم",
+"cat": "School"
+},
+{
+"en": "Poison",
+"ur": "زہر",
+"sd": "زهر",
+"cat": "Common Words"
+},
+{
+"en": "Power",
+"ur": "طاقت",
+"sd": "طاقت",
+"cat": "Common Words"
+},
+{
+"en": "Problem",
+"ur": "مسئلہ",
+"sd": "مسئلو",
+"cat": "Common Words"
+},
+{
+"en": "Promise",
+"ur": "وعدہ",
+"sd": "واعدو",
+"cat": "Common Words"
+},
+{
+"en": "Reason",
+"ur": "وجہ",
+"sd": "سبب",
+"cat": "Common Words"
+},
+{
+"en": "Respect",
+"ur": "عزت",
+"sd": "عزت",
+"cat": "Common Words"
+},
+{
+"en": "Rope",
+"ur": "رسی",
+"sd": "رسي",
+"cat": "Home"
+},
+{
+"en": "Rule",
+"ur": "اصول",
+"sd": "اصول",
+"cat": "Common Words"
+},
+{
+"en": "Seed",
+"ur": "بیج",
+"sd": "ٻج",
+"cat": "Nature & Science"
+},
+{
+"en": "Shirt",
+"ur": "قمیض",
+"sd": "قميص",
+"cat": "Common Words"
+},
+{
+"en": "Shoe",
+"ur": "جوتا",
+"sd": "جُتي",
+"cat": "Common Words"
+},
+{
+"en": "Silence",
+"ur": "خاموشی",
+"sd": "خاموشي",
+"cat": "Common Words"
+},
+{
+"en": "Skill",
+"ur": "ہنر",
+"sd": "هنر",
+"cat": "Common Words"
+},
+{
+"en": "Smoke",
+"ur": "دھواں",
+"sd": "دونهون",
+"cat": "Nature & Science"
+},
+{
+"en": "Society",
+"ur": "معاشرہ",
+"sd": "سماج",
+"cat": "Common Words"
+},
+{
+"en": "Speed",
+"ur": "رفتار",
+"sd": "رفتار",
+"cat": "Common Words"
+},
+{
+"en": "Success",
+"ur": "کامیابی",
+"sd": "ڪاميابي",
+"cat": "Common Words"
+},
+{
+"en": "Tail",
+"ur": "دم",
+"sd": "پڇ",
+"cat": "Animals"
+},
+{
+"en": "Taste",
+"ur": "ذائقہ",
+"sd": "ذائقو",
+"cat": "Food"
+},
+{
+"en": "Thief",
+"ur": "چور",
+"sd": "چور",
+"cat": "Common Words"
+},
+{
+"en": "Thing",
+"ur": "چیز",
+"sd": "شيءِ",
+"cat": "Common Words"
+},
+{
+"en": "Thread",
+"ur": "دھاگہ",
+"sd": "ڌاڳو",
+"cat": "Common Words"
+},
+{
+"en": "Tool",
+"ur": "اوزار",
+"sd": "اوزار",
+"cat": "Common Words"
+},
+{
+"en": "Tradition",
+"ur": "روایت",
+"sd": "روايت",
+"cat": "Common Words"
+},
+{
+"en": "Trouble",
+"ur": "مصیبت",
+"sd": "مصيبت",
+"cat": "Common Words"
+},
+{
+"en": "Trust",
+"ur": "بھروسہ",
+"sd": "ڀروسو",
+"cat": "Common Words"
+},
+{
+"en": "Voice",
+"ur": "آواز",
+"sd": "آواز",
+"cat": "Common Words"
+},
+{
+"en": "Wealth",
+"ur": "دولت",
+"sd": "دولت",
+"cat": "Common Words"
+},
+{
+"en": "Weather",
+"ur": "موسم",
+"sd": "موسم",
+"cat": "Nature & Science"
+},
+{
+"en": "Wish",
+"ur": "خواہش",
+"sd": "خواهش",
+"cat": "Common Words"
+},
+{
+"en": "Wood",
+"ur": "لکڑی",
+"sd": "ڪاٺ",
+"cat": "Nature & Science"
+},
+{
+"en": "Worry",
+"ur": "فکر",
+"sd": "ڳڻتي",
+"cat": "Common Words"
+},
+{
+"en": "Zero",
+"ur": "صفر",
+"sd": "صفر",
+"cat": "Numbers"
+},
+{
+"en": "Thirty",
+"ur": "تیس",
+"sd": "ٽيهه",
+"cat": "Numbers"
+},
+{
+"en": "Forty",
+"ur": "چالیس",
+"sd": "چاليهه",
+"cat": "Numbers"
+},
+{
+"en": "Fifty",
+"ur": "پچاس",
+"sd": "پنجاهه",
+"cat": "Numbers"
+},
+{
+"en": "Hundred",
+"ur": "سو",
+"sd": "سؤ",
+"cat": "Numbers"
+},
+{
+"en": "Thousand",
+"ur": "ہزار",
+"sd": "هزار",
+"cat": "Numbers"
+},
+{
+"en": "First",
+"ur": "پہلا",
+"sd": "پهريون",
+"cat": "Numbers"
+},
+{
+"en": "Last",
+"ur": "آخری",
+"sd": "آخري",
+"cat": "Numbers"
+},
+{
+"en": "Pull",
+"ur": "کھینچنا",
+"sd": "ڇڪڻ",
+"cat": "Verbs"
+},
+{
+"en": "Push",
+"ur": "دھکیلنا",
+"sd": "ڌڪڻ",
+"cat": "Verbs"
+},
+{
+"en": "Break",
+"ur": "توڑنا",
+"sd": "ڀڃڻ",
+"cat": "Verbs"
+},
+{
+"en": "Build",
+"ur": "بنانا",
+"sd": "ٺاهڻ",
+"cat": "Verbs"
+},
+{
+"en": "Carry",
+"ur": "اٹھانا",
+"sd": "کڻڻ",
+"cat": "Verbs"
+},
+{
+"en": "Catch",
+"ur": "پکڑنا",
+"sd": "پڪڙڻ",
+"cat": "Verbs"
+},
+{
+"en": "Choose",
+"ur": "چننا",
+"sd": "چونڊڻ",
+"cat": "Verbs"
+},
+{
+"en": "Cut",
+"ur": "کاٹنا",
+"sd": "ڪاٽڻ",
+"cat": "Verbs"
+},
+{
+"en": "Dance",
+"ur": "ناچنا",
+"sd": "نچڻ",
+"cat": "Verbs"
+},
+{
+"en": "Die",
+"ur": "مرنا",
+"sd": "مرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Dig",
+"ur": "کھودنا",
+"sd": "کوٽڻ",
+"cat": "Verbs"
+},
+{
+"en": "Enter",
+"ur": "داخل ہونا",
+"sd": "داخل ٿيڻ",
+"cat": "Verbs"
+},
+{
+"en": "Fight",
+"ur": "لڑنا",
+"sd": "وڙهڻ",
+"cat": "Verbs"
+},
+{
+"en": "Find",
+"ur": "ڈھونڈنا",
+"sd": "ڳولڻ",
+"cat": "Verbs"
+},
+{
+"en": "Forget",
+"ur": "بھولنا",
+"sd": "وسارڻ",
+"cat": "Verbs"
+},
+{
+"en": "Hide",
+"ur": "چھپنا",
+"sd": "لڪڻ",
+"cat": "Verbs"
+},
+{
+"en": "Keep",
+"ur": "رکھنا",
+"sd": "رکڻ",
+"cat": "Verbs"
+},
+{
+"en": "Leave",
+"ur": "چھوڑنا",
+"sd": "ڇڏڻ",
+"cat": "Verbs"
+},
+{
+"en": "Lose",
+"ur": "کھونا",
+"sd": "وڃائڻ",
+"cat": "Verbs"
+},
+{
+"en": "Meet",
+"ur": "ملنا",
+"sd": "ملڻ",
+"cat": "Verbs"
+},
+{
+"en": "Pay",
+"ur": "ادا کرنا",
+"sd": "ادا ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Pray",
+"ur": "دعا کرنا",
+"sd": "دعا گهرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Rest",
+"ur": "آرام کرنا",
+"sd": "آرام ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Ride",
+"ur": "سواری کرنا",
+"sd": "سواري ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Rise",
+"ur": "اٹھنا",
+"sd": "اڀرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Say",
+"ur": "کہنا",
+"sd": "چوڻ",
+"cat": "Verbs"
+},
+{
+"en": "Show",
+"ur": "دکھانا",
+"sd": "ڏيکارڻ",
+"cat": "Verbs"
+},
+{
+"en": "Smile",
+"ur": "مسکرانا",
+"sd": "مرڪڻ",
+"cat": "Verbs"
+},
+{
+"en": "Start",
+"ur": "شروع کرنا",
+"sd": "شروع ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Stop",
+"ur": "رکنا",
+"sd": "بيهڻ",
+"cat": "Verbs"
+},
+{
+"en": "Travel",
+"ur": "سفر کرنا",
+"sd": "سفر ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Try",
+"ur": "کوشش کرنا",
+"sd": "ڪوشش ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Turn",
+"ur": "مڑنا",
+"sd": "ڦرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Use",
+"ur": "استعمال کرنا",
+"sd": "استعمال ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Win",
+"ur": "جیتنا",
+"sd": "کٽڻ",
+"cat": "Verbs"
+},
+{
+"en": "Wear",
+"ur": "پہننا",
+"sd": "پائڻ",
+"cat": "Verbs"
+},
+{
+"en": "Busy",
+"ur": "مصروف",
+"sd": "مصروف",
+"cat": "Adjectives"
+},
+{
+"en": "Careful",
+"ur": "محتاط",
+"sd": "محتاط",
+"cat": "Adjectives"
+},
+{
+"en": "Cheap",
+"ur": "سستا",
+"sd": "سستو",
+"cat": "Adjectives"
+},
+{
+"en": "Expensive",
+"ur": "مہنگا",
+"sd": "مهانگو",
+"cat": "Adjectives"
+},
+{
+"en": "Famous",
+"ur": "مشہور",
+"sd": "مشهور",
+"cat": "Adjectives"
+},
+{
+"en": "Free",
+"ur": "آزاد",
+"sd": "آزاد",
+"cat": "Adjectives"
+},
+{
+"en": "Fresh",
+"ur": "تازہ",
+"sd": "تازو",
+"cat": "Adjectives"
+},
+{
+"en": "Healthy",
+"ur": "صحت مند",
+"sd": "صحتمند",
+"cat": "Adjectives"
+},
+{
+"en": "Hungry",
+"ur": "بھوکا",
+"sd": "بکايل",
+"cat": "Adjectives"
+},
+{
+"en": "Thirsty",
+"ur": "پیاسا",
+"sd": "اڃايل",
+"cat": "Adjectives"
+},
+{
+"en": "Important",
+"ur": "اہم",
+"sd": "اهم",
+"cat": "Adjectives"
+},
+{
+"en": "Lazy",
+"ur": "سست",
+"sd": "سست",
+"cat": "Adjectives"
+},
+{
+"en": "Lucky",
+"ur": "خوش قسمت",
+"sd": "خوش نصيب",
+"cat": "Adjectives"
+},
+{
+"en": "Modern",
+"ur": "جدید",
+"sd": "جديد",
+"cat": "Adjectives"
+},
+{
+"en": "Polite",
+"ur": "شائستہ",
+"sd": "شائسته",
+"cat": "Adjectives"
+},
+{
+"en": "Ready",
+"ur": "تیار",
+"sd": "تيار",
+"cat": "Adjectives"
+},
+{
+"en": "Safe",
+"ur": "محفوظ",
+"sd": "محفوظ",
+"cat": "Adjectives"
+},
+{
+"en": "Sick",
+"ur": "بیمار",
+"sd": "بيمار",
+"cat": "Adjectives"
+},
+{
+"en": "Special",
+"ur": "خاص",
+"sd": "خاص",
+"cat": "Adjectives"
+},
+{
+"en": "Tired",
+"ur": "تھکا ہوا",
+"sd": "ٿڪل",
+"cat": "Adjectives"
+},
+{
+"en": "True",
+"ur": "سچا",
+"sd": "سچو",
+"cat": "Adjectives"
+},
+{
+"en": "Useful",
+"ur": "مفید",
+"sd": "مفيد",
+"cat": "Adjectives"
+},
+{
+"en": "Wise",
+"ur": "دانا",
+"sd": "سياڻو",
+"cat": "Adjectives"
+},
+{
+"en": "Raw",
+"ur": "کچا",
+"sd": "ڪچو",
+"cat": "Adjectives"
+}
+]

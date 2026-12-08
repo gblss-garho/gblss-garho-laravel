@@ -228,6 +228,7 @@ Route::get('/contact', [\App\Http\Controllers\PublicContactController::class, 's
 Route::post('/contact', [\App\Http\Controllers\PublicContactController::class, 'store'])->middleware('throttle:5,10')->name('public.contact.store');
 Route::get('/calendar', [\App\Http\Controllers\PublicContactController::class, 'calendar'])->name('public.calendar');
 Route::get('/date-sheet', [\App\Http\Controllers\ExamInfoController::class, 'dateSheet'])->name('public.datesheet');
+Route::get('/dictionary', [\App\Http\Controllers\DictionaryController::class, 'index'])->name('public.dictionary');
 Route::get('/syllabus', [\App\Http\Controllers\ExamInfoController::class, 'syllabus'])->name('public.syllabus');
 Route::get('/notices', [\App\Http\Controllers\NoticeBoardController::class, 'index'])->name('public.notices');
 Route::get('/timetable', [\App\Http\Controllers\TimetableController::class, 'show'])->middleware('throttle:60,1')->name('public.timetable');
@@ -274,6 +275,14 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/complaints')->name('adm
 });
 
 Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::prefix('admin/dictionary')->name('admin.dictionary.')->group(function () {
+        $c = \App\Http\Controllers\AdminDictionaryController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::post('/', [$c, 'store'])->name('store');
+        Route::post('/import', [$c, 'import'])->name('import');
+        Route::put('/{word}', [$c, 'update'])->whereNumber('word')->name('update');
+        Route::delete('/{word}', [$c, 'destroy'])->whereNumber('word')->name('destroy');
+    });
     Route::prefix('admin/date-sheets')->name('admin.datesheets.')->group(function () {
         $c = \App\Http\Controllers\AdminDateSheetController::class;
         Route::get('/', [$c, 'index'])->name('index');

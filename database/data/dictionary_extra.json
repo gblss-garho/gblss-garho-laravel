@@ -1,0 +1,1424 @@
+[
+{
+"en": "Classroom",
+"ur": "کلاس روم",
+"sd": "ڪلاس روم",
+"cat": "School"
+},
+{
+"en": "Desk",
+"ur": "ڈیسک",
+"sd": "ڊيسڪ",
+"cat": "School"
+},
+{
+"en": "Blackboard",
+"ur": "بلیک بورڈ",
+"sd": "بليڪ بورڊ",
+"cat": "School"
+},
+{
+"en": "School Bag",
+"ur": "بستہ",
+"sd": "بستو",
+"cat": "School"
+},
+{
+"en": "Exam",
+"ur": "امتحان",
+"sd": "امتحان",
+"cat": "School"
+},
+{
+"en": "Result",
+"ur": "نتیجہ",
+"sd": "نتيجو",
+"cat": "School"
+},
+{
+"en": "Homework",
+"ur": "گھر کا کام",
+"sd": "گهر جو ڪم",
+"cat": "School"
+},
+{
+"en": "Lesson",
+"ur": "سبق",
+"sd": "سبق",
+"cat": "School"
+},
+{
+"en": "Question",
+"ur": "سوال",
+"sd": "سوال",
+"cat": "School"
+},
+{
+"en": "Answer",
+"ur": "جواب",
+"sd": "جواب",
+"cat": "School"
+},
+{
+"en": "Marks",
+"ur": "نمبر",
+"sd": "نمبر",
+"cat": "School"
+},
+{
+"en": "Pass",
+"ur": "کامیاب",
+"sd": "ڪامياب",
+"cat": "School"
+},
+{
+"en": "Fail",
+"ur": "ناکام",
+"sd": "ناڪام",
+"cat": "School"
+},
+{
+"en": "Headmaster",
+"ur": "ہیڈ ماسٹر",
+"sd": "هيڊ ماستر",
+"cat": "School"
+},
+{
+"en": "Uniform",
+"ur": "وردی",
+"sd": "يونيفارم",
+"cat": "School"
+},
+{
+"en": "Holiday",
+"ur": "چھٹی",
+"sd": "موڪل",
+"cat": "School"
+},
+{
+"en": "Assembly",
+"ur": "اسمبلی",
+"sd": "اسيمبلي",
+"cat": "School"
+},
+{
+"en": "Playground",
+"ur": "کھیل کا میدان",
+"sd": "راند جو ميدان",
+"cat": "School"
+},
+{
+"en": "Dictionary",
+"ur": "لغت",
+"sd": "لغات",
+"cat": "School"
+},
+{
+"en": "Word",
+"ur": "لفظ",
+"sd": "لفظ",
+"cat": "School"
+},
+{
+"en": "Sentence",
+"ur": "جملہ",
+"sd": "جملو",
+"cat": "School"
+},
+{
+"en": "Paper",
+"ur": "کاغذ",
+"sd": "ڪاغذ",
+"cat": "School"
+},
+{
+"en": "Scissors",
+"ur": "قینچی",
+"sd": "ڪتري",
+"cat": "School"
+},
+{
+"en": "Bell",
+"ur": "گھنٹی",
+"sd": "گهنٽي",
+"cat": "School"
+},
+{
+"en": "House",
+"ur": "گھر",
+"sd": "گهر",
+"cat": "Home"
+},
+{
+"en": "Room",
+"ur": "کمرہ",
+"sd": "ڪمرو",
+"cat": "Home"
+},
+{
+"en": "Door",
+"ur": "دروازہ",
+"sd": "دروازو",
+"cat": "Home"
+},
+{
+"en": "Window",
+"ur": "کھڑکی",
+"sd": "دري",
+"cat": "Home"
+},
+{
+"en": "Roof",
+"ur": "چھت",
+"sd": "ڇت",
+"cat": "Home"
+},
+{
+"en": "Wall",
+"ur": "دیوار",
+"sd": "ديوار",
+"cat": "Home"
+},
+{
+"en": "Kitchen",
+"ur": "باورچی خانہ",
+"sd": "باورچي خانو",
+"cat": "Home"
+},
+{
+"en": "Bed",
+"ur": "چارپائی",
+"sd": "کٽ",
+"cat": "Home"
+},
+{
+"en": "Table",
+"ur": "میز",
+"sd": "ميز",
+"cat": "Home"
+},
+{
+"en": "Chair",
+"ur": "کرسی",
+"sd": "ڪرسي",
+"cat": "Home"
+},
+{
+"en": "Key",
+"ur": "چابی",
+"sd": "ڪنجي",
+"cat": "Home"
+},
+{
+"en": "Mirror",
+"ur": "آئینہ",
+"sd": "آئينو",
+"cat": "Home"
+},
+{
+"en": "Glass",
+"ur": "گلاس",
+"sd": "گلاس",
+"cat": "Home"
+},
+{
+"en": "Spoon",
+"ur": "چمچ",
+"sd": "چمچو",
+"cat": "Home"
+},
+{
+"en": "Knife",
+"ur": "چاقو",
+"sd": "چاڪو",
+"cat": "Home"
+},
+{
+"en": "Cup",
+"ur": "پیالہ",
+"sd": "پيالو",
+"cat": "Home"
+},
+{
+"en": "Bucket",
+"ur": "بالٹی",
+"sd": "بالٽي",
+"cat": "Home"
+},
+{
+"en": "Soap",
+"ur": "صابن",
+"sd": "صابڻ",
+"cat": "Home"
+},
+{
+"en": "Towel",
+"ur": "تولیہ",
+"sd": "توليو",
+"cat": "Home"
+},
+{
+"en": "Blanket",
+"ur": "کمبل",
+"sd": "ڪمبل",
+"cat": "Home"
+},
+{
+"en": "Bread",
+"ur": "روٹی",
+"sd": "ماني",
+"cat": "Food"
+},
+{
+"en": "Rice",
+"ur": "چاول",
+"sd": "چانور",
+"cat": "Food"
+},
+{
+"en": "Milk",
+"ur": "دودھ",
+"sd": "کير",
+"cat": "Food"
+},
+{
+"en": "Egg",
+"ur": "انڈا",
+"sd": "آنو",
+"cat": "Food"
+},
+{
+"en": "Meat",
+"ur": "گوشت",
+"sd": "گوشت",
+"cat": "Food"
+},
+{
+"en": "Fish",
+"ur": "مچھلی",
+"sd": "مڇي",
+"cat": "Food"
+},
+{
+"en": "Chicken",
+"ur": "مرغی",
+"sd": "ڪڪڙ",
+"cat": "Food"
+},
+{
+"en": "Tea",
+"ur": "چائے",
+"sd": "چانهه",
+"cat": "Food"
+},
+{
+"en": "Salt",
+"ur": "نمک",
+"sd": "لوڻ",
+"cat": "Food"
+},
+{
+"en": "Sugar",
+"ur": "چینی",
+"sd": "کنڊ",
+"cat": "Food"
+},
+{
+"en": "Oil",
+"ur": "تیل",
+"sd": "تيل",
+"cat": "Food"
+},
+{
+"en": "Butter",
+"ur": "مکھن",
+"sd": "مکڻ",
+"cat": "Food"
+},
+{
+"en": "Honey",
+"ur": "شہد",
+"sd": "ماکي",
+"cat": "Food"
+},
+{
+"en": "Flour",
+"ur": "آٹا",
+"sd": "اٽو",
+"cat": "Food"
+},
+{
+"en": "Food",
+"ur": "کھانا",
+"sd": "کاڌو",
+"cat": "Food"
+},
+{
+"en": "Breakfast",
+"ur": "ناشتہ",
+"sd": "ناشتو",
+"cat": "Food"
+},
+{
+"en": "Sweets",
+"ur": "مٹھائی",
+"sd": "مٺائي",
+"cat": "Food"
+},
+{
+"en": "Juice",
+"ur": "جوس",
+"sd": "جوس",
+"cat": "Food"
+},
+{
+"en": "Wind",
+"ur": "ہوا",
+"sd": "واءُ",
+"cat": "Nature & Science"
+},
+{
+"en": "Snow",
+"ur": "برف",
+"sd": "برف",
+"cat": "Nature & Science"
+},
+{
+"en": "Storm",
+"ur": "طوفان",
+"sd": "طوفان",
+"cat": "Nature & Science"
+},
+{
+"en": "Thunder",
+"ur": "بجلی کی گرج",
+"sd": "گجگوڙ",
+"cat": "Nature & Science"
+},
+{
+"en": "Summer",
+"ur": "گرمی",
+"sd": "اونهارو",
+"cat": "Nature & Science"
+},
+{
+"en": "Winter",
+"ur": "سردی",
+"sd": "سيارو",
+"cat": "Nature & Science"
+},
+{
+"en": "Spring",
+"ur": "بہار",
+"sd": "بهار",
+"cat": "Nature & Science"
+},
+{
+"en": "Autumn",
+"ur": "خزاں",
+"sd": "خزان",
+"cat": "Nature & Science"
+},
+{
+"en": "Rainy Season",
+"ur": "برسات",
+"sd": "برسات",
+"cat": "Nature & Science"
+},
+{
+"en": "Field",
+"ur": "کھیت",
+"sd": "کيت",
+"cat": "Nature & Science"
+},
+{
+"en": "Garden",
+"ur": "باغ",
+"sd": "باغ",
+"cat": "Nature & Science"
+},
+{
+"en": "Light (brightness)",
+"ur": "روشنی",
+"sd": "روشني",
+"cat": "Nature & Science"
+},
+{
+"en": "Shadow",
+"ur": "سایہ",
+"sd": "پاڇو",
+"cat": "Nature & Science"
+},
+{
+"en": "Electricity",
+"ur": "بجلی",
+"sd": "بجلي",
+"cat": "Nature & Science"
+},
+{
+"en": "Machine",
+"ur": "مشین",
+"sd": "مشين",
+"cat": "Nature & Science"
+},
+{
+"en": "Road",
+"ur": "سڑک",
+"sd": "رستو",
+"cat": "Places"
+},
+{
+"en": "Bridge",
+"ur": "پل",
+"sd": "پل",
+"cat": "Places"
+},
+{
+"en": "Canal",
+"ur": "نہر",
+"sd": "واهه",
+"cat": "Places"
+},
+{
+"en": "Well",
+"ur": "کنواں",
+"sd": "کوهه",
+"cat": "Places"
+},
+{
+"en": "Pond",
+"ur": "تالاب",
+"sd": "ڍنڍ",
+"cat": "Places"
+},
+{
+"en": "Shop",
+"ur": "دکان",
+"sd": "دڪان",
+"cat": "Places"
+},
+{
+"en": "Market",
+"ur": "بازار",
+"sd": "بازار",
+"cat": "Places"
+},
+{
+"en": "Hospital",
+"ur": "ہسپتال",
+"sd": "اسپتال",
+"cat": "Places"
+},
+{
+"en": "Mosque",
+"ur": "مسجد",
+"sd": "مسجد",
+"cat": "Places"
+},
+{
+"en": "Park",
+"ur": "پارک",
+"sd": "پارڪ",
+"cat": "Places"
+},
+{
+"en": "Station",
+"ur": "اسٹیشن",
+"sd": "اسٽيشن",
+"cat": "Places"
+},
+{
+"en": "Bird",
+"ur": "پرندہ",
+"sd": "پکي",
+"cat": "Animals"
+},
+{
+"en": "Snake",
+"ur": "سانپ",
+"sd": "نانگ",
+"cat": "Animals"
+},
+{
+"en": "Crow",
+"ur": "کوا",
+"sd": "ڪانو",
+"cat": "Animals"
+},
+{
+"en": "Parrot",
+"ur": "طوطا",
+"sd": "طوطو",
+"cat": "Animals"
+},
+{
+"en": "Peacock",
+"ur": "مور",
+"sd": "مور",
+"cat": "Animals"
+},
+{
+"en": "Pigeon",
+"ur": "کبوتر",
+"sd": "ڪبوتر",
+"cat": "Animals"
+},
+{
+"en": "Duck",
+"ur": "بطخ",
+"sd": "بتخ",
+"cat": "Animals"
+},
+{
+"en": "Frog",
+"ur": "مینڈک",
+"sd": "ڏيڏر",
+"cat": "Animals"
+},
+{
+"en": "Ant",
+"ur": "چیونٹی",
+"sd": "ڪيڙي",
+"cat": "Animals"
+},
+{
+"en": "Fly (insect)",
+"ur": "مکھی",
+"sd": "مک",
+"cat": "Animals"
+},
+{
+"en": "Mosquito",
+"ur": "مچھر",
+"sd": "مڇر",
+"cat": "Animals"
+},
+{
+"en": "Crocodile",
+"ur": "مگرمچھ",
+"sd": "مگرمڇ",
+"cat": "Animals"
+},
+{
+"en": "Indus Dolphin",
+"ur": "بلھن",
+"sd": "بلهن",
+"cat": "Animals"
+},
+{
+"en": "Wolf",
+"ur": "بھیڑیا",
+"sd": "بگهڙ",
+"cat": "Animals"
+},
+{
+"en": "Open",
+"ur": "کھولنا",
+"sd": "کولڻ",
+"cat": "Verbs"
+},
+{
+"en": "Close",
+"ur": "بند کرنا",
+"sd": "بند ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Give",
+"ur": "دینا",
+"sd": "ڏيڻ",
+"cat": "Verbs"
+},
+{
+"en": "Take",
+"ur": "لینا",
+"sd": "وٺڻ",
+"cat": "Verbs"
+},
+{
+"en": "Buy",
+"ur": "خریدنا",
+"sd": "خريد ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Sell",
+"ur": "بیچنا",
+"sd": "وڪڻڻ",
+"cat": "Verbs"
+},
+{
+"en": "Wash",
+"ur": "دھونا",
+"sd": "ڌوئڻ",
+"cat": "Verbs"
+},
+{
+"en": "Cook",
+"ur": "پکانا",
+"sd": "پچائڻ",
+"cat": "Verbs"
+},
+{
+"en": "Sing",
+"ur": "گانا",
+"sd": "ڳائڻ",
+"cat": "Verbs"
+},
+{
+"en": "Learn",
+"ur": "سیکھنا",
+"sd": "سکڻ",
+"cat": "Verbs"
+},
+{
+"en": "Teach",
+"ur": "سکھانا",
+"sd": "سيکارڻ",
+"cat": "Verbs"
+},
+{
+"en": "Think",
+"ur": "سوچنا",
+"sd": "سوچڻ",
+"cat": "Verbs"
+},
+{
+"en": "Know",
+"ur": "جاننا",
+"sd": "ڄاڻڻ",
+"cat": "Verbs"
+},
+{
+"en": "Help",
+"ur": "مدد کرنا",
+"sd": "مدد ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Wait",
+"ur": "انتظار کرنا",
+"sd": "انتظار ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Ask",
+"ur": "پوچھنا",
+"sd": "پڇڻ",
+"cat": "Verbs"
+},
+{
+"en": "Work",
+"ur": "کام کرنا",
+"sd": "ڪم ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Fall",
+"ur": "گرنا",
+"sd": "ڪرڻ",
+"cat": "Verbs"
+},
+{
+"en": "Fly (verb)",
+"ur": "اڑنا",
+"sd": "اڏامڻ",
+"cat": "Verbs"
+},
+{
+"en": "Swim",
+"ur": "تیرنا",
+"sd": "ترڻ",
+"cat": "Verbs"
+},
+{
+"en": "Climb",
+"ur": "چڑھنا",
+"sd": "چڙهڻ",
+"cat": "Verbs"
+},
+{
+"en": "Wake Up",
+"ur": "جاگنا",
+"sd": "جاڳڻ",
+"cat": "Verbs"
+},
+{
+"en": "Bring",
+"ur": "لانا",
+"sd": "آڻڻ",
+"cat": "Verbs"
+},
+{
+"en": "Send",
+"ur": "بھیجنا",
+"sd": "موڪلڻ",
+"cat": "Verbs"
+},
+{
+"en": "Long",
+"ur": "لمبا",
+"sd": "ڊگهو",
+"cat": "Adjectives"
+},
+{
+"en": "Heavy",
+"ur": "بھاری",
+"sd": "ڳرو",
+"cat": "Adjectives"
+},
+{
+"en": "Light (weight)",
+"ur": "ہلکا",
+"sd": "هلڪو",
+"cat": "Adjectives"
+},
+{
+"en": "Soft",
+"ur": "نرم",
+"sd": "نرم",
+"cat": "Adjectives"
+},
+{
+"en": "Hard",
+"ur": "سخت",
+"sd": "سخت",
+"cat": "Adjectives"
+},
+{
+"en": "Sweet",
+"ur": "میٹھا",
+"sd": "مٺو",
+"cat": "Adjectives"
+},
+{
+"en": "Sour",
+"ur": "کھٹا",
+"sd": "کٽو",
+"cat": "Adjectives"
+},
+{
+"en": "Bitter",
+"ur": "کڑوا",
+"sd": "ڪوڙو",
+"cat": "Adjectives"
+},
+{
+"en": "Beautiful",
+"ur": "خوبصورت",
+"sd": "سهڻو",
+"cat": "Adjectives"
+},
+{
+"en": "Clever",
+"ur": "ہوشیار",
+"sd": "هوشيار",
+"cat": "Adjectives"
+},
+{
+"en": "Brave",
+"ur": "بہادر",
+"sd": "بهادر",
+"cat": "Adjectives"
+},
+{
+"en": "Honest",
+"ur": "ایماندار",
+"sd": "ايماندار",
+"cat": "Adjectives"
+},
+{
+"en": "Kind",
+"ur": "مہربان",
+"sd": "مهربان",
+"cat": "Adjectives"
+},
+{
+"en": "Rich",
+"ur": "امیر",
+"sd": "امير",
+"cat": "Adjectives"
+},
+{
+"en": "Poor",
+"ur": "غریب",
+"sd": "غريب",
+"cat": "Adjectives"
+},
+{
+"en": "Wet",
+"ur": "گیلا",
+"sd": "آلو",
+"cat": "Adjectives"
+},
+{
+"en": "Dry",
+"ur": "خشک",
+"sd": "سڪل",
+"cat": "Adjectives"
+},
+{
+"en": "Full",
+"ur": "بھرا ہوا",
+"sd": "ڀريل",
+"cat": "Adjectives"
+},
+{
+"en": "Empty",
+"ur": "خالی",
+"sd": "خالي",
+"cat": "Adjectives"
+},
+{
+"en": "Near",
+"ur": "قریب",
+"sd": "ويجهو",
+"cat": "Adjectives"
+},
+{
+"en": "Far",
+"ur": "دور",
+"sd": "پري",
+"cat": "Adjectives"
+},
+{
+"en": "Right (correct)",
+"ur": "درست",
+"sd": "صحيح",
+"cat": "Adjectives"
+},
+{
+"en": "Wrong",
+"ur": "غلط",
+"sd": "غلط",
+"cat": "Adjectives"
+},
+{
+"en": "Easy",
+"ur": "آسان",
+"sd": "آسان",
+"cat": "Adjectives"
+},
+{
+"en": "Difficult",
+"ur": "مشکل",
+"sd": "ڏکيو",
+"cat": "Adjectives"
+},
+{
+"en": "Young",
+"ur": "جوان",
+"sd": "جوان",
+"cat": "Adjectives"
+},
+{
+"en": "Dark",
+"ur": "اندھیرا",
+"sd": "اونداهه",
+"cat": "Adjectives"
+},
+{
+"en": "Bright",
+"ur": "روشن",
+"sd": "روشن",
+"cat": "Adjectives"
+},
+{
+"en": "Quiet",
+"ur": "خاموش",
+"sd": "خاموش",
+"cat": "Adjectives"
+},
+{
+"en": "Up",
+"ur": "اوپر",
+"sd": "مٿي",
+"cat": "Directions"
+},
+{
+"en": "Down",
+"ur": "نیچے",
+"sd": "هيٺ",
+"cat": "Directions"
+},
+{
+"en": "Left",
+"ur": "بایاں",
+"sd": "کٻو",
+"cat": "Directions"
+},
+{
+"en": "Right (direction)",
+"ur": "دایاں",
+"sd": "ساڄو",
+"cat": "Directions"
+},
+{
+"en": "Front",
+"ur": "آگے",
+"sd": "اڳيان",
+"cat": "Directions"
+},
+{
+"en": "Back",
+"ur": "پیچھے",
+"sd": "پويان",
+"cat": "Directions"
+},
+{
+"en": "Inside",
+"ur": "اندر",
+"sd": "اندر",
+"cat": "Directions"
+},
+{
+"en": "Outside",
+"ur": "باہر",
+"sd": "ٻاهر",
+"cat": "Directions"
+},
+{
+"en": "North",
+"ur": "شمال",
+"sd": "اتر",
+"cat": "Directions"
+},
+{
+"en": "South",
+"ur": "جنوب",
+"sd": "ڏکڻ",
+"cat": "Directions"
+},
+{
+"en": "East",
+"ur": "مشرق",
+"sd": "اوڀر",
+"cat": "Directions"
+},
+{
+"en": "West",
+"ur": "مغرب",
+"sd": "اولهه",
+"cat": "Directions"
+},
+{
+"en": "Today",
+"ur": "آج",
+"sd": "اڄ",
+"cat": "Time"
+},
+{
+"en": "Tomorrow",
+"ur": "کل (آنے والا)",
+"sd": "سڀاڻي",
+"cat": "Time"
+},
+{
+"en": "Yesterday",
+"ur": "کل (گزرا ہوا)",
+"sd": "ڪالهه",
+"cat": "Time"
+},
+{
+"en": "Week",
+"ur": "ہفتہ",
+"sd": "هفتو",
+"cat": "Time"
+},
+{
+"en": "Now",
+"ur": "ابھی",
+"sd": "هاڻي",
+"cat": "Time"
+},
+{
+"en": "What",
+"ur": "کیا",
+"sd": "ڇا",
+"cat": "Question Words"
+},
+{
+"en": "Why",
+"ur": "کیوں",
+"sd": "ڇو",
+"cat": "Question Words"
+},
+{
+"en": "Where",
+"ur": "کہاں",
+"sd": "ڪٿي",
+"cat": "Question Words"
+},
+{
+"en": "When",
+"ur": "کب",
+"sd": "ڪڏهن",
+"cat": "Question Words"
+},
+{
+"en": "Who",
+"ur": "کون",
+"sd": "ڪير",
+"cat": "Question Words"
+},
+{
+"en": "How",
+"ur": "کیسے",
+"sd": "ڪيئن",
+"cat": "Question Words"
+},
+{
+"en": "Which",
+"ur": "کون سا",
+"sd": "ڪهڙو",
+"cat": "Question Words"
+},
+{
+"en": "How Many",
+"ur": "کتنے",
+"sd": "ڪيترا",
+"cat": "Question Words"
+},
+{
+"en": "I",
+"ur": "میں",
+"sd": "مان",
+"cat": "Pronouns"
+},
+{
+"en": "You",
+"ur": "آپ",
+"sd": "توهان",
+"cat": "Pronouns"
+},
+{
+"en": "He",
+"ur": "وہ (مرد)",
+"sd": "هو",
+"cat": "Pronouns"
+},
+{
+"en": "She",
+"ur": "وہ (عورت)",
+"sd": "هوءَ",
+"cat": "Pronouns"
+},
+{
+"en": "We",
+"ur": "ہم",
+"sd": "اسين",
+"cat": "Pronouns"
+},
+{
+"en": "They",
+"ur": "وہ سب",
+"sd": "اهي",
+"cat": "Pronouns"
+},
+{
+"en": "This",
+"ur": "یہ",
+"sd": "هي",
+"cat": "Pronouns"
+},
+{
+"en": "That",
+"ur": "وہ",
+"sd": "اهو",
+"cat": "Pronouns"
+},
+{
+"en": "My",
+"ur": "میرا",
+"sd": "منهنجو",
+"cat": "Pronouns"
+},
+{
+"en": "Your",
+"ur": "آپ کا",
+"sd": "توهان جو",
+"cat": "Pronouns"
+},
+{
+"en": "Name",
+"ur": "نام",
+"sd": "نالو",
+"cat": "Pronouns"
+},
+{
+"en": "Welcome",
+"ur": "خوش آمدید",
+"sd": "ڀليڪار",
+"cat": "Greetings"
+},
+{
+"en": "Goodbye",
+"ur": "خدا حافظ",
+"sd": "الله حافظ",
+"cat": "Greetings"
+},
+{
+"en": "Excuse Me",
+"ur": "معاف کیجیے",
+"sd": "معاف ڪجو",
+"cat": "Greetings"
+},
+{
+"en": "Nurse",
+"ur": "نرس",
+"sd": "نرس",
+"cat": "Occupations"
+},
+{
+"en": "Driver",
+"ur": "ڈرائیور",
+"sd": "ڊرائيور",
+"cat": "Occupations"
+},
+{
+"en": "Tailor",
+"ur": "درزی",
+"sd": "درزي",
+"cat": "Occupations"
+},
+{
+"en": "Barber",
+"ur": "حجام",
+"sd": "حجام",
+"cat": "Occupations"
+},
+{
+"en": "Potter",
+"ur": "کمہار",
+"sd": "ڪنڀار",
+"cat": "Occupations"
+},
+{
+"en": "Blacksmith",
+"ur": "لوہار",
+"sd": "لوهار",
+"cat": "Occupations"
+},
+{
+"en": "Judge",
+"ur": "جج",
+"sd": "جج",
+"cat": "Occupations"
+},
+{
+"en": "Lawyer",
+"ur": "وکیل",
+"sd": "وڪيل",
+"cat": "Occupations"
+},
+{
+"en": "Poet",
+"ur": "شاعر",
+"sd": "شاعر",
+"cat": "Occupations"
+},
+{
+"en": "Scientist",
+"ur": "سائنسدان",
+"sd": "سائنسدان",
+"cat": "Occupations"
+},
+{
+"en": "Artist",
+"ur": "فنکار",
+"sd": "فنڪار",
+"cat": "Occupations"
+},
+{
+"en": "Money",
+"ur": "پیسے",
+"sd": "پئسا",
+"cat": "Common Words"
+},
+{
+"en": "Gift",
+"ur": "تحفہ",
+"sd": "تحفو",
+"cat": "Common Words"
+},
+{
+"en": "Story",
+"ur": "کہانی",
+"sd": "ڪهاڻي",
+"cat": "Common Words"
+},
+{
+"en": "Song",
+"ur": "گیت",
+"sd": "گيت",
+"cat": "Common Words"
+},
+{
+"en": "Music",
+"ur": "موسیقی",
+"sd": "موسيقي",
+"cat": "Common Words"
+},
+{
+"en": "Game",
+"ur": "کھیل",
+"sd": "راند",
+"cat": "Common Words"
+},
+{
+"en": "Cricket",
+"ur": "کرکٹ",
+"sd": "ڪرڪيٽ",
+"cat": "Common Words"
+},
+{
+"en": "Ball",
+"ur": "گیند",
+"sd": "گيند",
+"cat": "Common Words"
+},
+{
+"en": "Football",
+"ur": "فٹبال",
+"sd": "فٽبال",
+"cat": "Common Words"
+},
+{
+"en": "Picture",
+"ur": "تصویر",
+"sd": "تصوير",
+"cat": "Common Words"
+},
+{
+"en": "Dream",
+"ur": "خواب",
+"sd": "خواب",
+"cat": "Common Words"
+},
+{
+"en": "Truth",
+"ur": "سچ",
+"sd": "سچ",
+"cat": "Common Words"
+},
+{
+"en": "Lie",
+"ur": "جھوٹ",
+"sd": "ڪوڙ",
+"cat": "Common Words"
+},
+{
+"en": "Peace",
+"ur": "امن",
+"sd": "امن",
+"cat": "Common Words"
+},
+{
+"en": "War",
+"ur": "جنگ",
+"sd": "جنگ",
+"cat": "Common Words"
+},
+{
+"en": "Health",
+"ur": "صحت",
+"sd": "صحت",
+"cat": "Common Words"
+},
+{
+"en": "Medicine",
+"ur": "دوائی",
+"sd": "دوا",
+"cat": "Common Words"
+},
+{
+"en": "Fever",
+"ur": "بخار",
+"sd": "تپ",
+"cat": "Common Words"
+},
+{
+"en": "Pain",
+"ur": "درد",
+"sd": "درد",
+"cat": "Common Words"
+},
+{
+"en": "Prayer",
+"ur": "نماز",
+"sd": "نماز",
+"cat": "Common Words"
+},
+{
+"en": "Allah",
+"ur": "اللہ",
+"sd": "الله",
+"cat": "Common Words"
+},
+{
+"en": "Tractor",
+"ur": "ٹریکٹر",
+"sd": "ٽريڪٽر",
+"cat": "Common Words"
+},
+{
+"en": "Net",
+"ur": "جال",
+"sd": "ڄار",
+"cat": "Common Words"
+},
+{
+"en": "Sindh",
+"ur": "سندھ",
+"sd": "سنڌ",
+"cat": "Geography"
+},
+{
+"en": "Pakistan",
+"ur": "پاکستان",
+"sd": "پاڪستان",
+"cat": "Geography"
+},
+{
+"en": "Karachi",
+"ur": "کراچی",
+"sd": "ڪراچي",
+"cat": "Geography"
+},
+{
+"en": "Thatta",
+"ur": "ٹھٹھہ",
+"sd": "ٺٽو",
+"cat": "Geography"
+},
+{
+"en": "Indus River",
+"ur": "دریائے سندھ",
+"sd": "سنڌو درياهه",
+"cat": "Geography"
+},
+{
+"en": "Language",
+"ur": "زبان",
+"sd": "ٻولي",
+"cat": "Language"
+},
+{
+"en": "Sindhi",
+"ur": "سندھی",
+"sd": "سنڌي",
+"cat": "Language"
+},
+{
+"en": "Urdu",
+"ur": "اردو",
+"sd": "اردو",
+"cat": "Language"
+},
+{
+"en": "English",
+"ur": "انگریزی",
+"sd": "انگريزي",
+"cat": "Language"
+}
+]
