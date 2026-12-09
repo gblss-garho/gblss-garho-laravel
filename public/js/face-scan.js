@@ -21,9 +21,9 @@
         }
 
         async function boot() {
-            state('loading', 'Camera aur face model load ho rahe hain...');
+            state('loading', '\u06aa\u0626\u0645\u064a\u0631\u0627 \u06fd \u0641\u064a\u0633 \u0645\u0627\u068a\u0644 \u0644\u0648\u068a \u067f\u064a \u0631\u0647\u064a\u0627 \u0622\u0647\u0646...');
             try {
-                if (!window.faceapi) { throw new Error('Face library load nahi hui. Internet check karen.'); }
+                if (!window.faceapi) { throw new Error('\u0641\u064a\u0633 \u0644\u0627\u0626\u0628\u0631\u064a\u0631\u064a \u0644\u0648\u068a \u0646\u0647 \u067f\u064a. \u0627\u0646\u067d\u0631\u0646\u064a\u067d \u0686\u064a\u06aa \u06aa\u0631\u064a\u0648.'); }
                 await faceapi.nets.tinyFaceDetector.loadFromUri(MODELS);
                 await faceapi.nets.faceLandmark68Net.loadFromUri(MODELS);
                 await faceapi.nets.faceRecognitionNet.loadFromUri(MODELS);
@@ -34,10 +34,10 @@
                 await video.play();
                 btn.disabled = false;
                 var first = root.getAttribute('data-initial-fail');
-                if (first) { state('fail', first); btn.textContent = 'Dobara Try Karen'; }
-                else { state('idle', 'Camera taiyar hai. Chehra gol frame ke beech mein rakhen.'); }
+                if (first) { state('fail', first); btn.textContent = '\u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648'; }
+                else { state('idle', '\u06aa\u0626\u0645\u064a\u0631\u0627 \u062a\u064a\u0627\u0631 \u0622\u0647\u064a. \u0686\u0647\u0631\u0648 \u06af\u0648\u0644 \u0641\u0631\u064a\u0645 \u062c\u064a \u0648\u0686 \u06fe \u0631\u06a9\u0648.'); }
             } catch (e) {
-                state('fail', 'Camera ya model shuru nahi hua: ' + (e && e.message ? e.message : e));
+                state('fail', '\u06aa\u0626\u0645\u064a\u0631\u0627 \u064a\u0627 \u0645\u0627\u068a\u0644 \u0634\u0631\u0648\u0639 \u0646\u0647 \u067f\u064a\u0648: ' + (e && e.message ? e.message : e));
             }
         }
 
@@ -113,6 +113,7 @@
             };
         }
         var GEO_TXT = {
+            nosignal: 'GPS \u0633\u06af\u0646\u0644 \u0646\u0647 \u0645\u0644\u064a \u0631\u0647\u064a\u0648. \u06a9\u0644\u064a\u0644 \u062c\u0627\u0621\u0650 \u062a\u064a \u0627\u0686\u064a\u060c \u0641\u0648\u0646 \u062c\u064a \u0644\u0648\u06aa\u064a\u0634\u0646 \u0622\u0646 \u06aa\u0631\u064a\u060c \u067f\u0648\u0631\u064a \u062f\u064a\u0631 \u06a9\u0627\u0646 \u067e\u0648\u0621\u0650 \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.',
             denied: '\u067e\u0646\u06be\u0646\u062c\u064a \u0641\u0648\u0646 \u062c\u064a \u0644\u0648\u06aa\u064a\u0634\u0646 (GPS) \u062c\u064a \u0627\u062c\u0627\u0632\u062a \u068f\u064a\u0648 \u06fd \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.',
             weak: 'GPS \u062c\u064a \u062f\u0631\u0633\u062a\u06af\u064a \u06aa\u0645\u0632\u0648\u0631 \u0622\u0647\u064a. \u06a9\u0644\u064a\u0644 \u062c\u0627\u0621\u0650 \u062a\u064a \u0627\u0686\u064a \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.',
             outA: '\u0627\u0648\u0647\u0627\u0646 \u0647\u0646 \u0648\u0642\u062a \u0627\u0633\u06aa\u0648\u0644 \u062c\u064a \u062c\u06b3\u0647\u0647 \u06a9\u0627\u0646 \u067b\u0627\u0647\u0631 \u0622\u0647\u064a\u0648. \u062d\u0627\u0636\u0631\u064a \u0631\u06b3\u0648 \u0627\u0633\u06aa\u0648\u0644 \u062c\u064a ',
@@ -125,21 +126,40 @@
             var h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(a1 * rad) * Math.cos(a2 * rad) * Math.sin(dl / 2) * Math.sin(dl / 2);
             return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
         }
-        function getPosition() {
-            return new Promise(function (resolve, reject) {
-                if (!navigator.geolocation) { reject({ code: 1 }); return; }
-                navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-            });
+        // Warm-up: start listening for GPS as soon as the page opens so a fix is usually ready before the button is pressed.
+        var warm = null;
+        function keepWarm(pos) { if (!warm || pos.coords.accuracy <= warm.coords.accuracy || (pos.timestamp - warm.timestamp) > 20000) { warm = pos; } }
+        if (GEO && navigator.geolocation) {
+            try { navigator.geolocation.watchPosition(keepWarm, function () {}, { enableHighAccuracy: true, timeout: 30000, maximumAge: 10000 }); } catch (e) {}
+        }
+        function once(opts) {
+            return new Promise(function (resolve, reject) { navigator.geolocation.getCurrentPosition(resolve, reject, opts); });
+        }
+        // Tries: a fresh reading kept by the warm-up, then high-accuracy GPS, then the phone's network/cached location. Only a real "permission denied" stops early.
+        async function getPosition() {
+            if (!navigator.geolocation) { throw { code: 1 }; }
+            if (warm && (Date.now() - warm.timestamp) < 45000 && warm.coords.accuracy <= 150) { return warm; }
+            var last;
+            try { return await once({ enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }); }
+            catch (e) { last = e; if (e && e.code === 1) { throw e; } }
+            if (warm) { return warm; }
+            try { return await once({ enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 }); }
+            catch (e2) { throw e2 || last; }
         }
         // Returns true when allowed (and fills the hidden fields); otherwise shows the Sindhi message and returns false.
         async function checkLocation() {
             if (!GEO) { return true; }
-            state('scan', 'School ki location check ho rahi hai...');
+            state('scan', '\u0627\u0633\u06aa\u0648\u0644 \u062c\u064a \u0644\u0648\u06aa\u064a\u0634\u0646 \u0686\u064a\u06aa \u067f\u064a \u0631\u0647\u064a \u0622\u0647\u064a...');
             var pos;
             try { pos = await getPosition(); }
             catch (e) {
-                act.textContent = GEO_TXT.denied;
-                fail('Location nahi mili. Phone ki location (GPS) on karen aur browser ko ijazat den.');
+                if (e && e.code === 1) {
+                    act.textContent = GEO_TXT.denied;
+                    fail('\u0644\u0648\u06aa\u064a\u0634\u0646 \u062c\u064a \u0627\u062c\u0627\u0632\u062a \u0628\u0646\u062f \u0622\u0647\u064a. \u0628\u0631\u0627\u0624\u0632\u0631 \u06fe \u0644\u0648\u06aa\u064a\u0634\u0646 \u062c\u064a \u0627\u062c\u0627\u0632\u062a \u068f\u064a\u0648.');
+                } else {
+                    act.textContent = GEO_TXT.nosignal;
+                    fail('GPS \u0633\u06af\u0646\u0644 \u0646\u0647 \u0645\u0644\u064a \u0631\u0647\u064a\u0648. \u06a9\u0644\u064a\u0644 \u062c\u0627\u0621\u0650 \u062a\u064a \u0627\u0686\u0648\u060c \u0644\u0648\u06aa\u064a\u0634\u0646 (GPS) \u0622\u0646 \u06aa\u0631\u064a\u0648 \u06fd \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.');
+                }
                 return false;
             }
             var c = pos.coords;
@@ -148,13 +168,13 @@
             form.querySelector('input[name=acc]').value = Math.round(c.accuracy || 0);
             if (c.accuracy > 150) {
                 act.textContent = GEO_TXT.weak;
-                fail('GPS ki darstagi kam hai. Khuli jagah par aa kar dobara try karen.');
+                fail('GPS \u062c\u064a \u062f\u0631\u0633\u062a\u06af\u064a \u06aa\u0645\u0632\u0648\u0631 \u0622\u0647\u064a. \u06a9\u0644\u064a\u0644 \u062c\u0627\u0621\u0650 \u062a\u064a \u0627\u0686\u064a \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.');
                 return false;
             }
             var d = Math.round(metersBetween(c.latitude, c.longitude, GEO.lat, GEO.lng));
             if (d > GEO.radius) {
                 act.textContent = GEO_TXT.outA + GEO.radius + GEO_TXT.outB + d + GEO_TXT.outC;
-                fail('Aap abhi school ki location se bahar hain (' + d + ' m door).');
+                fail('\u062a\u0648\u0647\u0627\u0646 \u0647\u0627\u06bb\u064a \u0627\u0633\u06aa\u0648\u0644 \u062c\u064a \u0644\u0648\u06aa\u064a\u0634\u0646 \u06a9\u0627\u0646 \u067b\u0627\u0647\u0631 \u0622\u0647\u064a\u0648 (' + d + ' \u0645\u064a\u067d\u0631 \u067e\u0631\u064a).');
                 return false;
             }
             return true;
@@ -162,7 +182,7 @@
 
         function fail(text) {
             state('fail', text);
-            btn.textContent = 'Dobara Try Karen';
+            btn.textContent = '\u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648';
             btn.disabled = false;
             busy = false;
         }
@@ -182,20 +202,20 @@
                 first = await frame();
                 if (!first) { await sleep(120); }
             }
-            if (!first) { return fail('Chehra nahi mila. Roshni mein, seedha camera ki taraf dekhen aur dobara try karen.'); }
+            if (!first) { return fail('\u0686\u0647\u0631\u0648 \u0646\u0647 \u0645\u0644\u064a\u0648. \u0631\u0648\u0634\u0646\u064a \u06fe\u060c \u0633\u068c\u0648 \u06aa\u0626\u0645\u064a\u0631\u064a \u068f\u0627\u0646\u0647\u0646 \u068f\u0633\u0648 \u06fd \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.'); }
 
             for (var i = 0; i < challenges.length; i++) {
                 act.textContent = SD[challenges[i]] || '';
                 root.setAttribute('data-act', challenges[i]);
-                state('scan', 'Liveness check: upar likha kaam karen.');
+                state('scan', '\u062d\u0642\u064a\u0642\u064a-\u0627\u0646\u0633\u0627\u0646 \u062c\u064a \u062c\u0627\u0686: \u0645\u067f\u064a \u0644\u06a9\u064a\u0644 \u06aa\u0645 \u06aa\u0631\u064a\u0648.');
                 var ok = await doChallenge(challenges[i], 12000);
                 act.textContent = '';
                 root.removeAttribute('data-act');
-                if (!ok) { return fail('Liveness check pass nahi hua. Dobara try karen aur hidayat par amal karen.'); }
+                if (!ok) { return fail('\u062d\u0642\u064a\u0642\u064a-\u0627\u0646\u0633\u0627\u0646 \u062c\u064a \u062c\u0627\u0686 \u067e\u0627\u0633 \u0646\u0647 \u067f\u064a. \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648 \u06fd \u0647\u062f\u0627\u064a\u062a \u062a\u064a \u0639\u0645\u0644 \u06aa\u0631\u064a\u0648.'); }
             }
 
             // Take the face fingerprint as soon as the face is roughly frontal again.
-            state('scan', 'Theek hai! Ab seedha dekhen...');
+            state('scan', '\u067a\u064a\u06aa \u0622\u0647\u064a! \u0647\u0627\u06bb\u064a \u0633\u068c\u0648 \u068f\u0633\u0648...');
             var found = null;
             t0 = Date.now();
             while (Date.now() - t0 < 5000) {
@@ -208,11 +228,11 @@
                     if (yaw > 0.4 && yaw < 0.6) { found = d; break; }
                 }
             }
-            if (!found) { return fail('Seedha dekhna zaroori hai. Dobara try karen.'); }
+            if (!found) { return fail('\u0633\u068c\u0648 \u068f\u0633\u06bb \u0636\u0631\u0648\u0631\u064a \u0622\u0647\u064a. \u067b\u064a\u0647\u0631 \u06aa\u0648\u0634\u0634 \u06aa\u0631\u064a\u0648.'); }
 
             field.value = JSON.stringify(Array.prototype.slice.call(found.descriptor));
             liveField.value = JSON.stringify({ c: challenges, ok: true });
-            state('ok', 'Asli insan ki tasdeeq ho gayi. Save ho raha hai...');
+            state('ok', '\u0627\u0635\u0644\u064a \u0627\u0646\u0633\u0627\u0646 \u062c\u064a \u062a\u0635\u062f\u064a\u0642 \u067f\u064a \u0648\u0626\u064a. \u0645\u062d\u0641\u0648\u0638 \u067f\u064a \u0631\u0647\u064a\u0648 \u0622\u0647\u064a...');
             var snapField = form.querySelector('input[name=snapshot]');
             if (snapField) { snapField.value = snapshot(); }
             await sleep(700);
