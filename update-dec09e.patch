@@ -1,0 +1,379 @@
+diff --git a/app/Support/Script.php b/app/Support/Script.php
+new file mode 100644
+index 0000000..96a8bae
+--- /dev/null
++++ b/app/Support/Script.php
+@@ -0,0 +1,20 @@
++<?php
++
++namespace App\Support;
++
++/** Tells Urdu text from Sindhi text (both are Arabic script) so the right font can be used. */
++class Script
++{
++    /** Letters only Sindhi uses. */
++    private const SINDHI = '/[\x{067A}\x{067B}\x{067D}\x{067F}\x{0680}\x{0683}\x{0684}\x{0687}\x{068A}\x{068C}\x{068D}\x{068F}\x{0699}\x{06A6}\x{06AA}\x{06B1}\x{06B3}\x{06BB}\x{06BF}]/u';
++
++    /** Letters Urdu uses that Sindhi writing does not. */
++    private const URDU = '/[\x{0679}\x{0688}\x{0691}\x{06BA}\x{06C1}\x{06D2}\x{06CC}\x{06A9}\x{0698}]/u';
++
++    public static function isUrdu(?string $text): bool
++    {
++        $text = (string) $text;
++
++        return preg_match(self::URDU, $text) === 1 && preg_match(self::SINDHI, $text) !== 1;
++    }
++}
+diff --git a/resources/views/admin/backups.blade.php b/resources/views/admin/backups.blade.php
+index d3b151e..3fb3bac 100644
+--- a/resources/views/admin/backups.blade.php
++++ b/resources/views/admin/backups.blade.php
+@@ -35,7 +35,7 @@
+     </div>
+ 
+     <div class="lk-card" style="margin-top:14px">
+-        <h3>Backup mehfooz rakhein</h3>
++        <h3>Backup محفوظ رکو</h3>
+         <p>Backup هن ئي سرور اندر رهن ٿا. سرور خراب ٿيو ته اهي به هليا ويندا، تنهن ڪري <b>هر هفتي هڪ backup پنهنجي فون يا Google Drive ۾ download ڪري رکو</b>.</p>
+         <p>Email par khud bhejna:
+             @if ($emailTo && $mailReady) ✅ هلندڙ آهي ({{ $emailTo }})
+diff --git a/resources/views/admin/bookbank.blade.php b/resources/views/admin/bookbank.blade.php
+index 17e33f4..5899a6d 100644
+--- a/resources/views/admin/bookbank.blade.php
++++ b/resources/views/admin/bookbank.blade.php
+@@ -59,7 +59,7 @@
+                         @csrf
+                         <label class="bb-l">Student</label>
+                         <select name="student_id" id="bbStu" required>
+-                            <option value="">&mdash; Student chunein &mdash;</option>
++                            <option value="">&mdash; شاگرد چونڊيو &mdash;</option>
+                             @foreach ($students as $st2)<option value="{{ $st2->id }}">{{ $st2->gr_number }} &middot; {{ $st2->name }}</option>@endforeach
+                         </select>
+                         <div class="bb-sub">
+diff --git a/resources/views/admin/complaints/index.blade.php b/resources/views/admin/complaints/index.blade.php
+index 0c04124..f6e1cb0 100644
+--- a/resources/views/admin/complaints/index.blade.php
++++ b/resources/views/admin/complaints/index.blade.php
+@@ -13,7 +13,7 @@
+         @endforeach
+         <a href="{{ route('admin.complaints.index', [], false) }}">سڀ</a> &middot;
+         <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">رڳو شڪايت</a> &middot;
+-        <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">Sirf mashwara</a>
++        <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">رڳو صلاح</a>
+     </p>
+ 
+     <div style="overflow-x:auto">
+diff --git a/resources/views/admin/promotions/review.blade.php b/resources/views/admin/promotions/review.blade.php
+index e7b5fab..aaac3cf 100644
+--- a/resources/views/admin/promotions/review.blade.php
++++ b/resources/views/admin/promotions/review.blade.php
+@@ -10,7 +10,7 @@
+         <p><strong>{{ session('status') }}</strong></p>
+     @endif
+ 
+-    <p>In batch mein {{ $flagged->count() }} شاگرد flag ٿيا آهن (نتيجو غائب يا معيار پورو نه ٿيو). هيٺ ڏسي هٿ سان نتيجو/ڪلاس درست ڪريو، پوءِ ضرورت هجي ته انفرادي undo ڪريو.</p>
++    <p>هن batch ۾ {{ $flagged->count() }} شاگرد flag ٿيا آهن (نتيجو غائب يا معيار پورو نه ٿيو). هيٺ ڏسي هٿ سان نتيجو/ڪلاس درست ڪريو، پوءِ ضرورت هجي ته انفرادي undo ڪريو.</p>
+ 
+     @if ($flagged->isEmpty())
+         <p>هن batch ۾ ڪو flagged شاگرد باقي ناهي (سڀ اڳ ۾ حل يا undone).</p>
+diff --git a/resources/views/admin/results/index.blade.php b/resources/views/admin/results/index.blade.php
+index 799b050..e9e5c81 100644
+--- a/resources/views/admin/results/index.blade.php
++++ b/resources/views/admin/results/index.blade.php
+@@ -15,7 +15,7 @@
+             @foreach ($exams as $e)<option value="{{ $e }}" @selected($e === $exam)>{{ $e }}</option>@endforeach
+         </select>
+         <select name="class">
+-            <option value="">-- Class chunein --</option>
++            <option value="">-- ڪلاس چونڊيو --</option>
+             @foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach
+         </select>
+         <button type="submit">Dikhayen</button>
+diff --git a/resources/views/auth/forgot.blade.php b/resources/views/auth/forgot.blade.php
+index 41b7f8c..f2165f6 100644
+--- a/resources/views/auth/forgot.blade.php
++++ b/resources/views/auth/forgot.blade.php
+@@ -16,7 +16,7 @@
+             @csrf
+             <label for="email">Email</label>
+             <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
+-            <div class="btn-row"><button type="submit">Code bhejein</button></div>
++            <div class="btn-row"><button type="submit">ڪوڊ موڪليو</button></div>
+         </form>
+         <p style="margin-top:12px"><a href="{{ route('login', [], false) }}">&larr; Login par wapas</a></p>
+     </div>
+diff --git a/resources/views/downloads.blade.php b/resources/views/downloads.blade.php
+index 8398314..e6c2b1c 100644
+--- a/resources/views/downloads.blade.php
++++ b/resources/views/downloads.blade.php
+@@ -100,7 +100,7 @@
+                 <div style="display:flex;gap:6px">
+                     <a class="dl-btn" href="{{ $r('downloads.file', ['id' => $d->id]) }}">&#11015; Download</a>
+                     @if ($isAdmin)
+-                        <form method="POST" action="{{ $r('downloads.destroy', ['id' => $d->id]) }}" onsubmit="return confirm('Ye file hata dein?')">@csrf @method('DELETE')<button class="dl-btn red" type="submit">Hatayen</button></form>
++                        <form method="POST" action="{{ $r('downloads.destroy', ['id' => $d->id]) }}" onsubmit="return confirm('هي فائل هٽايون؟')">@csrf @method('DELETE')<button class="dl-btn red" type="submit">هٽايو</button></form>
+                     @endif
+                 </div>
+             </div>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 8fcc7d7..20f8961 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -246,19 +246,24 @@
+             ['Auto Paper', route('papers.index', [], false), 'papers*'],
+             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
+             ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*'],
+-            ['Chehra Enroll', route('teacher.face.enroll', [], false), 'teacher/face*'],
++            ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*'],
+             ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*'],
+             ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*'],
+             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
+             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
+             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
+-            ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*'],
++            ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*'],
+             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
+             ['Notices', route('public.notices', [], false), 'notices*'],
+             ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
+             ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
++            ['ID Card', route('public.id-cards', [], false), 'id-cards*'],
++            ['Staff ID Card', route('public.id-cards.staff', [], false), 'id-cards/staff*'],
++            ['Admit Card', route('public.admit-card', [], false), 'admit-card*'],
++            ['E-Library', route('public.elibrary', [], false), 'e-library*'],
++            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
+         ];
+     } elseif ($role === 'admin') {
+@@ -285,6 +290,8 @@
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
+             ['Awards', route('admin.awards', [], false), 'admin/awards*'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
++            ['E-Library', route('public.elibrary', [], false), 'e-library*'],
++            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
+             ['Security', route('admin.security.index', [], false), 'admin/security*'],
+             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
+@@ -372,12 +379,14 @@
+             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
+             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
+             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
+-            ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
++            ['شڪايت / صلاح', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
+             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*', '📖'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
+             ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
++            ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
++            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
+             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
+             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
+@@ -404,7 +413,7 @@
+         if ($role === 'teacher') {
+             $more = [
+                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱️'],
+-                ['Chehra Enroll', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
++                ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
+                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
+                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
+                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
+@@ -415,12 +424,17 @@
+                 ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*', '📊'],
+                 ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*', '📖'],
+                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
+-                ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
++                ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
+                 ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*', '🕒'],
+                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+                 ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
+                 ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
++                ['ID Card', route('public.id-cards', [], false), 'id-cards*', '🪪'],
++                ['Staff ID Card', route('public.id-cards.staff', [], false), 'id-cards/staff*', '🪪'],
++                ['Admit Card', route('public.admit-card', [], false), 'admit-card*', '🎫'],
++                ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
++                ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+                 ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
+                 ];
+         }
+@@ -517,7 +531,7 @@
+         });
+     }
+     // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
+-    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
++    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
+     function markUrdu(root) {
+         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+         while ((n = w.nextNode())) {
+diff --git a/resources/views/pages/_ai-tutor.blade.php b/resources/views/pages/_ai-tutor.blade.php
+index 7781a0e..1df4ea8 100644
+--- a/resources/views/pages/_ai-tutor.blade.php
++++ b/resources/views/pages/_ai-tutor.blade.php
+@@ -1,6 +1,6 @@
+ <div class="lk-card" id="ai-tutor">
+     <div class="lk-title">🤖 AI Tutor <span class="sd" style="font-size:14px">(پڙهائي ۾ مدد)</span></div>
+-    <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. Roz {{ config('ai_tutor.daily_limit') }} sawal. Chats school safety ke liye dekhi ja sakti hain.</p>
++    <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. روزانو {{ config('ai_tutor.daily_limit') }} سوال. اسڪول جي حفاظت لاءِ چيٽس ڏسي سگهجن ٿيون.</p>
+     <div id="ai-log" style="max-height:340px;overflow-y:auto;margin-bottom:10px"></div>
+     <form id="ai-form">
+         <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="Apna sawal yahan likhein…" required></textarea>
+diff --git a/resources/views/pages/about.blade.php b/resources/views/pages/about.blade.php
+index f29d767..eb0ff61 100644
+--- a/resources/views/pages/about.blade.php
++++ b/resources/views/pages/about.blade.php
+@@ -41,7 +41,7 @@
+         @if (!empty($info->phone))<div class="row"><b>Phone:</b> {{ $info->phone }}</div>@endif
+         @if (!empty($info->email))<div class="row"><b>Email:</b> {{ $info->email }}</div>@endif
+         @if (!empty($info->map_location) && str_starts_with($info->map_location, 'http'))
+-            <div class="row"><a href="{{ $info->map_location }}" target="_blank" rel="noopener">Nakshe par dekhein &rarr;</a></div>
++            <div class="row"><a href="{{ $info->map_location }}" target="_blank" rel="noopener">نقشي تي ڏسو &rarr;</a></div>
+         @endif
+     </div>
+ 
+diff --git a/resources/views/pages/complaint-track.blade.php b/resources/views/pages/complaint-track.blade.php
+index ea9b765..c7db61f 100644
+--- a/resources/views/pages/complaint-track.blade.php
++++ b/resources/views/pages/complaint-track.blade.php
+@@ -1,6 +1,6 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Status dekhein')
++@section('title', 'اسٽيٽس ڏسو')
+ 
+ @section('content')
+     <div class="hero-lk">
+@@ -20,7 +20,7 @@
+         <form method="GET" action="{{ route('public.complaints.track', [], false) }}">
+             <label for="code">TRACKING CODE</label>
+             <input id="code" name="code" value="{{ $code }}" placeholder="GB-XXXXXX" maxlength="20" autocomplete="off">
+-            <div class="btn-row"><button type="submit">Dekhein</button></div>
++            <div class="btn-row"><button type="submit">ڏسو</button></div>
+         </form>
+     </div>
+ 
+diff --git a/resources/views/pages/elibrary-manage.blade.php b/resources/views/pages/elibrary-manage.blade.php
+index 9c40a5f..a48124a 100644
+--- a/resources/views/pages/elibrary-manage.blade.php
++++ b/resources/views/pages/elibrary-manage.blade.php
+@@ -6,7 +6,7 @@
+     @include('pages._hero', ['pill' => 'E-Library — Manage (Staff)'])
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+-    <p class="sd sd-note">هتان ڪهاڻي، نظم، ڪتاب، وڊيو ۽ گانو شامل / ايڊٽ / ڊليٽ ڪريو. Public E-Library ۾ رڳو ڏسڻ لاءِ آهن. <a href="{{ route('public.elibrary', [], false) }}">E-Library dekhen</a></p>
++    <p class="sd sd-note">هتان ڪهاڻي، نظم، ڪتاب، وڊيو ۽ گانو شامل / ايڊٽ / ڊليٽ ڪريو. Public E-Library ۾ رڳو ڏسڻ لاءِ آهن. <a href="{{ route('public.elibrary', [], false) }}">E-Library ڏسو</a></p>
+ 
+             <div class="lk-card">
+             <div class="lk-title">{{ $edit ? 'Edit Item' : 'Add Item' }}</div>
+diff --git a/resources/views/pages/elibrary.blade.php b/resources/views/pages/elibrary.blade.php
+index 139d0f4..50feb59 100644
+--- a/resources/views/pages/elibrary.blade.php
++++ b/resources/views/pages/elibrary.blade.php
+@@ -33,7 +33,7 @@
+             @php $embed = \App\Http\Controllers\ElibraryController::youtubeEmbed($f->media_url); [$label, $icon, $cta] = $types[$f->type]; @endphp
+             <div class="fb-item">
+                 <small>{{ $icon }} {{ $label }}</small>
+-                <h3 dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->title.' '.$f->content)]) style="margin:4px 0 8px">{{ $f->title }}</h3>
++                <h3 dir="auto" @class(['ur' => \App\Support\Script::isUrdu($f->title.' '.$f->content)]) style="margin:4px 0 8px">{{ $f->title }}</h3>
+                 @if ($f->image_url)<img src="{{ $f->image_url }}" alt="" style="max-width:100%;border-radius:12px;margin-bottom:8px">@endif
+                 @if ($embed)
+                     <div style="position:relative;padding-top:56%;margin-bottom:8px"><iframe src="{{ $embed }}" allowfullscreen loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:12px"></iframe></div>
+@@ -42,7 +42,7 @@
+                 @elseif ($f->media_url)
+                     <a class="btn" href="{{ $f->media_url }}" target="_blank" rel="noopener noreferrer">{{ $cta }}</a>
+                 @endif
+-                @if ($f->content)<p dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
++                @if ($f->content)<p dir="auto" @class(['ur' => \App\Support\Script::isUrdu($f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
+             </div>
+         @empty
+             <p class="sd sd-note">هن ڪيٽيگري ۾ اڃا ڪجهه ناهي.</p>
+diff --git a/resources/views/teacher/qr-scan.blade.php b/resources/views/teacher/qr-scan.blade.php
+index 729cf23..8087dd1 100644
+--- a/resources/views/teacher/qr-scan.blade.php
++++ b/resources/views/teacher/qr-scan.blade.php
+@@ -50,7 +50,7 @@
+             <p class="fs-who" id="who"></p>
+             <div class="sc-card" id="sc"></div>
+             <p class="fs-msg" id="result" role="status" aria-live="polite">ڪئميرا لوڊ ٿي رهيو آهي...</p>
+-            <div class="fs-tips"><span>&#9728; Achi roshni</span><span>15-25 cm door</span><span>QR seedha rakhein</span></div>
++            <div class="fs-tips"><span>&#9728; سٺي روشني</span><span>15-25 cm پري</span><span>QR سڌو رکو</span></div>
+         </div>
+         <canvas id="canvas" hidden></canvas>
+ 
+diff --git a/resources/views/timetable/assignments.blade.php b/resources/views/timetable/assignments.blade.php
+index ddbf82e..304d5d6 100644
+--- a/resources/views/timetable/assignments.blade.php
++++ b/resources/views/timetable/assignments.blade.php
+@@ -42,7 +42,7 @@
+             <datalist id="tt-subj">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
+             <label>Teacher
+                 <select name="teacher_id" required>
+-                    <option value="">— chunein —</option>
++                    <option value="">— چونڊيو —</option>
+                     @foreach ($teachers as $t)<option value="{{ $t->id }}">{{ $t->name }}@if ($t->subject) ({{ $t->subject }})@endif</option>@endforeach
+                 </select>
+             </label>
+diff --git a/resources/views/timetable/edit.blade.php b/resources/views/timetable/edit.blade.php
+index a15bc0c..caa2d83 100644
+--- a/resources/views/timetable/edit.blade.php
++++ b/resources/views/timetable/edit.blade.php
+@@ -59,7 +59,7 @@
+                 </table></div>
+                 <div class="tt-actions">
+                     <button class="tt-btn" type="submit">ٽائيم ٽيبل محفوظ ڪريو</button>
+-                    <a class="tt-btn alt" href="{{ route('public.timetable', ['class' => $class], false) }}" target="_blank">Dekhein / Print</a>
++                    <a class="tt-btn alt" href="{{ route('public.timetable', ['class' => $class], false) }}" target="_blank">ڏسو / Print</a>
+                 </div>
+                 <p class="tt-note">جيڪڏهن ڪو استاد ساڳئي وقت ڪنهن ٻئي ڪلاس ۾ آهي ته محفوظ نه ٿيندو ۽ سبب ڏيکاريو ويندو.</p>
+             </form>
+diff --git a/tests/Feature/ScriptDetectTest.php b/tests/Feature/ScriptDetectTest.php
+new file mode 100644
+index 0000000..f87056d
+--- /dev/null
++++ b/tests/Feature/ScriptDetectTest.php
+@@ -0,0 +1,18 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Support\Script;
++use Tests\TestCase;
++
++class ScriptDetectTest extends TestCase
++{
++    public function test_sindhi_and_urdu_text_are_told_apart(): void
++    {
++        $this->assertTrue(Script::isUrdu('یہ ایک کہانی ہے'));
++        $this->assertTrue(Script::isUrdu('چڑیا اور بچہ'));          // Urdu word with چ must still be Urdu
++        $this->assertFalse(Script::isUrdu('هي هڪ ڪهاڻي آهي'));      // Sindhi
++        $this->assertFalse(Script::isUrdu('ٻار ۽ پکي ڪتاب ڇپيو')); // Sindhi
++        $this->assertFalse(Script::isUrdu('English only'));
++    }
++}
+diff --git a/tests/Feature/StaffNavTest.php b/tests/Feature/StaffNavTest.php
+index 6438099..f9e75ad 100644
+--- a/tests/Feature/StaffNavTest.php
++++ b/tests/Feature/StaffNavTest.php
+@@ -14,15 +14,16 @@ class StaffNavTest extends TestCase
+     {
+         $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x-pass-1'), 'role' => 'admin', 'is_active' => 1]);
+         $this->actingAs($admin)->get('/admin/dashboard')->assertOk()
+-            ->assertSee('GR Register')->assertSee('Book Bank')->assertSee('Shikayat / Mashwara')
+-            ->assertDontSee('Alumni')->assertDontSee('Kids Corner')->assertDontSee('E-Library')
++            ->assertSee('GR Register')->assertSee('Book Bank')->assertSee('شڪايت / صلاح')->assertSee('Kids Corner')->assertSee('E-Library')
++            ->assertDontSee('Alumni')
+             ->assertDontSee('Parents Corner')->assertDontSee('Toppers')
+             ->assertDontSee('Password badlein');
+ 
+         $teacher = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x-pass-1'), 'role' => 'teacher', 'is_active' => 1]);
+         $this->actingAs($teacher)->get('/teacher/dashboard')->assertOk()
+-            ->assertSee('Chhutti')->assertSee('Time Table')->assertSee('Date Sheet')
+-            ->assertDontSee('Alumni')->assertDontSee('Kids Corner')->assertDontSee('E-Library')
++            ->assertSee('موڪل')->assertSee('Time Table')->assertSee('Date Sheet')
++            ->assertSee('Kids Corner')->assertSee('E-Library')->assertSee('Admit Card')->assertSee('ID Card')
++            ->assertDontSee('Alumni')
+             ->assertDontSee('Leaving Cert.')->assertDontSee('Password badlein');
+     }
+ 
