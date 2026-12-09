@@ -1,0 +1,121 @@
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index ec275c9..dc6284b 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -24,7 +24,7 @@
+     @endphp
+     @if ($papers->isNotEmpty())
+         <div class="pane">
+-            <div class="pane-h"><span class="ico">📝</span><div><b>Aane wale papers</b><small>{{ $myC ? 'Class '.implode(', ', $myC) : 'Sab classes' }}</small></div></div>
++            <div class="pane-h"><span class="ico">📝</span><div><b class="sd">ايندڙ پيپر</b><small>{{ $myC ? 'Class '.implode(', ', $myC) : 'سڀ ڪلاس' }}</small></div></div>
+             <div class="pane-b">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => count($myC) !== 1])</div>
+         </div>
+     @endif
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 662144c..8fcc7d7 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -25,7 +25,7 @@
+         /* Sindhi text uses CustomSindhi (the home-page hero look). Its ڄ looks like ڃ, so words containing ڄ get Noto Naskh Arabic (.sd-j, added by script below). */
+         .sd-j { font-family: 'Noto Naskh Arabic', serif !important; }
+         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
+-        .ur, .sd.ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
++        .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
+         .sd, .err, .ok { unicode-bidi: plaintext; }
+         .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif !important; font-size: 1.08em; line-height: 1.9; }
+         .sd-note { color: var(--muted); }
+@@ -517,14 +517,14 @@
+         });
+     }
+     // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
+-    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
++    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
+     function markUrdu(root) {
+         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+         while ((n = w.nextNode())) {
+             var el = n.parentNode;
+             if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(el.nodeName) || el.classList.contains('ur')) { continue; }
+             if (URDU.test(n.nodeValue) && !SINDHI.test(n.nodeValue)) { el.classList.add('ur'); }
+-            else if (/[\u0600-\u06FF]/.test(n.nodeValue) && !el.classList.contains('sd')) { el.classList.add('sd'); }
++            else if (/[\u0600-\u06FF]/.test(n.nodeValue) && !el.classList.contains('sd') && !el.closest('.ur,.dc-ur,.dc-sd')) { el.classList.add('sd'); }
+         }
+     }
+     document.addEventListener('DOMContentLoaded', function () {
+diff --git a/resources/views/pages/_upcoming-papers.blade.php b/resources/views/pages/_upcoming-papers.blade.php
+index c75009e..1a2aae1 100644
+--- a/resources/views/pages/_upcoming-papers.blade.php
++++ b/resources/views/pages/_upcoming-papers.blade.php
+@@ -1,12 +1,39 @@
+ @php $showClass = $showClass ?? true; @endphp
+ @if ($papers->isNotEmpty())
+-    <p style="margin:0 0 6px;font-size:13px;color:#555">{{ $papers->first()->sheet->title }}</p>
+-    @foreach ($papers as $p)
+-        <p style="margin:4px 0">
+-            <b>{{ $p->paper_date->format('d M') }}</b> <small>{{ $p->paper_date->format('l') }}</small> &mdash; {{ $p->subject }}
+-            @if ($showClass)<small>(Class {{ $p->class_name }})</small>@endif
+-            @if ($p->time_text)<small>&middot; {{ $p->time_text }}</small>@endif
+-        </p>
++    @once
++    <style>
++        .up-cap { margin:0 0 10px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#8B7B1E; text-transform:uppercase; }
++        .up-day { display:flex; gap:12px; align-items:stretch; margin:0 0 10px; }
++        .up-date { flex:none; align-self:flex-start; width:56px; border-radius:14px; background:#0F5132; color:#fff; text-align:center; padding:8px 0 6px; line-height:1.1; }
++        .up-date b { display:block; font-size:22px; font-weight:800; }
++        .up-date span { display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#E8D79A; }
++        .up-date em { display:block; font-style:normal; font-size:10px; opacity:.8; margin-top:2px; }
++        .up-list { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
++        .up-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#F6F4EC; border:1px solid #E9E2CC; border-radius:12px; padding:8px 12px; }
++        .up-sub { font-weight:700; color:#1F2A24; font-size:14px; }
++        .up-tags { display:flex; gap:6px; flex-wrap:wrap; }
++        .up-tag { font-size:11px; border-radius:999px; padding:2px 9px; white-space:nowrap; background:#EAF3EF; color:#0F5132; font-weight:600; }
++        .up-tag.t { background:#FDF3D8; color:#8B7B1E; }
++        .up-more { display:inline-block; margin-top:4px; font-weight:700; color:#0F5132; text-decoration:none; }
++    </style>
++    @endonce
++    <div class="up-cap">{{ $papers->first()->sheet->title }}</div>
++    @foreach ($papers->groupBy(fn ($p) => $p->paper_date->toDateString()) as $day => $rows)
++        @php $d = $rows->first()->paper_date; @endphp
++        <div class="up-day">
++            <div class="up-date"><b>{{ $d->format('d') }}</b><span>{{ $d->format('M') }}</span><em>{{ $d->format('D') }}</em></div>
++            <div class="up-list">
++                @foreach ($rows as $p)
++                    <div class="up-row">
++                        <span class="up-sub">{{ $p->subject }}</span>
++                        <span class="up-tags">
++                            @if ($showClass)<span class="up-tag">Class {{ $p->class_name }}</span>@endif
++                            @if ($p->time_text)<span class="up-tag t">{{ $p->time_text }}</span>@endif
++                        </span>
++                    </div>
++                @endforeach
++            </div>
++        </div>
+     @endforeach
+-    <p style="margin-top:8px"><a href="{{ route('public.datesheet', [], false) }}">Poori date sheet dekhein &rarr;</a></p>
++    <a class="up-more sd" href="{{ route('public.datesheet', [], false) }}">پوري ڊيٽ شيٽ ڏسو &rarr;</a>
+ @endif
+diff --git a/resources/views/pages/dictionary.blade.php b/resources/views/pages/dictionary.blade.php
+index ff5be04..e75e30e 100644
+--- a/resources/views/pages/dictionary.blade.php
++++ b/resources/views/pages/dictionary.blade.php
+@@ -57,7 +57,7 @@
+         @forelse ($words as $w)
+             <div class="dc-card">
+                 <div class="dc-top"><b>{{ $w->en }}</b><span class="dc-tag">{{ $w->cat }}</span></div>
+-                <div class="dc-ur">{{ $w->ur }}</div>
++                <div class="dc-ur ur" dir="rtl">{{ $w->ur }}</div>
+                 @if ($w->sd !== '')<div class="dc-sd">{{ $w->sd }}</div>@endif
+             </div>
+         @empty
+diff --git a/tests/Feature/DateSheetVisibilityTest.php b/tests/Feature/DateSheetVisibilityTest.php
+index 769246e..eabbc42 100644
+--- a/tests/Feature/DateSheetVisibilityTest.php
++++ b/tests/Feature/DateSheetVisibilityTest.php
+@@ -81,7 +81,7 @@ class DateSheetVisibilityTest extends TestCase
+         $t = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
+ 
+         $this->actingAs($t)->get('/teacher/dashboard')->assertOk()
+-            ->assertSee('Aane wale papers')->assertSee('Mathematics-VII')->assertSee('Science-VIII')->assertDontSee('Old-Paper-VII');
++            ->assertSee('ايندڙ پيپر')->assertSee('Mathematics-VII')->assertSee('Science-VIII')->assertDontSee('Old-Paper-VII');
+     }
+ 
+     public function test_new_sheet_is_public_by_default_and_publish_toggle_works(): void
