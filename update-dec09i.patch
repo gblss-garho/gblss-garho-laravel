@@ -1,0 +1,146 @@
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 20f8961..cb81f2f 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -49,6 +49,15 @@
+         .ajrak { height:5px; background: linear-gradient(90deg,#C9A227,#0F5132 50%,#C9A227); }
+         .nav { display:flex; gap:6px; overflow-x:auto; padding: 0 0 10px; scrollbar-width:none; }
+         .nav::-webkit-scrollbar { display:none; }
++        .ng-btn { flex:none; white-space:nowrap; font: inherit; font-size:14px; font-weight:600; padding:6px 14px; border-radius:999px; background:rgba(255,255,255,.10); color:#FAF6ECDD; border:1px solid rgba(255,255,255,.16); cursor:pointer; }
++        .ng-btn i { font-style:normal; font-size:11px; opacity:.8; }
++        .ng-btn:hover { background:rgba(255,255,255,.18); color:#fff; transform:none; }
++        .ng-btn.on { background: linear-gradient(135deg,#DBB43C,#C9A227); color:#1F2A24; border-color:transparent; }
++        .nav-sub { padding:0 0 10px; }
++        .nav-sub .ng-links { display:flex; gap:6px; flex-wrap:wrap; }
++        .nav-sub .ng-links[hidden] { display:none; }
++        .nav-sub:not(:has(.ng-links:not([hidden]))) { display:none; }
++        .more-grp { margin:10px 6px 2px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#8B7B1E; }
+         .nav a { flex:none; white-space:nowrap; text-decoration:none; color:#FAF6ECBB; font: inherit; font-size:14px; font-weight:500; padding: 6px 14px; border-radius:999px; }
+         .nav a:hover { background: rgba(255,255,255,.12); color:#fff; }
+         .nav a.on { background: linear-gradient(135deg,#DBB43C,#C9A227); color:#1F2A24; font-weight:600; }
+@@ -64,7 +73,7 @@
+             .brand small { display:none; }
+             .flag { display:none; }
+             .head-btn { font-size:11px; padding:6px 10px; }
+-            .nav { display:none; }
++            .nav, .nav-sub { display:none !important; }
+             .m-nav { display:flex; position:fixed; left:10px; right:10px; bottom:10px; z-index:70; background:rgba(6,63,49,.96); backdrop-filter:blur(14px); border:1px solid rgba(217,169,26,.22); border-radius:18px; padding:6px; box-shadow:0 14px 36px rgba(0,0,0,.22); justify-content:space-around; }
+             .m-nav a, .m-nav button { color:#fff; font: inherit; font-size:10px; font-weight:600; padding:7px 9px; border-radius:12px; min-width:58px; text-align:center; text-decoration:none; background:transparent; border:0; margin:0; cursor:pointer; }
+             .m-nav a.on, .m-nav button.on { background:#D9A91A; color:#17231F; }
+@@ -466,26 +475,111 @@
+                 @endauth
+             </div>
+         </div>
++        @php
++            // Tabs are grouped (one chip per group) so the bar stays short. Links and routes are the same as before; only the arrangement changes.
++            $groupMaps = [
++                'admin' => [
++                    'Students' => ['Students', 'GR Register', 'Promotions', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
++                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave'],
++                    'Exams' => ['Results', 'Results History', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
++                    'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
++                    'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
++                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints', 'شڪايت / صلاح'],
++                    'System' => ['Security', 'Security Logs', 'Activity', 'Activity Log', 'Backups', 'Settings', 'School Settings'],
++                ],
++                'teacher' => [
++                    'Attendance' => ['Attendance', 'چهرو رجسٽر', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
++                    'Exams' => ['Marks Entry', 'Class Gazette', 'Auto Paper', 'Date Sheet', 'Syllabus'],
++                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'موڪل'],
++                    'Library' => ['E-Library', 'Kids Corner', 'Dictionary', 'Library Manage'],
++                    'Cards' => ['ID Card', 'Staff ID Card', 'Admit Card'],
++                    'Info' => ['Notices', 'Downloads'],
++                ],
++                'public' => [
++                    'Results' => ['Results', 'Toppers'],
++                    'Cards' => ['ID Card', 'Admit Card', 'Leaving Cert.', 'Leaving Certificate'],
++                    'Learning' => ['E-Library', 'Kids Corner', 'Dictionary', 'Textbooks', 'Text Books', 'Syllabus'],
++                    'Notices' => ['Notices', 'Calendar', 'Date Sheet', 'Downloads'],
++                    'School' => ['Staff', 'Gallery', 'Alumni', 'About'],
++                    'Contact' => ['Contact Us', 'Feedback', 'شڪايت', 'شڪايت / صلاح'],
++                ],
++            ];
++            $gm = $groupMaps[in_array($role, ['admin', 'teacher'], true) ? $role : 'public'];
++            $groupOf = [];
++            foreach ($gm as $gName => $labels) { foreach ($labels as $l) { $groupOf[$l] = $gName; } }
++            // desktop bar: ungrouped tabs stay in place, each group is one chip at the spot of its first tab
++            $navTop = []; $navGroups = [];
++            foreach ($nav as $item) {
++                $g = $groupOf[$item[0]] ?? null;
++                if ($item[1] === null) { continue; }
++                if ($g === null) { $navTop[] = ['link', $item]; continue; }
++                if (! isset($navGroups[$g])) { $navGroups[$g] = []; $navTop[] = ['group', $g]; }
++                $navGroups[$g][] = $item;
++            }
++            // chips and links follow the order in the map above, not the order the tabs happen to be listed in
++            $order = array_keys($gm);
++            $navGroups = array_replace(array_intersect_key(array_flip($order), $navGroups), $navGroups);
++            $slots = array_values(array_filter(array_keys($navTop), fn ($i) => $navTop[$i][0] === 'group'));
++            foreach (array_keys($navGroups) as $k => $gName) { $navTop[$slots[$k]] = ['group', $gName]; }
++            foreach ($navGroups as $gName => $its) { usort($its, fn ($a, $b) => array_search($a[0], $gm[$gName]) <=> array_search($b[0], $gm[$gName])); $navGroups[$gName] = $its; }
++            $activeGroup = null;
++            foreach ($navGroups as $g => $items) { foreach ($items as $it) { if (request()->is($it[2])) { $activeGroup = $g; } } }
++        @endphp
+         <nav class="nav">
+-            @foreach ($nav as [$label, $url, $pattern])
+-                @if ($url === null)
+-                    <span style="color:#D9A91A;opacity:.7;padding:0 4px;align-self:center">|</span>
++            @foreach ($navTop as [$kind, $v])
++                @if ($kind === 'link')
++                    <a href="{{ $v[1] }}" class="{{ request()->is($v[2]) ? 'on' : '' }}">{{ $v[0] }}</a>
+                 @else
+-                    <a href="{{ $url }}" class="{{ request()->is($pattern) ? 'on' : '' }}">{{ $label }}</a>
++                    <button type="button" class="ng-btn {{ $activeGroup === $v ? 'on' : '' }}" data-g="{{ \Illuminate\Support\Str::slug($v) }}">{{ $v }} <i>&#9662;</i></button>
+                 @endif
+             @endforeach
+         </nav>
++        <nav class="nav nav-sub" id="navSub">
++            @foreach ($navGroups as $g => $items)
++                <div class="ng-links" data-g="{{ \Illuminate\Support\Str::slug($g) }}" @if ($activeGroup !== $g) hidden @endif>
++                    @foreach ($items as $it)
++                        <a href="{{ $it[1] }}" class="{{ request()->is($it[2]) ? 'on' : '' }}">{{ $it[0] }}</a>
++                    @endforeach
++                </div>
++            @endforeach
++        </nav>
+     </div>
+     <div class="ajrak"></div>
+ </header>
+ 
++<script>
++(function () {
++    var bar = document.querySelector('.nav'), sub = document.getElementById('navSub');
++    if (!bar || !sub) { return; }
++    bar.addEventListener('click', function (e) {
++        var b = e.target.closest('.ng-btn'); if (!b) { return; }
++        var g = b.getAttribute('data-g'), box = sub.querySelector('.ng-links[data-g="' + g + '"]');
++        var open = box && !box.hidden;
++        sub.querySelectorAll('.ng-links').forEach(function (x) { x.hidden = true; });
++        bar.querySelectorAll('.ng-btn').forEach(function (x) { x.classList.remove('open'); });
++        if (box && !open) { box.hidden = false; b.classList.add('open'); }
++        sub.style.display = (box && !open) ? 'block' : 'none';
++    });
++})();
++</script>
+ <div class="more-backdrop" id="moreBackdrop"></div>
+ <div class="more-sheet" id="moreSheet" role="dialog" aria-label="More">
+     <div class="more-head"><span>More</span><button type="button" id="moreClose" aria-label="Close">&#10005;</button></div>
+     <div class="more-list">
+-        @foreach ($more as [$label, $url, $pattern, $icon])
++        @php
++            $moreTop = []; $moreG = [];
++            foreach ($more as $it) { $g = $groupOf[$it[0]] ?? null; if ($g === null) { $moreTop[] = $it; } else { $moreG[$g][] = $it; } }
++            $moreG = array_replace(array_intersect_key(array_flip(array_keys($gm)), $moreG), $moreG);
++        @endphp
++        @foreach ($moreTop as [$label, $url, $pattern, $icon])
+             <a href="{{ $url }}" class="{{ request()->is($pattern) ? 'on' : '' }}"><span class="ic">{{ $icon }}</span><span class="lb">{{ $label }}</span><span class="ar">&rsaquo;</span></a>
+         @endforeach
++        @foreach ($moreG as $g => $items)
++            <div class="more-grp">{{ $g }}</div>
++            @foreach ($items as [$label, $url, $pattern, $icon])
++                <a href="{{ $url }}" class="{{ request()->is($pattern) ? 'on' : '' }}"><span class="ic">{{ $icon }}</span><span class="lb">{{ $label }}</span><span class="ar">&rsaquo;</span></a>
++            @endforeach
++        @endforeach
+     </div>
+ </div>
+ <nav class="m-nav" aria-label="Main">
