@@ -1,0 +1,148 @@
+diff --git a/app/Http/Controllers/AdminStudentController.php b/app/Http/Controllers/AdminStudentController.php
+index 76a534d..3a5aaf0 100644
+--- a/app/Http/Controllers/AdminStudentController.php
++++ b/app/Http/Controllers/AdminStudentController.php
+@@ -84,6 +84,56 @@ class AdminStudentController extends Controller
+         return $max + 1;
+     }
+ 
++    /** Several provisional students at once (one per line: name | father's name), taking the next free seat numbers in order. */
++    public function bulkProvisionalForm(Request $request)
++    {
++        $class = trim((string) $request->query('class', 'VI'));
++
++        return view('admin.students.provisional-bulk', ['class' => $class, 'nextSeat' => $this->nextSeatFor($class), 'unseated' => $this->unseatedCount($class)]);
++    }
++
++    private function nextSeatFor(string $class): ?int
++    {
++        $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
++
++        return $base === null ? null : max($base, (int) Student::where('class', $class)->max('seat_no')) + 1;
++    }
++
++    private function unseatedCount(string $class): int
++    {
++        return Student::where('class', $class)->where('passed_out', false)->where(fn ($q) => $q->whereNull('seat_no')->orWhere('seat_no', ''))->count();
++    }
++
++    public function bulkProvisionalStore(Request $request)
++    {
++        $data = $request->validate(['class' => ['required', 'string', 'max:50'], 'lines' => ['required', 'string', 'max:5000']]);
++        $class = trim($data['class']);
++        $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
++        if ($base === null) {
++            return back()->withInput()->withErrors(['class' => 'Class VI, VII ya VIII chunein.']);
++        }
++        if ($this->unseatedCount($class) > 0) {
++            return back()->withInput()->withErrors(['lines' => 'Pehle is class ke maujooda students ko seat number dein (Admit Cards > "Seat No lagayen"), warna seat numbers takra jayenge.']);
++        }
++        $rows = collect(preg_split('/\r\n|\r|\n/', $data['lines']))->map(fn ($l) => trim($l))->filter()->values();
++        $seat = $this->nextSeatFor($class);
++        if ($seat + $rows->count() - 1 > $base + \App\Services\SeatNumbers::MAX_PER_CLASS) {
++            return back()->withInput()->withErrors(['lines' => 'Itne seat numbers is class mein nahi bachay.']);
++        }
++        DB::transaction(function () use ($rows, $class, &$seat) {
++            foreach ($rows as $line) {
++                [$name, $father] = array_pad(array_map('trim', explode('|', $line, 2)), 2, null);
++                Student::create([
++                    'id' => str_replace('-', '', (string) Str::uuid()), 'gr_number' => 'P-'.$seat, 'name' => $name,
++                    'father_name' => $father ?: null, 'class' => $class, 'seat_no' => $seat, 'passed_out' => 0,
++                ]);
++                $seat++;
++            }
++        });
++
++        return redirect(route('admin.students.index', ['q' => 'P-'], false))->with('ok', $rows->count().' عارضي students add ho gaye (seat '.($seat - $rows->count()).' se '.($seat - 1).').');
++    }
++
+     public function create(Request $request)
+     {
+         $gr = (int) $request->query('gr', 0);
+diff --git a/resources/views/admin/students/index.blade.php b/resources/views/admin/students/index.blade.php
+index 42dc2dc..391f300 100644
+--- a/resources/views/admin/students/index.blade.php
++++ b/resources/views/admin/students/index.blade.php
+@@ -45,6 +45,7 @@
+         <button type="submit">Talaash</button>
+         <a href="{{ route('admin.students.create') }}">+ نئون شاگرد</a>
+         <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 کان)</a>
++        <a href="{{ route('admin.students.provisional', [], false) }}">+ عارضي شاگرد (گڏ)</a>
+         <a href="{{ route('admin.students.contacts', [], false) }}">&#128222; Parents Contacts (Excel)</a>
+         <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; والدين کي نوٽيس</a>
+     </form>
+diff --git a/resources/views/admin/students/provisional-bulk.blade.php b/resources/views/admin/students/provisional-bulk.blade.php
+new file mode 100644
+index 0000000..84ee184
+--- /dev/null
++++ b/resources/views/admin/students/provisional-bulk.blade.php
+@@ -0,0 +1,31 @@
++@extends('layouts.portal')
++
++@section('title', 'عارضي شاگرد')
++
++@section('content')
++    <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
++    <h1 class="sd">عارضي شاگرد (هڪ ئي وقت)</h1>
++    <p class="sd sd-note">جن شاگردن جا دستاويز پورا ناهن، انهن کي هتان گڏ شامل ڪريو. هر هڪ کي ترتيب سان ايندڙ seat نمبر ملندو.</p>
++
++    @if ($errors->any())
++        <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
++    @endif
++
++    <form method="GET" action="{{ route('admin.students.provisional') }}" style="margin:8px 0">
++        Class <select name="class" onchange="this.form.submit()">@foreach (array_keys(\App\Services\SeatNumbers::BASE) as $c)<option value="{{ $c }}" @selected($class === $c)>{{ $c }}</option>@endforeach</select>
++    </form>
++
++    @if ($unseated > 0)
++        <p style="color:#991B1B" class="sd"><b>{{ $unseated }}</b> موجوده شاگردن کي اڃا seat نمبر ناهي. پهريان Admit Cards ۾ "Seat No لڳايو" دٻايو، پوءِ هتي شامل ڪريو.</p>
++    @else
++        <p>Pehla seat number: <b>{{ $nextSeat }}</b></p>
++    @endif
++
++    <form method="POST" action="{{ route('admin.students.provisional.store') }}">
++        @csrf
++        <input type="hidden" name="class" value="{{ $class }}">
++        <p>Har line mein ek student: <code>Naam | Walid ka naam</code> (walid ka naam zaroori nahi)<br>
++            <textarea name="lines" rows="14" style="width:100%" placeholder="Rehan | M. Jumman&#10;Riaz&#10;Niaz">{{ old('lines') }}</textarea></p>
++        <button type="submit" @disabled($unseated > 0)>Add karein</button>
++    </form>
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index 893ea5a..727bbed 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -104,6 +104,8 @@ Route::get('/teacher/absentees', [\App\Http\Controllers\TeacherAbsenteesControll
+ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+     Route::get('parents-notice', [\App\Http\Controllers\AdminParentsNoticeController::class, 'index'])->name('parents-notice');
+     Route::get('students-contacts', [\App\Http\Controllers\AdminContactsController::class, 'download'])->name('students.contacts');
++    Route::get('students/provisional', [\App\Http\Controllers\AdminStudentController::class, 'bulkProvisionalForm'])->name('students.provisional');
++    Route::post('students/provisional', [\App\Http\Controllers\AdminStudentController::class, 'bulkProvisionalStore'])->name('students.provisional.store');
+     Route::post('students/{student}/enroll', [\App\Http\Controllers\AdminStudentController::class, 'enroll'])->name('students.enroll');
+     Route::resource('students', \App\Http\Controllers\AdminStudentController::class)->except(['show']);
+     Route::get('results', [\App\Http\Controllers\AdminResultController::class, 'index'])->name('results.index');
+diff --git a/tests/Feature/ProvisionalStudentTest.php b/tests/Feature/ProvisionalStudentTest.php
+index 53d64aa..c39631c 100644
+--- a/tests/Feature/ProvisionalStudentTest.php
++++ b/tests/Feature/ProvisionalStudentTest.php
+@@ -50,4 +50,20 @@ class ProvisionalStudentTest extends TestCase
+         $this->assertTrue(DB::table('gr_register')->where('reg_no', 11)->exists());
+         $this->assertSame(1, DB::table('student_results')->where('student_id', $s->id)->count());
+     }
++
++    public function test_bulk_add_continues_after_the_last_seat_and_refuses_when_seats_are_missing(): void
++    {
++        $admin = $this->admin();
++        foreach (range(1, 3) as $i) {
++            Student::create(['id' => 'a'.$i, 'gr_number' => (string) $i, 'name' => 'S'.$i, 'class' => 'VI', 'passed_out' => 0, 'seat_no' => 600 + $i]);
++        }
++        $this->actingAs($admin)->get('/admin/students/provisional?class=VI')->assertOk()->assertSee('604');
++        $this->actingAs($admin)->post('/admin/students/provisional', ['class' => 'VI', 'lines' => "Rehan | M. Jumman\nRiaz\nNiaz"])->assertRedirect();
++        $this->assertSame(['P-604', 'P-605', 'P-606'], Student::where('gr_number', 'like', 'P-%')->orderBy('seat_no')->pluck('gr_number')->all());
++        $this->assertSame('M. Jumman', Student::where('name', 'Rehan')->value('father_name'));
++
++        Student::create(['id' => 'z', 'gr_number' => '9', 'name' => 'No Seat', 'class' => 'VI', 'passed_out' => 0]);
++        $this->actingAs($admin)->post('/admin/students/provisional', ['class' => 'VI', 'lines' => 'Extra'])->assertSessionHasErrors('lines');
++        $this->assertSame(0, Student::where('name', 'Extra')->count());
++    }
+ }
