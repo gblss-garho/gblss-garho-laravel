@@ -1,0 +1,1736 @@
+diff --git a/resources/views/admin/activity.blade.php b/resources/views/admin/activity.blade.php
+index 50a7550..adb59e0 100644
+--- a/resources/views/admin/activity.blade.php
++++ b/resources/views/admin/activity.blade.php
+@@ -5,20 +5,20 @@
+ @section('content')
+     <h1>Activity Log</h1>
+     <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
+-    <p style="font-size:13px;color:#555">Admin ne kya badla, kab aur kahan se. Sirf field ke naam likhe jate hain, qeemat (marks, password wagaira) kabhi nahi. 180 din baad purane record khud hat jate hain.</p>
++    <p style="font-size:13px;color:#555">ايڊمن ڇا بدلايو، ڪڏهن ۽ ڪٿان. رڳو فيلڊ جا نالا لکيا وڃن ٿا، قيمت (مارڪس، پاسورڊ وغيره) ڪڏهن به نه. 180 ڏينهن کان پوءِ پراڻا رڪارڊ پاڻ هٽجي وڃن ٿا.</p>
+ 
+     <form method="GET" action="{{ route('admin.activity.index', [], false) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px">
+         <label>Pichle din <input type="number" name="days" value="{{ $days }}" min="1" max="365" style="width:80px"></label>
+         <label>Qisam
+             <select name="type">
+-                <option value="">Sab</option>
++                <option value="">سڀ</option>
+                 <option value="changes" @selected($type === 'changes')>Tabdeeliyan</option>
+                 <option value="logins" @selected($type === 'logins')>Login / Logout</option>
+                 <option value="passwords" @selected($type === 'passwords')>Password</option>
+             </select>
+         </label>
+         <label>Talash <input type="text" name="q" value="{{ $q }}" placeholder="naam, route, IP"></label>
+-        <button type="submit">Dekhein</button>
++        <button type="submit">ڏسو</button>
+     </form>
+ 
+     <div style="overflow-x:auto">
+@@ -42,7 +42,7 @@
+                 <td style="font-size:12px">{{ $l->ip }}</td>
+             </tr>
+         @empty
+-            <tr><td colspan="5">Koi record nahi.</td></tr>
++            <tr><td colspan="5">ڪو رڪارڊ ناهي.</td></tr>
+         @endforelse
+     </table>
+     </div>
+diff --git a/resources/views/admin/admit-cards/index.blade.php b/resources/views/admin/admit-cards/index.blade.php
+index 9e9dc3d..5b9e413 100644
+--- a/resources/views/admin/admit-cards/index.blade.php
++++ b/resources/views/admin/admit-cards/index.blade.php
+@@ -14,14 +14,14 @@
+     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">
+     <form class="pc-noprint" method="GET" action="{{ route('admin.attendance-sheets.pdf', [], false) }}" target="_blank" style="margin:14px 0;padding:12px;border:1px solid #E3DCC7;border-radius:10px">
+         <b>Exam Attendance Sheet (PDF, A4, 25 students har page)</b><br>
+-        <select name="class" style="margin-top:8px"><option value="all">Sab classes (VI, VII, VIII)</option>@foreach (array_keys(\App\Services\SeatNumbers::BASE) as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach</select>
++        <select name="class" style="margin-top:8px"><option value="all">سڀ ڪلاس (VI, VII, VIII)</option>@foreach (array_keys(\App\Services\SeatNumbers::BASE) as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach</select>
+         <input type="text" name="subject" placeholder="Subject (jaise Mathematics)" style="margin-top:8px">
+         <input type="date" name="date" style="margin-top:8px">
+         <button type="submit" style="margin-top:8px">&#128424; Attendance Sheet PDF</button>
+-        <br><small>Subject ya date khali chhor den to PDF me khali jagah rahegi, haath se likh saktay hain.</small>
++        <br><small>مضمون يا تاريخ خالي ڇڏيو ته PDF ۾ خالي جاءِ رهندي، هٿ سان لکي سگهو ٿا.</small>
+     </form>
+     @if ($classes->isNotEmpty())
+-        <p class="pc-noprint" style="margin-top:12px"><b>Class chunein (preview aur Print All):</b><br>
++        <p class="pc-noprint" style="margin-top:12px"><b>ڪلاس چونڊيو (preview ۽ Print All):</b><br>
+             @foreach ($classes as $c)
+                 <a class="btn {{ $selected === $c ? '' : 'ghost' }}" href="{{ route('admin.admit-cards.index', ['class' => $c], false) }}">Class {{ $c }}</a>
+             @endforeach
+@@ -35,14 +35,14 @@
+         <form class="pc-noprint" method="POST" action="{{ route('admin.admit-cards.seats', [], false) }}" style="margin:8px 0">
+             @csrf
+             <input type="hidden" name="class" value="{{ $selected }}">
+-            <button type="submit">Seat No lagayen ({{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se, jin ke nahi lage)</button>
+-            <button type="submit" name="reset" value="1" class="ghost" onclick="return confirm('Class {{ $selected }} ke sab seat numbers dobara {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se tarteeb se lagen?')">Sab dobara {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} se</button>
++            <button type="submit">Seat No لڳايو ({{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} کان، جن کي نه لڳا آهن)</button>
++            <button type="submit" name="reset" value="1" class="ghost" onclick="return confirm('ڪلاس {{ $selected }} جا سڀ seat نمبر ٻيهر {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} کان ترتيب سان لڳائڻا آهن؟')">سڀ ٻيهر {{ \App\Services\SeatNumbers::BASE[$selected] + 1 }} کان</button>
+         </form>
+     @endif
+     @if ($grid->isNotEmpty())
+         <p class="pc-noprint">
+             <a class="btn" href="{{ route('admin.admit-cards.class-pdf', ['class' => $selected], false) }}">&#128424; Print All ({{ $grid->count() }}) &mdash; PDF</a>
+-            <a class="btn ghost" href="#" onclick="window.print();return false">Page se print</a>
++            <a class="btn ghost" href="#" onclick="window.print();return false">Page مان print</a>
+         </p>
+         <div class="pc-cards">
+             @foreach ($grid as $st)
+@@ -69,7 +69,7 @@
+             @endforeach
+         </table>
+         @if ($students->count() === 50)
+-            <p>Sirf pehle 50 dikhaye gaye — talaash se chhota karen.</p>
++            <p>رڳو پهريان 50 ڏيکاريا ويا — ڳولا سان ننڍو ڪريو.</p>
+         @endif
+     @endif
+     @endif
+diff --git a/resources/views/admin/awards.blade.php b/resources/views/admin/awards.blade.php
+index 6250336..eb001b8 100644
+--- a/resources/views/admin/awards.blade.php
++++ b/resources/views/admin/awards.blade.php
+@@ -5,11 +5,11 @@
+ @section('content')
+     <h1>Student &amp; Teacher of the Month</h1>
+     @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
+-    <p class="sd sd-note">Mahine ke aakhir mein sab se regular aur punctual student aur teacher khud chun liya jata hai aur home page par dikhta hai. Yahan se doosra naam chun sakte hain ya chhupa sakte hain.</p>
++    <p class="sd sd-note">مهيني جي آخر ۾ سڀ کان باقاعدي ۽ وقت جو پابند شاگرد ۽ استاد پاڻ چونڊجي ٿو ۽ home page تي ڏسجي ٿو. هتان ٻيو نالو چونڊي يا لڪائي سگهو ٿا.</p>
+     <form method="GET" action="{{ route('admin.awards', [], false) }}" style="margin:8px 0">
+         <label>Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
+     </form>
+-    <p style="font-size:13px">Hisab: hazri % minus 1.5 number har late din ka. Kam az kam {{ $min }} din ki hazri chahiye. Leave ko absent nahi ginta.</p>
++    <p style="font-size:13px">حساب: حاضري % مائنس 1.5 نمبر هر دير وارو ڏينهن. گهٽ ۾ گهٽ {{ $min }} ڏينهن جي حاضري گهربل آهي. Leave کي absent نٿو ڳڻجي.</p>
+ 
+     @foreach (['student' => 'Student of the Month', 'teacher' => 'Teacher of the Month'] as $kind => $title)
+         <div class="lk-card" style="margin:12px 0">
+@@ -19,7 +19,7 @@
+                 <p><b>{{ $cur->name }}</b> ({{ $cur->label }}) {{ $cur->manual ? '— aap ne chuna' : '— khud chuna gaya' }} {{ $cur->hidden ? '— HOME PAR CHHUPA HAI' : '' }}</p>
+                 <form method="POST" action="{{ route('admin.awards.hide', [], false) }}" style="display:inline">@csrf <input type="hidden" name="month" value="{{ $month }}"><input type="hidden" name="kind" value="{{ $kind }}"><button type="submit" class="ghost">{{ $cur->hidden ? 'Dobara dikhayen' : 'Home se chhupayen' }}</button></form>
+             @else
+-                <p>Is mahine ke liye koi nahi (hazri ka data kam hai).</p>
++                <p>هن مهيني لاءِ ڪو ناهي (حاضري جو ڊيٽا گهٽ آهي).</p>
+             @endif
+             @if ($cand[$kind])
+                 <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px">
+@@ -34,5 +34,5 @@
+             @endif
+         </div>
+     @endforeach
+-    <form method="POST" action="{{ route('admin.awards.recompute', [], false) }}" onsubmit="return confirm('Is mahine ke dono winner dobara nikalen? (aap ke chune hue bhi hat jayenge)')">@csrf <input type="hidden" name="month" value="{{ $month }}"><button type="submit" class="ghost">Dobara hisab karen</button></form>
++    <form method="POST" action="{{ route('admin.awards.recompute', [], false) }}" onsubmit="return confirm('هن مهيني جا ٻئي winner ٻيهر ڪڍڻا آهن؟ (توهان جا چونڊيل به هٽي ويندا)')">@csrf <input type="hidden" name="month" value="{{ $month }}"><button type="submit" class="ghost">ٻيهر حساب ڪريو</button></form>
+ @endsection
+diff --git a/resources/views/admin/backups.blade.php b/resources/views/admin/backups.blade.php
+index 9214070..d3b151e 100644
+--- a/resources/views/admin/backups.blade.php
++++ b/resources/views/admin/backups.blade.php
+@@ -8,13 +8,13 @@
+     @if (session('err'))<div class="err">{{ session('err') }}</div>@endif
+ 
+     @if ($stale)
+-        <div class="err"><b>⚠️ Naya backup nahi hai.</b> Aakhri backup {{ $rows->isEmpty() ? 'koi nahi' : '36 ghante se purana' }} hai. Server ka roz ka cron check karein ya neeche se abhi banayein.</div>
++        <div class="err"><b>⚠️ نئون backup ناهي.</b> آخري backup {{ $rows->isEmpty() ? 'ڪو ناهي' : '36 ڪلاڪ کان پراڻو' }} آهي. سرور جو روزانو cron چيڪ ڪريو يا هيٺان هاڻي ٺاهيو.</div>
+     @else
+         <div class="ok">✅ Aakhri backup: {{ $rows->first()['at']->format('d M Y H:i') }}</div>
+     @endif
+ 
+     <form method="POST" action="{{ route('admin.backup', [], false) }}" style="margin:10px 0">@csrf
+-        <button type="submit">⬇ Abhi naya backup banayein aur download karein</button>
++        <button type="submit">⬇ هاڻي نئون backup ٺاهيو ۽ download ڪريو</button>
+     </form>
+ 
+     <div style="overflow-x:auto">
+@@ -29,26 +29,26 @@
+                 <td><a href="{{ route('admin.backups.file', $r['name'], false) }}">Download</a></td>
+             </tr>
+         @empty
+-            <tr><td colspan="5">Abhi koi backup nahi.</td></tr>
++            <tr><td colspan="5">اڃا ڪو backup ناهي.</td></tr>
+         @endforelse
+     </table>
+     </div>
+ 
+     <div class="lk-card" style="margin-top:14px">
+         <h3>Backup mehfooz rakhein</h3>
+-        <p>Backup isi server ke andar rehte hain. Server kharab ho gaya to ye bhi chale jayenge, is liye <b>har hafte ek backup apne phone ya Google Drive mein download karke rakhein</b>.</p>
++        <p>Backup هن ئي سرور اندر رهن ٿا. سرور خراب ٿيو ته اهي به هليا ويندا، تنهن ڪري <b>هر هفتي هڪ backup پنهنجي فون يا Google Drive ۾ download ڪري رکو</b>.</p>
+         <p>Email par khud bhejna:
+-            @if ($emailTo && $mailReady) ✅ chalu hai ({{ $emailTo }})
+-            @elseif ($emailTo) ⚠️ <code>BACKUP_EMAIL_TO</code> set hai magar <code>MAIL_MAILER</code> abhi theek nahi
+-            @else band hai. Chalu karne ke liye server <code>.env</code> mein <code>BACKUP_EMAIL_TO=aap@gmail.com</code> aur MAIL_* settings daalein.
++            @if ($emailTo && $mailReady) ✅ هلندڙ آهي ({{ $emailTo }})
++            @elseif ($emailTo) ⚠️ <code>BACKUP_EMAIL_TO</code> set آهي پر <code>MAIL_MAILER</code> اڃا ٺيڪ ناهي
++            @else بند آهي. هلائڻ لاءِ سرور <code>.env</code> ۾ <code>BACKUP_EMAIL_TO=aap@gmail.com</code> ۽ MAIL_* settings وجهو.
+             @endif
+         </p>
+-        <h3>Restore kaise karein</h3>
++        <h3>Restore ڪيئن ڪجي</h3>
+         <ol>
+-            <li>Upar se sahi (✅) backup download karein.</li>
+-            <li>Hosting panel mein <b>phpMyAdmin</b> kholein, apna database chunein.</li>
+-            <li><b>Import</b> par jayein, file chunein (<code>.sql.gz</code> seedha chal jati hai) aur Go dabayein.</li>
+-            <li>Restore se pehle maujooda database ka ek naya backup zaroor le lein.</li>
++            <li>مٿان صحيح (✅) backup download ڪريو.</li>
++            <li>Hosting panel ۾ <b>phpMyAdmin</b> کوليو، پنهنجو database چونڊيو.</li>
++            <li><b>Import</b> تي وڃو، فائل چونڊيو (<code>.sql.gz</code> سڌو هلي ٿي) ۽ Go دٻايو.</li>
++            <li>Restore کان اڳ موجوده database جو هڪ نئون backup ضرور وٺو.</li>
+         </ol>
+     </div>
+ @endsection
+diff --git a/resources/views/admin/bookbank.blade.php b/resources/views/admin/bookbank.blade.php
+index 46be149..17e33f4 100644
+--- a/resources/views/admin/bookbank.blade.php
++++ b/resources/views/admin/bookbank.blade.php
+@@ -20,7 +20,7 @@
+         @foreach ($errors->all() as $e)<div class="bb-er bb-noprint">{{ $e }}</div>@endforeach
+ 
+         @if (count($classes) === 0)
+-            <div class="bb-er">Koi class assign nahi hai.</div>
++            <div class="bb-er">ڪو ڪلاس مقرر ناهي.</div>
+         @else
+             <div class="bb-top bb-noprint">
+                 <div class="bb-seg">
+@@ -53,7 +53,7 @@
+                 <div class="bb-panel bb-noprint" id="bbPanel" hidden>
+                     <div class="bb-ph"><b>Issue / Update Record</b><button type="button" class="bb-x" id="bbClose">&times; Close</button></div>
+                     @if ($classCatalog->isEmpty())
+-                        <p class="bb-muted">Is class ke liye catalog mein koi kitaab nahi.@if ($isAdmin) &ldquo;Book Catalog&rdquo; mein add karein.@else Admin se catalog mein add karwayein.@endif</p>
++                        <p class="bb-muted">هن ڪلاس لاءِ catalog ۾ ڪو ڪتاب ناهي.@if ($isAdmin) &ldquo;Book Catalog&rdquo; ۾ شامل ڪريو.@else ايڊمن کان catalog ۾ شامل ڪرايو.@endif</p>
+                     @else
+                     <form method="POST" action="{{ route($prefix.'.bookbank.matrix', [], false) }}" id="bbForm">
+                         @csrf
+@@ -67,7 +67,7 @@
+                             @foreach ($subjects as $sub)
+                                 @php $has = in_array(mb_strtolower($sub), $catalogSubjects, true); @endphp
+                                 <div class="bb-sr @if(! $has) off @endif">
+-                                    <span>{{ $sub }}@if (! $has) <small>(catalog mein nahi)</small>@endif</span>
++                                    <span>{{ $sub }}@if (! $has) <small>(catalog ۾ ناهي)</small>@endif</span>
+                                     <label><input type="checkbox" name="dist[]" value="{{ $sub }}" data-d="{{ $sub }}" @disabled(! $has)><i></i></label>
+                                     <label><input type="checkbox" name="coll[]" value="{{ $sub }}" data-c="{{ $sub }}" @disabled(! $has)><i></i></label>
+                                 </div>
+@@ -140,7 +140,7 @@
+                         <input type="number" name="available_qty" placeholder="Total quantity" min="0" required style="flex:0 0 130px">
+                         <button type="submit">Save Catalog Entry</button>
+                     </form>
+-                    <p class="bb-muted">&ldquo;Total quantity&rdquo; = abhi school ke paas maujood copies. Issued khud update hoti hai.</p>
++                    <p class="bb-muted">&ldquo;Total quantity&rdquo; = هاڻي اسڪول وٽ موجود ڪاپيون. Issued پاڻ اپڊيٽ ٿئي ٿو.</p>
+                 </div>
+                 <script>document.getElementById('bbOpenCat').onclick=function(){var p=document.getElementById('bbCat');p.hidden=!p.hidden;};</script>
+                 @endif
+@@ -180,7 +180,7 @@
+                                     </td>
+                                     @if ($isAdmin)
+                                         <td class="bb-noprint">
+-                                            <form method="POST" action="{{ route('admin.bookbank.catalog.delete', $b->id, false) }}" onsubmit="return confirm('Hata dein?')">
++                                            <form method="POST" action="{{ route('admin.bookbank.catalog.delete', $b->id, false) }}" onsubmit="return confirm('هٽائڻو آهي؟')">
+                                                 @csrf @method('DELETE') <input type="hidden" name="class" value="{{ $class }}">
+                                                 <button type="submit" class="bb-btn red">Delete</button>
+                                             </form>
+@@ -188,7 +188,7 @@
+                                     @endif
+                                 </tr>
+                             @endforeach
+-                            @if ($classCatalog->isEmpty())<tr><td colspan="7">Is class ke liye catalog khali hai.</td></tr>@endif
++                            @if ($classCatalog->isEmpty())<tr><td colspan="7">هن ڪلاس لاءِ catalog خالي آهي.</td></tr>@endif
+                         </table>
+                     </div>
+                 </div>
+diff --git a/resources/views/admin/complaints/index.blade.php b/resources/views/admin/complaints/index.blade.php
+index 339c308..0c04124 100644
+--- a/resources/views/admin/complaints/index.blade.php
++++ b/resources/views/admin/complaints/index.blade.php
+@@ -3,7 +3,7 @@
+ @section('title', 'Complaints & Suggestions')
+ 
+ @section('content')
+-    <h1>Shikayat / Mashwara</h1>
++    <h1>شڪايت / صلاح</h1>
+     <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+ 
+@@ -11,8 +11,8 @@
+         @foreach (\App\Models\Complaint::STATUSES as $k => $label)
+             <a href="{{ route('admin.complaints.index', ['status' => $k], false) }}" style="margin-right:10px;{{ $status === $k ? 'font-weight:bold' : '' }}">{{ $label }} ({{ $counts[$k] ?? 0 }})</a>
+         @endforeach
+-        <a href="{{ route('admin.complaints.index', [], false) }}">Sab</a> &middot;
+-        <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">Sirf shikayat</a> &middot;
++        <a href="{{ route('admin.complaints.index', [], false) }}">سڀ</a> &middot;
++        <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">رڳو شڪايت</a> &middot;
+         <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">Sirf mashwara</a>
+     </p>
+ 
+@@ -29,7 +29,7 @@
+                 <td style="white-space:nowrap">{{ $c->created_at->timezone('Asia/Karachi')->format('d M H:i') }}</td>
+             </tr>
+         @empty
+-            <tr><td colspan="6">Abhi koi nahi.</td></tr>
++            <tr><td colspan="6">اڃا ڪا ناهي.</td></tr>
+         @endforelse
+     </table>
+     </div>
+diff --git a/resources/views/admin/complaints/show.blade.php b/resources/views/admin/complaints/show.blade.php
+index 07fb606..72d4ac7 100644
+--- a/resources/views/admin/complaints/show.blade.php
++++ b/resources/views/admin/complaints/show.blade.php
+@@ -14,7 +14,7 @@
+         <p>
+             Naam: {{ $c->name ?: 'nahi diya' }} &middot;
+             @if ($c->phone) Phone: <a href="tel:{{ preg_replace('/[^\d+]/', '', $c->phone) }}">{{ $c->phone }}</a>
+-            @else Phone: nahi diya (rabta nahi ho sakta, jawab sirf tracking code se dikhega) @endif
++            @else فون: ڏنو ناهي (رابطو نٿو ٿي سگهي، جواب رڳو ٽريڪنگ ڪوڊ سان ڏسڻ ۾ ايندو) @endif
+         </p>
+     </div>
+ 
+@@ -25,13 +25,13 @@
+             <select id="status" name="status">
+                 @foreach (\App\Models\Complaint::STATUSES as $k => $label)<option value="{{ $k }}" @selected(old('status', $c->status) === $k)>{{ $label }}</option>@endforeach
+             </select>
+-            <label for="reply">JAWAB (bhejne wale ko tracking page par dikhega)</label>
++            <label for="reply">جواب (موڪليندڙ کي ٽريڪنگ پيج تي ڏسڻ ۾ ايندو)</label>
+             <textarea id="reply" name="reply" rows="4" dir="auto" maxlength="1500">{{ old('reply', $c->reply) }}</textarea>
+-            <label for="internal_note">APNA NOTE (sirf admin ko dikhega)</label>
++            <label for="internal_note">پنهنجو نوٽ (رڳو ايڊمن کي ڏسڻ ۾ ايندو)</label>
+             <textarea id="internal_note" name="internal_note" rows="3" dir="auto" maxlength="1500">{{ old('internal_note', $c->internal_note) }}</textarea>
+             <div class="btn-row"><button type="submit">Save</button></div>
+         </form>
+-        <form method="POST" action="{{ route('admin.complaints.destroy', $c->id, false) }}" onsubmit="return confirm('Ye hamesha ke liye delete ho jayega. Pakka?')" style="margin-top:12px">
++        <form method="POST" action="{{ route('admin.complaints.destroy', $c->id, false) }}" onsubmit="return confirm('هي هميشه لاءِ ڊليٽ ٿي ويندو. پڪ؟')" style="margin-top:12px">
+             @csrf @method('DELETE')
+             <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">Delete</button>
+         </form>
+diff --git a/resources/views/admin/contact-messages.blade.php b/resources/views/admin/contact-messages.blade.php
+index e5bb63f..1abf18d 100644
+--- a/resources/views/admin/contact-messages.blade.php
++++ b/resources/views/admin/contact-messages.blade.php
+@@ -16,12 +16,12 @@
+                 @if ($m->email) &middot; &#9993;&#65039; {{ $m->email }}@endif
+                 &middot; {{ substr((string) $m->created_at, 0, 16) }}
+             </small>
+-            <form method="POST" action="{{ route('admin.contact.destroy', $m->id, false) }}" style="display:inline;margin-left:10px" onsubmit="return confirm('Ye message delete karein?')">
++            <form method="POST" action="{{ route('admin.contact.destroy', $m->id, false) }}" style="display:inline;margin-left:10px" onsubmit="return confirm('هي پيغام ڊليٽ ڪريون؟')">
+                 @csrf @method('DELETE')
+                 <button type="submit" class="ghost" style="padding:4px 12px;color:#8B2E2E;border-color:#8B2E2E">Delete</button>
+             </form>
+         </div>
+     @empty
+-        <div class="lk-card">Abhi koi message nahi aaya.</div>
++        <div class="lk-card">اڃا ڪو پيغام نه آيو آهي.</div>
+     @endforelse
+ @endsection
+diff --git a/resources/views/admin/content/event-edit.blade.php b/resources/views/admin/content/event-edit.blade.php
+index 7e956c9..79db6cf 100644
+--- a/resources/views/admin/content/event-edit.blade.php
++++ b/resources/views/admin/content/event-edit.blade.php
+@@ -14,6 +14,6 @@
+         <p>Date: <input type="date" name="date" value="{{ old('date', substr($event->date, 0, 10)) }}" required></p>
+         <p>Type: <input name="type" list="etypes" value="{{ old('type', $event->type) }}">
+             <datalist id="etypes"><option value="event"><option value="holiday"><option value="celebration"><option value="exam"></datalist></p>
+-        <button type="submit">Save karein</button>
++        <button type="submit">محفوظ ڪريو</button>
+     </form>
+ @endsection
+diff --git a/resources/views/admin/content/index.blade.php b/resources/views/admin/content/index.blade.php
+index e1b4fbd..90a151f 100644
+--- a/resources/views/admin/content/index.blade.php
++++ b/resources/views/admin/content/index.blade.php
+@@ -18,11 +18,11 @@
+         <input name="type" list="ntypes" placeholder="Type (info)" value="info">
+         <datalist id="ntypes"><option value="info"><option value="urgent"><option value="holiday"></datalist>
+         <label>Date <input type="date" name="date"></label>
+-        <label>Khatam hone ki tareekh <input type="date" name="expires_on"></label>
+-        <label><input type="checkbox" name="pinned" value="1"> Pin (sab se upar)</label>
+-        <button type="submit">Notice add karein</button>
++        <label>ختم ٿيڻ جي تاريخ <input type="date" name="expires_on"></label>
++        <label><input type="checkbox" name="pinned" value="1"> Pin (سڀ کان مٿي)</label>
++        <button type="submit">نوٽيس شامل ڪريو</button>
+     </form>
+-    <p style="font-size:13px;color:#666">Khatam hone ki tareekh ke baad notice home ke ticker aur Notice Board se hat kar &ldquo;Purane notices&rdquo; mein chala jata hai.</p>
++    <p style="font-size:13px;color:#666">ختم ٿيڻ جي تاريخ کان پوءِ نوٽيس home جي ticker ۽ Notice Board کان هٽي &ldquo;پراڻا نوٽيس&rdquo; ۾ هليو وڃي ٿو.</p>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:10px">
+         <tr><th>Date</th><th>Type</th><th>Status</th><th>Notice</th><th></th></tr>
+         @forelse ($notices as $n)
+@@ -32,21 +32,21 @@
+                 <td>
+                     @if ($n->pinned) &#128204; Pinned<br>@endif
+                     @if ($n->expires_on && substr($n->expires_on, 0, 10) < now('Asia/Karachi')->toDateString())<span style="color:#9B1C1C">Expired ({{ substr($n->expires_on, 0, 10) }})</span>
+-                    @elseif ($n->expires_on)Tak {{ substr($n->expires_on, 0, 10) }}
++                    @elseif ($n->expires_on)تائين {{ substr($n->expires_on, 0, 10) }}
+                     @else Chalu @endif
+                 </td>
+                 <td>{{ $n->text }}</td>
+                 <td>
+                     <a href="{{ route('admin.content.notice.edit', $n->id) }}">Edit</a>
+                     <form method="POST" action="{{ route('admin.content.notice.pin', $n->id) }}" style="display:inline">@csrf<button type="submit">{{ $n->pinned ? 'Unpin' : 'Pin' }}</button></form>
+-                    <form method="POST" action="{{ route('admin.content.notice.delete', $n->id) }}" onsubmit="return confirm('Ye notice delete karna hai?')">
++                    <form method="POST" action="{{ route('admin.content.notice.delete', $n->id) }}" onsubmit="return confirm('هي نوٽيس ڊليٽ ڪرڻو آهي؟')">
+                         @csrf @method('DELETE')
+                         <button type="submit">Delete</button>
+                     </form>
+                 </td>
+             </tr>
+         @empty
+-            <tr><td colspan="5">Koi notice nahi.</td></tr>
++            <tr><td colspan="5">ڪو نوٽيس ناهي.</td></tr>
+         @endforelse
+     </table>
+ 
+@@ -57,7 +57,7 @@
+         <input type="date" name="date" required>
+         <input name="type" list="etypes" placeholder="Type (event)" value="event">
+         <datalist id="etypes"><option value="event"><option value="holiday"><option value="exam"></datalist>
+-        <button type="submit">Event add karein</button>
++        <button type="submit">ايونٽ شامل ڪريو</button>
+     </form>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:10px">
+         <tr><th>Date</th><th>Type</th><th>Event</th><th></th></tr>
+@@ -68,7 +68,7 @@
+                 <td>{{ $e->title }}</td>
+                 <td>
+                     <a href="{{ route('admin.content.event.edit', $e->id) }}">Edit</a>
+-                    <form method="POST" action="{{ route('admin.content.event.delete', $e->id) }}" onsubmit="return confirm('Ye event delete karna hai?')">
++                    <form method="POST" action="{{ route('admin.content.event.delete', $e->id) }}" onsubmit="return confirm('هي ايونٽ ڊليٽ ڪرڻو آهي؟')">
+                         @csrf @method('DELETE')
+                         <button type="submit">Delete</button>
+                     </form>
+diff --git a/resources/views/admin/content/notice-edit.blade.php b/resources/views/admin/content/notice-edit.blade.php
+index 74073b1..b0f1fb1 100644
+--- a/resources/views/admin/content/notice-edit.blade.php
++++ b/resources/views/admin/content/notice-edit.blade.php
+@@ -14,8 +14,8 @@
+         <p>Type: <input name="type" list="ntypes" value="{{ old('type', $notice->type) }}">
+             <datalist id="ntypes"><option value="info"><option value="urgent"><option value="holiday"></datalist></p>
+         <p>Date: <input type="date" name="date" value="{{ old('date', substr($notice->date, 0, 10)) }}" required></p>
+-        <p>Khatam hone ki tareekh (khali = hamesha): <input type="date" name="expires_on" value="{{ old('expires_on', $notice->expires_on ? substr($notice->expires_on, 0, 10) : '') }}"></p>
+-        <p><label><input type="checkbox" name="pinned" value="1" @checked(old('pinned', $notice->pinned))> Pin (sab se upar)</label></p>
+-        <button type="submit">Save karein</button>
++        <p>ختم ٿيڻ جي تاريخ (خالي = هميشه): <input type="date" name="expires_on" value="{{ old('expires_on', $notice->expires_on ? substr($notice->expires_on, 0, 10) : '') }}"></p>
++        <p><label><input type="checkbox" name="pinned" value="1" @checked(old('pinned', $notice->pinned))> Pin (سڀ کان مٿي)</label></p>
++        <button type="submit">محفوظ ڪريو</button>
+     </form>
+ @endsection
+diff --git a/resources/views/admin/datesheets/index.blade.php b/resources/views/admin/datesheets/index.blade.php
+index 8149e3c..c67f20b 100644
+--- a/resources/views/admin/datesheets/index.blade.php
++++ b/resources/views/admin/datesheets/index.blade.php
+@@ -31,7 +31,7 @@
+                 <td><a href="{{ route('admin.datesheets.show', $s->id, false) }}">Kholein</a></td>
+             </tr>
+         @empty
+-            <tr><td colspan="4">Abhi koi date sheet nahi.</td></tr>
++            <tr><td colspan="4">اڃا ڪا ڊيٽ شيٽ ناهي.</td></tr>
+         @endforelse
+     </table>
+     </div>
+diff --git a/resources/views/admin/datesheets/show.blade.php b/resources/views/admin/datesheets/show.blade.php
+index 50cef74..3bf1983 100644
+--- a/resources/views/admin/datesheets/show.blade.php
++++ b/resources/views/admin/datesheets/show.blade.php
+@@ -5,15 +5,15 @@
+ @section('content')
+     <h1>{{ $sheet->title }}</h1>
+     <p><a href="{{ route('admin.datesheets.index', [], false) }}">&larr; Saari date sheets</a>
+-        @if ($sheet->published) &middot; <a href="{{ route('public.datesheet', [], false) }}">Public page dekhein</a>@endif</p>
++        @if ($sheet->published) &middot; <a href="{{ route('public.datesheet', [], false) }}">Public پيج ڏسو</a>@endif</p>
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+ 
+     <div class="{{ $sheet->published ? 'ok' : 'err' }}">
+         @if ($sheet->published)
+-            ✅ Ye date sheet <b>public hai</b>: website, parents ke page aur teachers ke dashboard par dikh rahi hai.
++            ✅ هي ڊيٽ شيٽ <b>public آهي</b>: ويب سائيٽ، والدين جي پيج ۽ استادن جي ڊيش بورڊ تي ڏسجي پئي.
+         @else
+-            ⚠️ Ye date sheet <b>chhupi hui hai</b>. Teachers, parents aur public ko nahi dikh rahi.
++            ⚠️ هي ڊيٽ شيٽ <b>لڪل آهي</b>. استادن، والدين ۽ عام ماڻهن کي نٿي ڏسجي.
+         @endif
+         <form method="POST" action="{{ route('admin.datesheets.publish', $sheet->id, false) }}" style="margin-top:8px">
+             @csrf @method('PUT')
+@@ -35,15 +35,15 @@
+     </div>
+ 
+     <div class="lk-card">
+-        <h3>Paper shamil karein</h3>
++        <h3>پيپر شامل ڪريو</h3>
+         <form method="POST" action="{{ route('admin.datesheets.entry.add', $sheet->id, false) }}">
+             @csrf
+             <label for="class_name">CLASS</label>
+             <select id="class_name" name="class_name" required>
+-                <option value="all">Sab classes (VI, VII, VIII)</option>
++                <option value="all">سڀ ڪلاس (VI, VII, VIII)</option>
+                 @foreach ($classes as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach
+             </select>
+-            <label for="paper_date">TAREEKH</label>
++            <label for="paper_date">تاريخ</label>
+             <input id="paper_date" type="date" name="paper_date" required value="{{ old('paper_date') }}">
+             <label for="subject">MAZMOON</label>
+             <input id="subject" name="subject" list="subj" maxlength="60" required value="{{ old('subject') }}">
+@@ -52,17 +52,17 @@
+             <input id="time_text" name="time_text" maxlength="30" value="{{ old('time_text') }}">
+             <label for="note">NOTE (optional)</label>
+             <input id="note" name="note" maxlength="120" value="{{ old('note') }}">
+-            <div class="btn-row"><button type="submit">Shamil karein</button></div>
++            <div class="btn-row"><button type="submit">شامل ڪريو</button></div>
+         </form>
+     </div>
+ 
+     <div class="lk-card">
+-        <div class="lk-title">Time table ka nazara (jaisa website par dikhega)</div>
++        <div class="lk-title">ٽائيم ٽيبل جو نظارو (جهڙو ويب سائيٽ تي ڏسبو)</div>
+         @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => null, 'today' => now('Asia/Karachi')->toDateString()])
+     </div>
+ 
+     <details style="margin-top:12px">
+-    <summary style="cursor:pointer"><b>Class ke hisab se papers (hatane ke liye)</b></summary>
++    <summary style="cursor:pointer"><b>ڪلاس مطابق پيپر (هٽائڻ لاءِ)</b></summary>
+     @foreach ($classes as $c)
+         <h3>Class {{ $c }}</h3>
+         <div style="overflow-x:auto">
+@@ -79,15 +79,15 @@
+                     </td>
+                 </tr>
+             @empty
+-                <tr><td colspan="6">Abhi koi paper nahi.</td></tr>
++                <tr><td colspan="6">اڃا ڪو پيپر ناهي.</td></tr>
+             @endforelse
+         </table>
+         </div>
+     @endforeach
+     </details>
+ 
+-    <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('Poori date sheet hamesha ke liye delete hogi. Pakka?')" style="margin-top:16px">
++    <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('پوري ڊيٽ شيٽ هميشه لاءِ ڊليٽ ٿيندي. پڪ؟')" style="margin-top:16px">
+         @csrf @method('DELETE')
+-        <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">Date sheet delete karein</button>
++        <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">ڊيٽ شيٽ ڊليٽ ڪريو</button>
+     </form>
+ @endsection
+diff --git a/resources/views/admin/dictionary.blade.php b/resources/views/admin/dictionary.blade.php
+index c973425..5839194 100644
+--- a/resources/views/admin/dictionary.blade.php
++++ b/resources/views/admin/dictionary.blade.php
+@@ -6,9 +6,9 @@
+ <div class="page-title" data-n="10"><h1>Dictionary</h1></div>
+ @if (session('success'))<p style="background:#dcfce7;border:1px solid #16a34a;padding:8px;border-radius:6px">{{ session('success') }}</p>@endif
+ @if ($errors->any())<p style="background:#fee2e2;border:1px solid #dc2626;padding:8px;border-radius:6px">{{ $errors->first() }}</p>@endif
+-<p><a href="{{ route('public.dictionary') }}">Public Dictionary page dekhen &rarr;</a></p>
++<p><a href="{{ route('public.dictionary') }}">Public Dictionary پيج ڏسو &rarr;</a></p>
+ 
+-<h3>Naya lafz</h3>
++<h3>نئون لفظ</h3>
+ <form method="POST" action="{{ route('admin.dictionary.store') }}" style="display:grid;gap:6px;max-width:420px">
+     @csrf
+     <input name="en" placeholder="English" required>
+@@ -19,16 +19,16 @@
+ </form>
+ <datalist id="dc-cats">@foreach ($cats as $c)<option value="{{ $c }}">@endforeach</datalist>
+ 
+-<details style="margin:14px 0"><summary><b>Bohat se words ek sath</b></summary>
++<details style="margin:14px 0"><summary><b>گهڻا لفظ هڪ ئي وقت</b></summary>
+     <form method="POST" action="{{ route('admin.dictionary.import') }}" style="margin-top:8px">
+         @csrf
+-        <p style="font-size:13px">Har line mein ek lafz: <code>English | Urdu | Sindhi | Category</code> (Category zaroori nahi). Pehle se maujood English lafz update ho jata hai.</p>
++        <p style="font-size:13px">هر لائين ۾ هڪ لفظ: <code>English | Urdu | Sindhi | Category</code> (Category ضروري ناهي). اڳ ۾ موجود English لفظ اپڊيٽ ٿي وڃي ٿو.</p>
+         <textarea name="lines" rows="6" style="width:100%" placeholder="Pen | قلم | قلم | School"></textarea>
+         <button type="submit">Import</button>
+     </form>
+ </details>
+ 
+-<h3>Sab words</h3>
++<h3>سڀ لفظ</h3>
+ <form method="GET" style="margin:8px 0"><input type="search" name="q" value="{{ $q }}" placeholder="Search…" style="width:100%;max-width:420px"></form>
+ @foreach ($words as $w)
+     <form method="POST" action="{{ route('admin.dictionary.update', $w->id) }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;border:1px solid #E3DCC7;border-radius:10px;padding:8px;margin:0 0 8px">
+diff --git a/resources/views/admin/gender-check.blade.php b/resources/views/admin/gender-check.blade.php
+index 6f71e04..572e1ee 100644
+--- a/resources/views/admin/gender-check.blade.php
++++ b/resources/views/admin/gender-check.blade.php
+@@ -5,11 +5,11 @@
+ @section('content')
+     <h1>Gender Check</h1>
+     @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
+-    <p class="sd sd-note">Boys / Girls ka hisab naam se khud lagaya jata hai. Agar kisi ka andaza ghalat ho ya naam samajh na aaye to yahan theek karen.</p>
++    <p class="sd sd-note">Boys / Girls جو حساب نالي مان پاڻ لڳايو وڃي ٿو. جيڪڏهن ڪنهن جو اندازو غلط هجي يا نالو سمجهه ۾ نه اچي ته هتي درست ڪريو.</p>
+     <form method="GET" action="{{ route('admin.gender', [], false) }}" style="margin:8px 0">
+         <label>Class <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach</select></label>
+     </form>
+-    @if ($unknown)<p style="color:#B45309;font-weight:700">{{ $unknown }} bachchon ka naam pehchana nahi gaya, neeche peele rang mein hain.</p>@endif
++    @if ($unknown)<p style="color:#B45309;font-weight:700">{{ $unknown }} ٻارن جو نالو سڃاتو نه ويو، هيٺ پيلي رنگ ۾ آهن.</p>@endif
+     <form method="POST" action="{{ route('admin.gender.save', [], false) }}">
+         @csrf <input type="hidden" name="class" value="{{ $class }}">
+         <table style="width:100%;border-collapse:collapse;font-size:15px">
+@@ -21,6 +21,6 @@
+                 </tr>
+             @endforeach
+         </table>
+-        <p><button type="submit">Save karen</button></p>
++        <p><button type="submit">محفوظ ڪريو</button></p>
+     </form>
+ @endsection
+diff --git a/resources/views/admin/gr-register.blade.php b/resources/views/admin/gr-register.blade.php
+index 3f398fa..c6f46a7 100644
+--- a/resources/views/admin/gr-register.blade.php
++++ b/resources/views/admin/gr-register.blade.php
+@@ -7,7 +7,7 @@
+     <div class="page-title" data-n="03"><h1>General Register (GR)</h1></div>
+     <p class="sd sd-note">جنرل رجسٽر: GR نمبر 1 کان وٺي تازو داخلا تائين سمورا شاگرد.</p>
+ 
+-    <p><a class="btn" href="{{ route('admin.students.create', ['gr' => $last + 1], false) }}">+ Naya Dakhla (New Entry) &mdash; GR {{ $last + 1 }}</a>
++    <p><a class="btn" href="{{ route('admin.students.create', ['gr' => $last + 1], false) }}">+ نئون داخلو (New Entry) &mdash; GR {{ $last + 1 }}</a>
+         <form method="POST" action="{{ route('admin.gr-register.sync') }}" style="display:inline" onsubmit="return confirm('Jo students register mein nahi hain unki entries add ho jayengi. Theek hai?')">@csrf <button type="submit">↻ Sync GR Register</button></form></p>
+ 
+     <div class="fb-sum" style="flex-wrap:wrap">
+@@ -18,25 +18,25 @@
+     </div>
+ 
+     @if ($empty)
+-        <div class="card">Purana register abhi import nahi hua, is liye sirf maujooda students dikh rahe hain. Neeche diye gaye CSV import se bharein.</div>
++        <div class="card">پراڻو رجسٽر اڃا import نه ٿيو آهي، تنهن ڪري رڳو موجوده شاگرد ڏسجن ٿا. هيٺ ڏنل CSV import سان ڀريو.</div>
+     @endif
+ 
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+     <details class="card" @if ($empty) open @endif>
+-        <summary><b>Purana register CSV se import karein</b></summary>
++        <summary><b>پراڻو رجسٽر CSV مان import ڪريو</b></summary>
+         <form method="POST" action="{{ route('admin.gr-register.import', [], false) }}" enctype="multipart/form-data" style="margin-top:10px">
+             @csrf
+             <input type="file" name="csv" accept=".csv,text/csv" required>
+             <button type="submit">Import</button>
+-            <p style="color:#6b6b5c;font-size:13px;margin:6px 0 0">CSV dobara import karna mehfooz hai: maujooda GR number update hote hain, kuch delete nahi hota.</p>
++            <p style="color:#6b6b5c;font-size:13px;margin:6px 0 0">CSV ٻيهر import ڪرڻ محفوظ آهي: موجوده GR نمبر اپڊيٽ ٿين ٿا، ڪجهه ڊليٽ نٿو ٿئي.</p>
+         </form>
+     </details>
+ 
+     <form method="GET" action="{{ route('admin.gr-register', [], false) }}">
+         <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
+         <select name="f">
+-            <option value="all" @selected($f === 'all')>Sab (1 &ndash; {{ $last }})</option>
++            <option value="all" @selected($f === 'all')>سڀ (1 &ndash; {{ $last }})</option>
+             <option value="active" @selected($f === 'active')>Active</option>
+             <option value="left" @selected($f === 'left')>Left / Passed out</option>
+         </select>
+@@ -68,7 +68,7 @@
+                 <td><a href="{{ route('admin.gr-register.edit', $r->reg, false) }}">Edit</a></td>
+             </tr>
+         @empty
+-            <tr><td colspan="9">Koi record nahi mila.</td></tr>
++            <tr><td colspan="9">ڪو رڪارڊ نه مليو.</td></tr>
+         @endforelse
+     </table></div>
+ 
+diff --git a/resources/views/admin/id-cards/index.blade.php b/resources/views/admin/id-cards/index.blade.php
+index bf73ea6..6055ac8 100644
+--- a/resources/views/admin/id-cards/index.blade.php
++++ b/resources/views/admin/id-cards/index.blade.php
+@@ -12,7 +12,7 @@
+     </form>
+ 
+     @if ($classes->isNotEmpty())
+-        <p style="margin-top:12px"><b>Poori class ke ID cards ek sath (Print All):</b><br>
++        <p style="margin-top:12px"><b>پوري ڪلاس جا ID ڪارڊ هڪ ئي وقت (Print All):</b><br>
+             @foreach ($classes as $c)
+                 <a class="btn ghost" href="{{ route('admin.id-cards.class-pdf', ['class' => $c], false) }}">Class {{ $c }}</a>
+             @endforeach
+@@ -35,7 +35,7 @@
+             @endforeach
+         </table>
+         @if ($students->count() === 50)
+-            <p>Sirf pehle 50 dikhaye gaye — talaash se chhota karen.</p>
++            <p>رڳو پهريان 50 ڏيکاريا ويا — ڳولا سان ننڍو ڪريو.</p>
+         @endif
+     @endif
+ @endsection
+diff --git a/resources/views/admin/leaving-certificates/create.blade.php b/resources/views/admin/leaving-certificates/create.blade.php
+index 033de9a..c55fd42 100644
+--- a/resources/views/admin/leaving-certificates/create.blade.php
++++ b/resources/views/admin/leaving-certificates/create.blade.php
+@@ -48,6 +48,6 @@
+                 <input id="{{ $key }}" type="{{ in_array($key, $dateKeys) ? 'date' : 'text' }}" name="{{ $key }}" value="{{ old($key, $defaults[$key] ?? '') }}" style="width:100%">
+             </p>
+         @endforeach
+-        <button type="submit">Certificate save karen</button>
++        <button type="submit">سرٽيفڪيٽ محفوظ ڪريو</button>
+     </form>
+ @endsection
+diff --git a/resources/views/admin/leaving-certificates/index.blade.php b/resources/views/admin/leaving-certificates/index.blade.php
+index 6efb35a..0ec88a5 100644
+--- a/resources/views/admin/leaving-certificates/index.blade.php
++++ b/resources/views/admin/leaving-certificates/index.blade.php
+@@ -11,7 +11,7 @@
+         <p><strong>{{ session('status') }}</strong></p>
+     @endif
+ 
+-    <h2>Certificate baaqi hai (passed out, certificate nahi bana)</h2>
++    <h2>سرٽيفڪيٽ باقي آهي (passed out، سرٽيفڪيٽ نه ٺهيو)</h2>
+     @if ($eligible->isEmpty())
+         <p class="sd">ڪو اسٽوڊنٽ نه مليو.</p>
+     @else
+diff --git a/resources/views/admin/media.blade.php b/resources/views/admin/media.blade.php
+index fed1243..cd02af7 100644
+--- a/resources/views/admin/media.blade.php
++++ b/resources/views/admin/media.blade.php
+@@ -13,14 +13,14 @@
+     <form method="POST" action="{{ route('admin.media.gallery.add', [], false) }}" enctype="multipart/form-data">
+         @csrf
+         <p>Photo: <input type="file" name="image" accept="image/*"> ya link: <input name="url" placeholder="https://..."></p>
+-        <p><input name="caption" placeholder="Caption"> <button type="submit">Photo add karein</button></p>
++        <p><input name="caption" placeholder="Caption"> <button type="submit">فوٽو شامل ڪريو</button></p>
+     </form>
+     <div style="display:flex;flex-wrap:wrap;gap:10px">
+         @forelse ($gallery as $g)
+             <div style="width:140px">
+                 <img src="{{ $g->url }}" alt="" style="width:140px;height:100px;object-fit:cover">
+                 <div style="font-size:12px">{{ $g->caption }}</div>
+-                <form method="POST" action="{{ route('admin.media.gallery.delete', $g->id, false) }}" onsubmit="return confirm('Ye photo hatani hai?')">
++                <form method="POST" action="{{ route('admin.media.gallery.delete', $g->id, false) }}" onsubmit="return confirm('هي فوٽو هٽائڻو آهي؟')">
+                     @csrf @method('DELETE')<button type="submit">Delete</button>
+                 </form>
+             </div>
+@@ -36,7 +36,7 @@
+         <input name="subject" placeholder="Subject" required>
+         <input name="book_name" placeholder="Kitaab ka naam" required>
+         <input name="book_url" placeholder="https://drive.google.com/... يا ڪو به PDF لنڪ" required>
+-        <button type="submit">Add karein</button>
++        <button type="submit">شامل ڪريو</button>
+     </form>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:10px">
+         <tr><th>Class</th><th>Subject</th><th>Kitaab</th><th></th></tr>
+@@ -44,7 +44,7 @@
+             <tr>
+                 <td>{{ $t->class_name }}</td><td>{{ $t->subject }}</td>
+                 <td><a href="{{ $t->book_url }}" target="_blank">{{ $t->book_name }}</a></td>
+-                <td><form method="POST" action="{{ route('admin.media.textbook.delete', $t->id, false) }}" onsubmit="return confirm('Ye kitaab hatani hai?')">
++                <td><form method="POST" action="{{ route('admin.media.textbook.delete', $t->id, false) }}" onsubmit="return confirm('هي ڪتاب هٽائڻو آهي؟')">
+                     @csrf @method('DELETE')<button type="submit">Delete</button></form></td>
+             </tr>
+         @empty
+@@ -58,7 +58,7 @@
+         @forelse ($feedback as $f)
+             <tr>
+                 <td>{{ $f->name }}</td><td>{{ $f->rating }}</td><td>{{ $f->message }}</td>
+-                <td><form method="POST" action="{{ route('admin.media.feedback.delete', $f->id, false) }}" onsubmit="return confirm('Ye feedback hatana hai?')">
++                <td><form method="POST" action="{{ route('admin.media.feedback.delete', $f->id, false) }}" onsubmit="return confirm('هي feedback هٽائڻو آهي؟')">
+                     @csrf @method('DELETE')<button type="submit">Delete</button></form></td>
+             </tr>
+         @empty
+diff --git a/resources/views/admin/parents-notice.blade.php b/resources/views/admin/parents-notice.blade.php
+index ca4e5cd..184d37c 100644
+--- a/resources/views/admin/parents-notice.blade.php
++++ b/resources/views/admin/parents-notice.blade.php
+@@ -2,34 +2,34 @@
+ 
+ @section('content')
+     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
+-    <div class="page-title" data-n="02"><h1>Parents ko Notice</h1></div>
++    <div class="page-title" data-n="02"><h1>والدين کي نوٽيس</h1></div>
+ 
+     <form method="GET" style="margin:8px 0">
+         <select name="class" onchange="this.form.submit()">
+-            <option value="">Sab classes</option>
++            <option value="">سڀ ڪلاس</option>
+             @foreach ($classes as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach
+         </select>
+     </form>
+ 
+-    <p><b>Paigham</b> (yahin badal saktay hain):</p>
++    <p><b>پيغام</b> (هتي ئي بدلائي سگهو ٿا):</p>
+     <textarea id="msg" dir="auto" rows="6" style="width:100%;font-size:17px;line-height:1.7">{{ $message }}</textarea>
+-    <p><label><input type="checkbox" id="withname" checked> Har message mein student ka naam, GR number aur class shamil karen</label><br>
+-        <small id="bulknote">Is surat mein har number ko alag message jata hai, is liye "ek sath" SMS buttons band rehte hain. Ek sath bhejna ho to ye nishan hata den.</small></p>
++    <p><label><input type="checkbox" id="withname" checked> هر پيغام ۾ شاگرد جو نالو، GR نمبر ۽ ڪلاس شامل ڪريو</label><br>
++        <small id="bulknote">هن صورت ۾ هر نمبر کي الڳ پيغام وڃي ٿو، تنهن ڪري "هڪ ئي وقت" وارا SMS بٽڻ بند رهن ٿا. هڪ ئي وقت موڪلڻو هجي ته هي نشان هٽائي ڇڏيو.</small></p>
+     <p>
+-        <button type="button" id="copy">Paigham copy karen</button>
+-        <small>Har number ke saamne wala button dabayen: WhatsApp (ya SMS) khulega aur paigham likha hua hoga, bas "Send" dabana hai. Bhejne ke baad number par &#10003; lag jata hai.</small>
++        <button type="button" id="copy">پيغام ڪاپي ڪريو</button>
++        <small>هر نمبر جي اڳيان وارو بٽڻ دٻايو: WhatsApp (يا SMS) کلندو ۽ پيغام لکيل هوندو، رڳو "Send" دٻائڻو آهي. موڪلڻ کان پوءِ نمبر تي &#10003; لڳي وڃي ٿو.</small>
+     </p>
+ 
+-    <p><b>{{ count($rows) }}</b> numbers par bhejna hai
+-        ({{ $total }} active students; {{ $noNumber }} ka number nahi hai{{ count($bad) ? ', '.count($bad).' ka number theek nahi' : '' }}).
+-        <button type="button" id="reset" class="ghost">&#10003; nishan saaf karen</button></p>
++    <p><b>{{ count($rows) }}</b> نمبرن تي موڪلڻو آهي
++        ({{ $total }} active شاگرد؛ {{ $noNumber }} جو نمبر ناهي{{ count($bad) ? ', '.count($bad).' جو نمبر ٺيڪ ناهي' : '' }}).
++        <button type="button" id="reset" class="ghost">&#10003; نشان صاف ڪريو</button></p>
+ 
+     <div style="margin:10px 0;padding:10px;border:1px solid #ccc;border-radius:8px">
+-        <p style="margin:0 0 6px"><b>Ek sath sab ko bhejen</b></p>
+-        <p style="margin:0 0 6px"><small>SMS: neeche har button 20 numbers ko ek hi message bhejta hai (Android par group message ban sakta hai, jis mein sab numbers aapas mein dikhte hain).</small></p>
++        <p style="margin:0 0 6px"><b>هڪ ئي وقت سڀني کي موڪليو</b></p>
++        <p style="margin:0 0 6px"><small>SMS: هيٺ هر بٽڻ 20 نمبرن کي هڪ ئي پيغام موڪلي ٿو (Android تي group message ٿي سگهي ٿو، جنهن ۾ سڀ نمبر هڪ ٻئي کي ڏسجن ٿا).</small></p>
+         <div id="bulk" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+-        <p style="margin:8px 0 4px"><small>WhatsApp ek sath nahi bhej sakta (Meta ki approval chahiye). Iske liye: contacts file phone mein import karen, phir WhatsApp mein <b>New broadcast</b> bana kar un sab ko select karen, aur message ek bar bhej den.</small></p>
+-        <button type="button" id="vcf">Contacts file (.vcf) download karen</button>
++        <p style="margin:8px 0 4px"><small>WhatsApp هڪ ئي وقت نٿو موڪلي سگهي (Meta جي منظوري گهرجي). ان لاءِ: contacts فائل فون ۾ import ڪريو، پوءِ WhatsApp ۾ <b>New broadcast</b> ٺاهي انهن سڀني کي چونڊيو، ۽ پيغام هڪ ڀيرو موڪليو.</small></p>
++        <button type="button" id="vcf">Contacts فائل (.vcf) download ڪريو</button>
+     </div>
+ 
+     <table class="data" style="width:100%">
+@@ -50,7 +50,7 @@
+     </table>
+ 
+     @if (count($bad))
+-        <p><b>Number theek nahi (mobile format nahi):</b></p>
++        <p><b>نمبر ٺيڪ ناهي (موبائل فارميٽ ناهي):</b></p>
+         <ul>@foreach ($bad as $s)<li>{{ $s->name }} ({{ $s->class }}): {{ $s->guardian_phone }}</li>@endforeach</ul>
+     @endif
+ 
+diff --git a/resources/views/admin/partials/status-fields.blade.php b/resources/views/admin/partials/status-fields.blade.php
+index 74330c6..a27d660 100644
+--- a/resources/views/admin/partials/status-fields.blade.php
++++ b/resources/views/admin/partials/status-fields.blade.php
+@@ -14,5 +14,5 @@
+     <p>Removal class<br><input name="removal_class" value="{{ old('removal_class', $gr->removal_class ?? '') }}"></p>
+     <p>Wajah (cause)<br><input name="removal_cause" value="{{ old('removal_cause', $gr->removal_cause ?? '') }}"></p>
+     <p>Remarks<br><input name="remarks" value="{{ old('remarks', $gr->remarks ?? '') }}"></p>
+-    <small>Active chunne par student wapas active list mein aa jata hai aur removal details saaf ho jati hain.</small>
++    <small>Active چونڊڻ تي شاگرد واپس active لسٽ ۾ اچي وڃي ٿو ۽ هٽائڻ جي تفصيل صاف ٿي وڃي ٿي.</small>
+ </fieldset>
+diff --git a/resources/views/admin/promotions/history.blade.php b/resources/views/admin/promotions/history.blade.php
+index da3310b..5f7496e 100644
+--- a/resources/views/admin/promotions/history.blade.php
++++ b/resources/views/admin/promotions/history.blade.php
+@@ -12,7 +12,7 @@
+     @endif
+ 
+     @if ($batches->isEmpty())
+-        <p>Koi promotion batch abhi tak nahi chala.</p>
++        <p>ڪو پروموشن batch اڃا تائين نه هليو آهي.</p>
+     @else
+         <table border="1" cellpadding="6">
+             <tr>
+@@ -45,7 +45,7 @@
+                             <a href="{{ route('admin.promotions.review', $batch) }}">Review flagged</a>
+                         @endif
+                         @if (! $batch->undone_at)
+-                            <form method="POST" action="{{ route('admin.promotions.undo', $batch) }}" style="display:inline" onsubmit="return confirm('Poora batch #{{ $batch->id }} undo karna hai? Yeh sab promoted/passed-out students ko wapas kar dega.');">
++                            <form method="POST" action="{{ route('admin.promotions.undo', $batch) }}" style="display:inline" onsubmit="return confirm('پورو batch #{{ $batch->id }} undo ڪرڻو آهي؟ هي سڀ promoted/passed-out شاگردن کي واپس ڪري ڇڏيندو.');">
+                                 @csrf
+                                 <button type="submit">Undo poora batch</button>
+                             </form>
+diff --git a/resources/views/admin/promotions/review.blade.php b/resources/views/admin/promotions/review.blade.php
+index 4534dd1..e7b5fab 100644
+--- a/resources/views/admin/promotions/review.blade.php
++++ b/resources/views/admin/promotions/review.blade.php
+@@ -10,10 +10,10 @@
+         <p><strong>{{ session('status') }}</strong></p>
+     @endif
+ 
+-    <p>In batch mein {{ $flagged->count() }} student(s) flag hue hain (missing result ya criteria pura nahi hua). Neeche dekh kar manually result/class theek karen, phir zaroorat ho to individually undo karen.</p>
++    <p>In batch mein {{ $flagged->count() }} شاگرد flag ٿيا آهن (نتيجو غائب يا معيار پورو نه ٿيو). هيٺ ڏسي هٿ سان نتيجو/ڪلاس درست ڪريو، پوءِ ضرورت هجي ته انفرادي undo ڪريو.</p>
+ 
+     @if ($flagged->isEmpty())
+-        <p>Is batch mein koi flagged student baaqi nahi (sab already resolved ya undone).</p>
++        <p>هن batch ۾ ڪو flagged شاگرد باقي ناهي (سڀ اڳ ۾ حل يا undone).</p>
+     @else
+         <table border="1" cellpadding="6">
+             <tr>
+@@ -32,11 +32,11 @@
+                     <td>{{ $student->class ?? '-' }}</td>
+                     <td>
+                         @if ($log->outcome === 'skipped_missing_result')
+-                            Result entered nahi hua
++                            نتيجو داخل نه ٿيو
+                         @elseif ($log->outcome === 'skipped_did_not_meet_criteria')
+-                            Pass criteria pura nahi hua
++                            Pass جو معيار پورو نه ٿيو
+                         @elseif ($log->outcome === 'skipped_unknown_class')
+-                            Class value samajh nahi aayi ({{ $log->previous_class }})
++                            ڪلاس جي ويليو سمجهه ۾ نه آئي ({{ $log->previous_class }})
+                         @else
+                             {{ $log->outcome }}
+                         @endif
+@@ -45,7 +45,7 @@
+                     <td>
+                         <form method="POST" action="{{ route('admin.promotions.undoStudent', [$batch, $log->student_id]) }}" style="display:inline">
+                             @csrf
+-                            <button type="submit">Is student ka log clear karen</button>
++                            <button type="submit">هن شاگرد جو لاگ صاف ڪريو</button>
+                         </form>
+                     </td>
+                 </tr>
+diff --git a/resources/views/admin/results-history.blade.php b/resources/views/admin/results-history.blade.php
+index bc2878e..ed5392c 100644
+--- a/resources/views/admin/results-history.blade.php
++++ b/resources/views/admin/results-history.blade.php
+@@ -9,7 +9,7 @@
+ 
+     <form method="GET" action="{{ route('admin.results.history', [], false) }}">
+         <input name="gr" value="{{ $gr }}" placeholder="Student GR number" required>
+-        <button type="submit">Dekhein</button>
++        <button type="submit">ڏسو</button>
+     </form>
+ 
+     @if ($notFound)<p class="err sd">هن GR نمبر سان ڪو اسٽوڊنٽ رڪارڊ نه مليو.</p>@endif
+@@ -32,7 +32,7 @@
+                 @endforeach
+             @endforeach
+         @empty
+-            <p>Is student ke abhi koi results darj nahi.</p>
++            <p>هن شاگرد جا اڃا ڪي نتيجا درج ناهن.</p>
+         @endforelse
+     @endif
+ @endsection
+diff --git a/resources/views/admin/results/index.blade.php b/resources/views/admin/results/index.blade.php
+index fc83888..799b050 100644
+--- a/resources/views/admin/results/index.blade.php
++++ b/resources/views/admin/results/index.blade.php
+@@ -40,10 +40,10 @@
+     @php $prevYear = preg_match('/^(\d{4})-(\d{4})$/', $year, $m) ? ($m[1] - 1).'-'.($m[2] - 1) : ''; @endphp
+     @if ($fix && $fix['rows'] > 0)
+     <details style="margin:10px 0;border:1px solid #DBB43C;border-radius:8px;padding:8px 12px">
+-        <summary><b>Session / Class fix</b> — {{ $year }} ke {{ $fix['rows'] }} results ({{ $fix['students'] }} students)</summary>
+-        <p class="sd-note">Agar yeh results pichle session ke hain magar naye session ({{ $year }}) mein nazar aa rahe hain, to yahan se unhein sahi session aur sahi class (ek class neeche) mein bhej dein. Passed-out students ki class wohi rehti hai.</p>
++        <summary><b>Session / Class fix</b> — {{ $year }} جا {{ $fix['rows'] }} نتيجا ({{ $fix['students'] }} students)</summary>
++        <p class="sd-note">جيڪڏهن هي نتيجا گذريل سيشن جا آهن پر نئين سيشن ({{ $year }}) ۾ ڏسجي رهيا آهن، ته هتان انهن کي صحيح سيشن ۽ صحيح ڪلاس (هڪ ڪلاس هيٺ) ۾ موڪليو. Passed-out شاگردن جو ڪلاس اهوئي رهي ٿو.</p>
+         <table border="1" cellpadding="5" style="border-collapse:collapse;margin:6px 0">
+-            <tr><th>Abhi class</th><th>Baad mein class</th><th>Students</th></tr>
++            <tr><th>هاڻوڪو ڪلاس</th><th>پوءِ وارو ڪلاس</th><th>شاگرد</th></tr>
+             @foreach ($fix['moves'] as $mv => $n)
+                 @php [$a, $b] = explode(' → ', $mv); @endphp
+                 <tr><td>{{ $a }}</td><td>{{ $b }}</td><td>{{ $n }}</td></tr>
+@@ -52,15 +52,15 @@
+         <form method="POST" action="{{ route('admin.results.relabel') }}" onsubmit="return confirm('{{ $year }} ke results naye session aur class mein muntaqil honge. Pehle CSV download kar li hai?')">
+             @csrf
+             <input type="hidden" name="from" value="{{ $year }}">
+-            Naya session: <input name="to" value="{{ $prevYear }}" style="width:120px">
++            نئون سيشن: <input name="to" value="{{ $prevYear }}" style="width:120px">
+             <input name="confirm" placeholder="FIX likhein" autocomplete="off" style="width:110px">
+-            <button type="submit">Fix karein</button>
++            <button type="submit">درست ڪريو</button>
+         </form>
+     </details>
+     @endif
+     <details style="margin:10px 0;border:1px solid #d9d9d9;border-radius:8px;padding:8px 12px">
+         <summary><b>Archive &amp; Reset Marks</b> ({{ $exam }} {{ $year }})</summary>
+-        <p class="sd-note">Pehle CSV download karein, phir hi reset karein. Reset in marks ko hamesha ke liye hata deta hai.</p>
++        <p class="sd-note">پهريان CSV download ڪريو، پوءِ ئي reset ڪريو. Reset انهن مارڪس کي هميشه لاءِ هٽائي ڇڏي ٿو.</p>
+         <p><a href="{{ route('admin.results.archive', ['year' => $year, 'exam' => $exam]) }}">⬇ Marks CSV download</a></p>
+         <form method="POST" action="{{ route('admin.results.reset') }}" onsubmit="return confirm('{{ $exam }} {{ $year }} ke SAB marks hata diye jayenge. Pakka?')">
+             @csrf
+diff --git a/resources/views/admin/security.blade.php b/resources/views/admin/security.blade.php
+index daf7c65..ddc9cf7 100644
+--- a/resources/views/admin/security.blade.php
++++ b/resources/views/admin/security.blade.php
+@@ -8,16 +8,16 @@
+ 
+     <form method="GET" action="{{ route('admin.security.index', [], false) }}">
+         Pichle <input type="number" name="hours" value="{{ $hours }}" min="1" max="720" style="width:70px"> ghante
+-        <button type="submit">Dekhein</button>
++        <button type="submit">ڏسو</button>
+     </form>
+ 
+-    <h2 style="color:#b00">Shak wale (24 ghante mein 3+ naakaami)</h2>
++    <h2 style="color:#b00">شڪي (24 ڪلاڪن ۾ 3+ ناڪامي)</h2>
+     <table border="1" cellpadding="6" cellspacing="0">
+         <tr><th>Teacher</th><th>Naakaami</th><th>Aakhri</th></tr>
+         @forelse ($flags as $f)
+             <tr><td>{{ $f->teacher_name ?? 'Unknown' }}</td><td>{{ $f->cnt }}</td><td>{{ substr($f->last_at, 0, 16) }}</td></tr>
+         @empty
+-            <tr><td colspan="3">Koi nahi.</td></tr>
++            <tr><td colspan="3">ڪو ناهي.</td></tr>
+         @endforelse
+     </table>
+ 
+@@ -27,7 +27,7 @@
+         @forelse ($summary as $s)
+             <tr><td>{{ $s->teacher_name ?? 'Unknown' }}</td><td>{{ $s->reason }}</td><td>{{ $s->cnt }}</td><td>{{ substr($s->last_at, 0, 16) }}</td></tr>
+         @empty
+-            <tr><td colspan="4">Is muddat mein koi naakaami nahi.</td></tr>
++            <tr><td colspan="4">هن عرصي ۾ ڪا ناڪامي ناهي.</td></tr>
+         @endforelse
+     </table>
+ 
+diff --git a/resources/views/admin/settings.blade.php b/resources/views/admin/settings.blade.php
+index b0325fc..7b60090 100644
+--- a/resources/views/admin/settings.blade.php
++++ b/resources/views/admin/settings.blade.php
+@@ -4,7 +4,7 @@
+ 
+ @section('content')
+     @if (session('err'))<p style="color:red">{{ session('err') }}</p>@endif
+-    <form method="POST" action="{{ route('admin.backup') }}" style="margin:8px 0">@csrf <button type="submit">⬇ Database Backup download</button> <small class="sd-note"><a href="{{ route('admin.backups', [], false) }}">Saare backups dekhein</a></small></form>
++    <form method="POST" action="{{ route('admin.backup') }}" style="margin:8px 0">@csrf <button type="submit">⬇ Database Backup download</button> <small class="sd-note"><a href="{{ route('admin.backups', [], false) }}">سڀ backups ڏسو</a></small></form>
+ 
+     @php
+         $v = fn ($k) => old($k, $s->$k ?? '');
+@@ -57,27 +57,27 @@
+             {{ $field('school_lng', 'School Longitude (e.g. 68.1234)', '', 'number') }}
+             {{ $field('attendance_radius', 'Allowed Radius in Meters (default 200)', '', 'number') }}
+             @if (! is_numeric($s->school_lat ?? null) || ! is_numeric($s->school_lng ?? null))
+-                <p class="who" style="color:#991B1B"><b>Zaroori:</b> School ki location abhi save nahi hai, is liye teachers kahin se bhi hazri laga sakte hain. Neeche ka button dabayen (school mein khade ho kar) aur Save karen.</p>
++                <p class="who" style="color:#991B1B"><b>ضروري:</b> اسڪول جي لوڪيشن اڃا محفوظ ناهي، تنهن ڪري استاد ڪٿان به حاضري لڳائي سگهن ٿا. هيٺ وارو بٽڻ دٻايو (اسڪول ۾ بيٺي ڪري) ۽ Save ڪريو.</p>
+             @endif
+-            <button type="button" id="useMyLoc" class="btn" style="margin:6px 0 12px">&#128205; Meri maujooda location use karen (school mein khade ho kar)</button>
++            <button type="button" id="useMyLoc" class="btn" style="margin:6px 0 12px">&#128205; منهنجي موجوده لوڪيشن استعمال ڪريو (اسڪول ۾ بيٺي ڪري)</button>
+             <span id="useMyLocMsg" class="who"></span>
+             <script>
+                 (function () {
+                     var b = document.getElementById('useMyLoc'), m = document.getElementById('useMyLocMsg');
+                     if (!b) { return; }
+                     b.addEventListener('click', function () {
+-                        if (!navigator.geolocation) { m.textContent = 'Is browser mein location support nahi.'; return; }
+-                        m.textContent = 'Location li ja rahi hai...';
++                        if (!navigator.geolocation) { m.textContent = 'هن براؤزر ۾ لوڪيشن سپورٽ ناهي.'; return; }
++                        m.textContent = 'لوڪيشن ورتي پئي وڃي...';
+                         navigator.geolocation.getCurrentPosition(function (p) {
+                             document.querySelector('[name=school_lat]').value = p.coords.latitude.toFixed(6);
+                             document.querySelector('[name=school_lng]').value = p.coords.longitude.toFixed(6);
+-                            m.textContent = 'Location bhar di gayi (darstagi ~' + Math.round(p.coords.accuracy) + ' m). Ab niche Save karen.';
+-                        }, function () { m.textContent = 'Location nahi mili. Phone ki location on karen aur ijazat den.'; },
++                            m.textContent = 'لوڪيشن ڀرجي وئي (درستگي ~' + Math.round(p.coords.accuracy) + ' m). هاڻي هيٺ Save ڪريو.';
++                        }, function () { m.textContent = 'لوڪيشن نه ملي. فون جي لوڪيشن آن ڪريو ۽ اجازت ڏيو.'; },
+                         { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+                     });
+                 })();
+             </script>
+-            <p class="who" style="margin-top:12px">School ka waqt Sindh Government ke mutabiq khud lagta hai (sardi 1 Nov&ndash;31 Mar: 8:30 AM&ndash;2:00 PM, Jumma 12:30 PM tak; garmi 1 Apr&ndash;31 Oct: 8:00 AM&ndash;1:30 PM, Jumma 12:00 PM tak). Check-in pehle 30 minute, check-out aakhri 20 minute mein hota hai.</p>
++            <p class="who" style="margin-top:12px">اسڪول جو وقت سنڌ حڪومت مطابق پاڻ لڳي ٿو (سياري 1 Nov&ndash;31 Mar: 8:30 AM&ndash;2:00 PM، جمعو 12:30 PM تائين؛ اونهاري 1 Apr&ndash;31 Oct: 8:00 AM&ndash;1:30 PM، جمعو 12:00 PM تائين). Check-in پهرين 30 منٽن ۾، check-out آخري 20 منٽن ۾ ٿئي ٿو.</p>
+             <label>Weekly Off Days</label>
+             <div style="display:flex;flex-wrap:wrap;gap:8px">
+                 @foreach ($days as $n => $d)
+diff --git a/resources/views/admin/staff-attendance.blade.php b/resources/views/admin/staff-attendance.blade.php
+index 28cabe8..39efb53 100644
+--- a/resources/views/admin/staff-attendance.blade.php
++++ b/resources/views/admin/staff-attendance.blade.php
+@@ -7,18 +7,18 @@
+     <div class="sa">
+         <p style="margin:0"><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
+         <h1 style="margin:4px 0 2px">Staff Attendance Log</h1>
+-        <p class="sa-note">Har teacher ka Time In / Time Out. Waqt hamesha server ki ghari se aata hai, phone ki ghari se nahi, is liye badla nahi ja sakta.</p>
++        <p class="sa-note">هر استاد جو Time In / Time Out. وقت هميشه سرور جي گھڙي مان اچي ٿو، فون جي گھڙي مان نه، تنهن ڪري بدلائي نٿو سگهجي.</p>
+ 
+         @unless ($geoSet)
+-            <div class="sa-warn">School ki location Settings mein set nahi hai, is liye abhi koi teacher hazri nahi laga sakta. <a href="{{ route('admin.settings.edit', [], false) }}">Settings kholein</a>.</div>
++            <div class="sa-warn">اسڪول جي لوڪيشن Settings ۾ سيٽ ناهي، تنهن ڪري هاڻي ڪو استاد حاضري نٿو لڳائي سگهي. <a href="{{ route('admin.settings.edit', [], false) }}">Settings کوليو</a>.</div>
+         @endunless
+ 
+         <form method="GET" action="{{ route('admin.staff-attendance', [], false) }}" class="sa-pick">
+-            <label>Se <input type="date" name="from" value="{{ $from->toDateString() }}"></label>
+-            <label>Tak <input type="date" name="to" value="{{ $to->toDateString() }}"></label>
++            <label>کان <input type="date" name="from" value="{{ $from->toDateString() }}"></label>
++            <label>تائين <input type="date" name="to" value="{{ $to->toDateString() }}"></label>
+             <label>Teacher
+                 <select name="teacher">
+-                    <option value="">Sab</option>
++                    <option value="">سڀ</option>
+                     @foreach ($teachers as $t)<option value="{{ $t->id }}" @selected($t->id === $teacherId)>{{ $t->name }}</option>@endforeach
+                 </select>
+             </label>
+@@ -28,8 +28,8 @@
+         <div class="sa-scroll"><table class="sa-t">
+             <thead><tr>
+                 <th class="nm">Teacher</th>
+-                @unless ($single)<th>Tareekh</th>@endunless
+-                <th>Time In</th><th>Time Out</th><th>Ghante</th><th>Late</th><th>School se doori (In / Out)</th><th>Tasveer</th><th>Nishan</th>
++                @unless ($single)<th>تاريخ</th>@endunless
++                <th>Time In</th><th>Time Out</th><th>ڪلاڪ</th><th>Late</th><th>اسڪول کان فاصلو (In / Out)</th><th>تصوير</th><th>نشان</th>
+             </tr></thead>
+             <tbody>
+             @forelse ($rows as $r)
+@@ -49,21 +49,21 @@
+                     @endif
+                 </tr>
+             @empty
+-                <tr><td colspan="9" class="sa-none">Is muddat mein koi record nahi.</td></tr>
++                <tr><td colspan="9" class="sa-none">هن عرصي ۾ ڪو رڪارڊ ناهي.</td></tr>
+             @endforelse
+             </tbody>
+         </table></div>
+-        <p class="sa-note">Tasveer: hazri ke waqt camera se li gayi, sirf admin ko dikhti hai aur 90 din baad khud hat jati hai. Peeche ki jagah dekhein: school hai ya ghar. Doori GPS se naapi jati hai. Hadd: school se {{ $radius }} m. "Nishan" mein wo cheezen aati hain jin par nazar rakhni chahiye.</p>
++        <p class="sa-note">تصوير: حاضري وقت ڪئميرا مان ورتي وئي، رڳو ايڊمن کي ڏسجي ٿي ۽ 90 ڏينهن کان پوءِ پاڻ هٽجي وڃي ٿي. پٺئين جاءِ ڏسو: اسڪول آهي يا گهر. فاصلو GPS سان ماپيو وڃي ٿو. حد: اسڪول کان {{ $radius }} m. "نشان" ۾ اهي شيون اچن ٿيون جن تي نظر رکڻ گهرجي.</p>
+ 
+         <h3 class="sa-h">Refused koshishen</h3>
+-        <p class="sa-note">Jab kisi ne school se bahar se ya kamzor/ghalat location se hazri lagane ki koshish ki, ya chehra match nahi hua.</p>
++        <p class="sa-note">جڏهن ڪنهن اسڪول کان ٻاهران يا ڪمزور/غلط لوڪيشن سان حاضري لڳائڻ جي ڪوشش ڪئي، يا چهرو ميچ نه ٿيو.</p>
+         <div class="sa-scroll"><table class="sa-t">
+             <thead><tr><th class="nm">Teacher</th><th>Waqt</th><th>Kya hua</th></tr></thead>
+             <tbody>
+             @forelse ($attempts as $a)
+                 <tr><td class="nm">{{ $a['name'] }}</td><td>{{ $a['at']->format('d M, h:i A') }}</td><td>{{ $a['what'] }}</td></tr>
+             @empty
+-                <tr><td colspan="3" class="sa-none">Koi nahi.</td></tr>
++                <tr><td colspan="3" class="sa-none">ڪو ناهي.</td></tr>
+             @endforelse
+             </tbody>
+         </table></div>
+diff --git a/resources/views/admin/students/form.blade.php b/resources/views/admin/students/form.blade.php
+index 86af4d0..7dc5d31 100644
+--- a/resources/views/admin/students/form.blade.php
++++ b/resources/views/admin/students/form.blade.php
+@@ -1,6 +1,6 @@
+ @extends('layouts.portal')
+ 
+-@section('title', $student ? 'Edit Student' : 'Naya Student')
++@section('title', $student ? 'Edit Student' : 'نئون شاگرد')
+ 
+ @section('content')
+     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
+@@ -22,11 +22,11 @@
+         @endphp
+         <p>GR number<br><input name="gr_number" value="{{ $student ? $f('gr_number') : old('gr_number', $nextGr ?? '') }}" required inputmode="numeric"></p>
+         <p>Naam<br><input name="name" value="{{ $f('name') }}" required></p>
+-        <p>Walid ka naam<br><input name="father_name" value="{{ $f('father_name') }}"></p>
++        <p>پيءُ جو نالو<br><input name="father_name" value="{{ $f('father_name') }}"></p>
+         <p>Date of birth<br><input type="date" name="dob" value="{{ $f('dob') }}"></p>
+         <p>Class<br><input name="class" value="{{ $f('class') }}" required></p>
+         <p>Section<br><input name="section" value="{{ $f('section') }}"></p>
+-        <p>Gender<br><select name="gender"><option value="">-- chunen --</option><option value="M" @selected($f('gender') === 'M')>Boy (لڙڪو)</option><option value="F" @selected($f('gender') === 'F')>Girl (ڇوڪري)</option></select></p>
++        <p>Gender<br><select name="gender"><option value="">-- چونڊيو --</option><option value="M" @selected($f('gender') === 'M')>Boy (لڙڪو)</option><option value="F" @selected($f('gender') === 'F')>Girl (ڇوڪري)</option></select></p>
+         <p>Address<br><input name="address" value="{{ $f('address') }}"></p>
+         <p>Guardian phone <span class="sd">(مثال 923001234567، WhatsApp رپورٽ لاءِ)</span><br><input name="guardian_phone" value="{{ $f('guardian_phone') }}" placeholder="923001234567" ></p>
+         <p>Admission date<br><input type="date" name="admission_date" value="{{ $f('admission_date') }}"></p>
+@@ -34,10 +34,10 @@
+             <b>Photo (ID card / Admit card)</b>
+             @if ($student && $student->photo_url)
+                 <p><img src="{{ \Illuminate\Support\Str::startsWith($student->photo_url, ['data:','http','/']) ? $student->photo_url : '/'.$student->photo_url }}" alt="" style="width:90px;height:90px;object-fit:cover;object-position:center 20%;border-radius:6px;border:1px solid #ccc"><br>
+-                <label><input type="checkbox" name="remove_photo" value="1"> Photo hata dein</label></p>
++                <label><input type="checkbox" name="remove_photo" value="1"> فوٽو هٽايو</label></p>
+             @endif
+-            <p>Photo upload karein (jpg/png)<br><input type="file" name="photo_file" accept="image/*"></p>
+-            <p>Ya photo ka link<br><input name="photo_link" value="{{ old('photo_link') }}" placeholder="https://..." style="width:100%"></p>
++            <p>فوٽو اپلوڊ ڪريو (jpg/png)<br><input type="file" name="photo_file" accept="image/*"></p>
++            <p>يا فوٽو جو لنڪ<br><input name="photo_link" value="{{ old('photo_link') }}" placeholder="https://..." style="width:100%"></p>
+         </div>
+         @if ($student)
+             @include('admin.partials.status-fields', ['student' => $student, 'gr' => \Illuminate\Support\Facades\Schema::hasTable('gr_register') ? \Illuminate\Support\Facades\DB::table('gr_register')->where('reg_no', (int) $student->gr_number)->first() : null])
+diff --git a/resources/views/admin/students/index.blade.php b/resources/views/admin/students/index.blade.php
+index 387b834..d464d59 100644
+--- a/resources/views/admin/students/index.blade.php
++++ b/resources/views/admin/students/index.blade.php
+@@ -37,16 +37,16 @@
+     <form method="GET" action="{{ route('admin.students.index') }}">
+         <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
+         <select name="class">
+-            <option value="">Sab classes</option>
++            <option value="">سڀ ڪلاس</option>
+             @foreach ($classes as $c)
+                 <option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>
+             @endforeach
+         </select>
+         <button type="submit">Talaash</button>
+-        <a href="{{ route('admin.students.create') }}">+ Naya student</a>
+-        <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 se)</a>
++        <a href="{{ route('admin.students.create') }}">+ نئون شاگرد</a>
++        <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 کان)</a>
+         <a href="{{ route('admin.students.contacts', [], false) }}">&#128222; Parents Contacts (Excel)</a>
+-        <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; Parents ko Notice</a>
++        <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; والدين کي نوٽيس</a>
+     </form>
+ 
+     <div class="scroll"><table>
+diff --git a/resources/views/admin/syllabus/index.blade.php b/resources/views/admin/syllabus/index.blade.php
+index 8aa1f17..cc9ed71 100644
+--- a/resources/views/admin/syllabus/index.blade.php
++++ b/resources/views/admin/syllabus/index.blade.php
+@@ -10,12 +10,12 @@
+ 
+     <div class="lk-card">
+         <h3>Syllabus likhein</h3>
+-        <p style="font-size:13px;color:#555">Same class, mazmoon aur term dobara likhenge to purana syllabus badal jayega.</p>
++        <p style="font-size:13px;color:#555">ساڳيو ڪلاس، مضمون ۽ ٽرم ٻيهر لکندا ته پراڻو سليبس بدلجي ويندو.</p>
+         @include('admin.syllabus._form', ['s' => null, 'action' => route('admin.syllabus.store', [], false), 'method' => 'POST'])
+     </div>
+ 
+     <p>
+-        <a href="{{ route('admin.syllabus.index', [], false) }}" style="{{ $class === '' ? 'font-weight:bold' : '' }}">Sab</a>
++        <a href="{{ route('admin.syllabus.index', [], false) }}" style="{{ $class === '' ? 'font-weight:bold' : '' }}">سڀ</a>
+         @foreach ($classes as $c) &middot; <a href="{{ route('admin.syllabus.index', ['class' => $c], false) }}" style="{{ $class === $c ? 'font-weight:bold' : '' }}">{{ $c }}</a>@endforeach
+     </p>
+ 
+@@ -34,7 +34,7 @@
+                 </td>
+             </tr>
+         @empty
+-            <tr><td colspan="5">Abhi koi syllabus nahi.</td></tr>
++            <tr><td colspan="5">اڃا ڪو سليبس ناهي.</td></tr>
+         @endforelse
+     </table>
+     </div>
+diff --git a/resources/views/admin/teachers/form.blade.php b/resources/views/admin/teachers/form.blade.php
+index d51490d..cbc5a29 100644
+--- a/resources/views/admin/teachers/form.blade.php
++++ b/resources/views/admin/teachers/form.blade.php
+@@ -1,6 +1,6 @@
+ @extends('layouts.portal')
+ 
+-@section('title', $teacher ? 'Edit Teacher' : 'Naya Teacher')
++@section('title', $teacher ? 'Edit Teacher' : 'نئون استاد')
+ 
+ @section('content')
+     <p><a href="{{ route('admin.teachers.index') }}">&larr; Teachers</a></p>
+@@ -26,15 +26,15 @@
+             <b>Photo (Staff ID card)</b>
+             @if ($teacher && $teacher->photo_url)
+                 <p><img src="{{ \Illuminate\Support\Str::startsWith($teacher->photo_url, ['data:','http','/']) ? $teacher->photo_url : '/'.$teacher->photo_url }}" alt="" style="width:90px;height:105px;object-fit:cover;object-position:center top;border-radius:6px;border:1px solid #ccc"><br>
+-                <label><input type="checkbox" name="remove_photo" value="1"> Photo hata dein</label></p>
++                <label><input type="checkbox" name="remove_photo" value="1"> فوٽو هٽايو</label></p>
+             @endif
+-            <p>Photo upload karein (jpg/png)<br><input type="file" name="photo_file" accept="image/*"></p>
+-            <p>Ya photo ka link<br><input name="photo_link" value="{{ old('photo_link') }}" placeholder="https://..." style="width:100%"></p>
++            <p>فوٽو اپلوڊ ڪريو (jpg/png)<br><input type="file" name="photo_file" accept="image/*"></p>
++            <p>يا فوٽو جو لنڪ<br><input name="photo_link" value="{{ old('photo_link') }}" placeholder="https://..." style="width:100%"></p>
+         </div>
+         <p>Login email <span class="sd">(ٽيچر جو لاگ ان اي ميل، پورٽل رسائي لاءِ)</span><br><input type="email" name="auth_email" value="{{ $f('auth_email') }}" required></p>
+         <p>Login PIN (4 digit){{ $teacher ? ' - khali chhorein to purana PIN rahega' : '' }}<br>
+             <input name="pin" inputmode="numeric" maxlength="4" autocomplete="off" {{ $teacher ? '' : 'required' }}></p>
+-        <p>Classes (comma se, jaise VI, VII)<br><input name="classes" value="{{ $cls }}"></p>
++        <p>ڪلاس (ڪاما سان، جهڙوڪ VI, VII)<br><input name="classes" value="{{ $cls }}"></p>
+         <p>Designation<br><input name="designation" value="{{ $f('designation') }}"></p>
+         <p>Subject<br><input name="subject" value="{{ $f('subject') }}"></p>
+         <p>Qualification<br><input name="qualification" value="{{ $f('qualification') }}"></p>
+@@ -42,9 +42,9 @@
+         <p>CNIC<br><input name="cnic" value="{{ $f('cnic') }}"></p>
+         <p>PID<br><input name="pid" value="{{ $f('pid') }}"></p>
+         <p>Date of birth<br><input type="date" name="dob" value="{{ $f('dob') }}"></p>
+-        <p>Service mein dakhla<br><input type="date" name="entry_in_service" value="{{ $f('entry_in_service') }}"></p>
++        <p>سروس ۾ داخلا<br><input type="date" name="entry_in_service" value="{{ $f('entry_in_service') }}"></p>
+         @if ($teacher)
+-            <p><label><input type="checkbox" name="reset_face" value="1"> Chehra reset karein (teacher dobara enroll karega)</label></p>
++            <p><label><input type="checkbox" name="reset_face" value="1"> چهرو reset ڪريو (استاد ٻيهر رجسٽر ڪندو)</label></p>
+         @endif
+         <button type="submit">Save</button>
+     </form>
+diff --git a/resources/views/admin/teachers/index.blade.php b/resources/views/admin/teachers/index.blade.php
+index 9ca7c03..ceb5695 100644
+--- a/resources/views/admin/teachers/index.blade.php
++++ b/resources/views/admin/teachers/index.blade.php
+@@ -7,7 +7,7 @@
+     <h1>Teachers</h1>
+     <p class="sd sd-note">اسٽاف جو رڪارڊ ۽ پورٽل PIN.</p>
+     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
+-    <p><a href="{{ route('admin.teachers.create') }}">+ Naya teacher</a></p>
++    <p><a href="{{ route('admin.teachers.create') }}">+ نئون استاد</a></p>
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+diff --git a/resources/views/attendance/class-report.blade.php b/resources/views/attendance/class-report.blade.php
+index 1946374..75fabd4 100644
+--- a/resources/views/attendance/class-report.blade.php
++++ b/resources/views/attendance/class-report.blade.php
+@@ -6,7 +6,7 @@
+     <link rel="stylesheet" href="{{ asset('css/class-report.css') }}">
+     @php
+         $sum = $data['summary'] ?? null;
+-        $lv = ['regular' => 'Regular', 'average' => 'Average', 'irregular' => 'Irregular', 'none' => 'Record nahi'];
++        $lv = ['regular' => 'Regular', 'average' => 'Average', 'irregular' => 'Irregular', 'none' => 'رڪارڊ ناهي'];
+         $lvSd = ['regular' => 'باقاعده', 'average' => 'اوسط', 'irregular' => 'بي قاعدو', 'none' => ''];
+         $nav = fn ($v) => $mode === 'week' ? ['week' => $v] : ['month' => $v];
+         $keep = ['class' => $class, 'mode' => $mode, 'q' => $q];
+@@ -14,13 +14,13 @@
+ 
+     <div class="cr">
+         <p style="margin:0"><a href="{{ $back }}">&larr; Dashboard</a></p>
+-        <h1 style="margin:4px 0 2px">Students ka Attendance Record</h1>
++        <h1 style="margin:4px 0 2px">شاگردن جو حاضري رڪارڊ</h1>
+         <p class="sd sd-note" style="margin:0">شاگردن جي حاضري: هفتيوار ۽ مهيناوار رڪارڊ.</p>
+ 
+         @if (! $isAdmin && ! $teacher)
+             <p class="cr-err">توهان جو لاگ ان ڪنهن ٽيچر رڪارڊ سان لنڪ ٿيل ناهي. ايڊمن کان پنهنجو AUTH EMAIL فيلڊ سيٽ ڪرايو.</p>
+         @elseif (count($classes) === 0)
+-            <p class="cr-err">Koi class assign nahi hai.</p>
++            <p class="cr-err">ڪو ڪلاس مقرر ناهي.</p>
+         @else
+             <form method="GET" action="{{ $base }}" class="cr-form">
+                 <div class="cr-seg">
+@@ -35,17 +35,17 @@
+                 @if ($mode === 'month')
+                     <label>Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
+                 @else
+-                    <label>Hafta (koi bhi din) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
++                    <label>هفتو (ڪو به ڏينهن) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
+                 @endif
+                 <label class="cr-wide">Search (naam, father ya GR)
+                     <input type="search" name="q" value="{{ $q }}" placeholder="e.g. Ali ya 125">
+                 </label>
+-                <label>Kisi din ka haal
++                <label>ڪنهن ڏينهن جو حال
+                     <input type="date" name="date" value="{{ $dayDate }}" min="{{ $from->toDateString() }}" max="{{ $to->toDateString() }}">
+                 </label>
+                 <label>Status
+                     <select name="st">
+-                        <option value="all" @selected($dayStatus === 'all')>Sab</option>
++                        <option value="all" @selected($dayStatus === 'all')>سڀ</option>
+                         <option value="present" @selected($dayStatus === 'present')>Present</option>
+                         <option value="absent" @selected($dayStatus === 'absent')>Absent</option>
+                         <option value="leave" @selected($dayStatus === 'leave')>Leave</option>
+@@ -55,7 +55,7 @@
+             </form>
+ 
+             @if (! $data)
+-                <p class="cr-err">Is class ka record dekhne ki ijazat nahi.</p>
++                <p class="cr-err">هن ڪلاس جو رڪارڊ ڏسڻ جي اجازت ناهي.</p>
+             @else
+                 <section class="cr-hero">
+                     <div class="cr-ajrak"></div>
+@@ -80,7 +80,7 @@
+                 </section>
+ 
+                 @if ($sum['class_days'] === 0)
+-                    <p class="cr-note">Is {{ $mode === 'week' ? 'hafte' : 'mahine' }} mein is class ki attendance abhi nahi lagi.</p>
++                    <p class="cr-note">Is {{ $mode === 'week' ? 'هفتي' : 'مهيني' }} ۾ هن ڪلاس جي حاضري اڃا نه لڳي آهي.</p>
+                 @endif
+ 
+                 @if ($dayDate)
+@@ -89,8 +89,8 @@
+                 @endif
+ 
+                 <div class="cr-legend">
+-                    <span><i class="p"></i>Present</span><span><i class="a"></i>Absent</span><span><i class="l"></i>Leave</span><span><i class="n"></i>Attendance nahi lagi</span>
+-                    <small>Regular &ge; {{ \App\Services\ClassAttendanceReport::REGULAR_AT }}% &middot; Average &ge; {{ \App\Services\ClassAttendanceReport::AVERAGE_AT }}% &middot; us se kam Irregular</small>
++                    <span><i class="p"></i>Present</span><span><i class="a"></i>Absent</span><span><i class="l"></i>Leave</span><span><i class="n"></i>حاضري نه لڳي</span>
++                    <small>Regular &ge; {{ \App\Services\ClassAttendanceReport::REGULAR_AT }}% &middot; Average &ge; {{ \App\Services\ClassAttendanceReport::AVERAGE_AT }}% &middot; ان کان گهٽ Irregular</small>
+                 </div>
+ 
+                 @forelse ($data['students'] as $r)
+@@ -110,7 +110,7 @@
+                         </div>
+                         <div class="cr-meter"><span style="width:{{ $r['pct'] ?? 0 }}%"></span></div>
+                         <div class="cr-nums">
+-                            <span><b>{{ $r['pct'] !== null ? $r['pct'].'%' : '—' }}</b> hazri</span>
++                            <span><b>{{ $r['pct'] !== null ? $r['pct'].'%' : '—' }}</b> حاضري</span>
+                             <span class="p">P {{ $r['p'] }}</span><span class="a">A {{ $r['a'] }}</span><span class="l">L {{ $r['l'] }}</span>
+                         </div>
+                         @if (count($data['days']))
+@@ -126,7 +126,7 @@
+                         @endif
+                     </article>
+                 @empty
+-                    <p class="cr-note">Koi student nahi mila.</p>
++                    <p class="cr-note">ڪو شاگرد نه مليو.</p>
+                 @endforelse
+             @endif
+         @endif
+diff --git a/resources/views/attendance/overview.blade.php b/resources/views/attendance/overview.blade.php
+index 112826b..20db2f8 100644
+--- a/resources/views/attendance/overview.blade.php
++++ b/resources/views/attendance/overview.blade.php
+@@ -25,7 +25,7 @@
+             @if ($mode === 'month')
+                 <label class="cr-wide">Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
+             @else
+-                <label class="cr-wide">Hafta (koi bhi din) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
++                <label class="cr-wide">هفتو (ڪو به ڏينهن) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
+             @endif
+         </form>
+ 
+@@ -43,13 +43,13 @@
+         @if ($tab === 'students')
+             @php $t = $students['total']; @endphp
+             <div class="cr-stats ao-stats">
+-                <div><strong>{{ $t['pct'] !== null ? $t['pct'].'%' : '—' }}</strong><small>HAZRI</small></div>
++                <div><strong>{{ $t['pct'] !== null ? $t['pct'].'%' : '—' }}</strong><small>حاضري</small></div>
+                 <div><strong>{{ $t['p'] }}</strong><small>PRESENT</small></div>
+                 <div><strong>{{ $t['a'] }}</strong><small>ABSENT</small></div>
+                 <div><strong>{{ $t['l'] }}</strong><small>LEAVE</small></div>
+             </div>
+             @if (count($students['rows']) === 0)
+-                <p class="cr-note">Koi active student nahi mila.</p>
++                <p class="cr-note">ڪو فعال شاگرد نه مليو.</p>
+             @else
+                 <div class="ao-scroll"><table class="ao-t">
+                     <thead><tr><th>Class</th><th>Students</th><th>Din</th><th>Present</th><th>Absent</th><th>Leave</th><th>%</th></tr></thead>
+@@ -67,18 +67,18 @@
+                     @endforeach
+                     </tbody>
+                 </table></div>
+-                <p class="cr-note">Class ke naam par dabayen: us class ke har bachay ka din-ba-din record khulega. "Din" = jitne din us class ki hazri lagi.</p>
++                <p class="cr-note">ڪلاس جي نالي تي دٻايو: ان ڪلاس جي هر ٻار جو ڏينهن به ڏينهن رڪارڊ کلندو. "ڏينهن" = جيترا ڏينهن ان ڪلاس جي حاضري لڳي.</p>
+             @endif
+         @else
+             @php $s = $staff['sum']; @endphp
+             <div class="cr-stats ao-stats">
+-                <div><strong>{{ $s['pct'] !== null ? $s['pct'].'%' : '—' }}</strong><small>HAZRI</small></div>
++                <div><strong>{{ $s['pct'] !== null ? $s['pct'].'%' : '—' }}</strong><small>حاضري</small></div>
+                 <div><strong>{{ $s['present'] }}</strong><small>PRESENT</small></div>
+                 <div><strong>{{ $s['absent'] }}</strong><small>ABSENT</small></div>
+                 <div><strong>{{ $s['late'] }}</strong><small>LATE</small></div>
+             </div>
+             @if ($staff['staff'] === 0)
+-                <p class="cr-note">Koi staff record nahi mila.</p>
++                <p class="cr-note">ڪو اسٽاف رڪارڊ نه مليو.</p>
+             @else
+                 <div class="ao-scroll"><table class="ao-t ao-g">
+                     <thead><tr>
+@@ -102,8 +102,8 @@
+                 </table></div>
+                 <div class="cr-legend">
+                     <span><i class="p"></i>P = Present</span><span><i class="t"></i>T = Late</span>
+-                    <span><i class="l"></i>L = Chhutti manzoor</span><span><i class="a"></i>A = Absent</span>
+-                    <small>Late par ungli rakhein to minute dikhte hain. Jumma/Hafte ki chhutti wale din khali hain.</small>
++                    <span><i class="l"></i>L = موڪل منظور</span><span><i class="a"></i>A = Absent</span>
++                    <small>Late تي آڱر رکو ته منٽ ڏسجن ٿا. جمعي/هفتيوار موڪل وارا ڏينهن خالي آهن.</small>
+                 </div>
+             @endif
+         @endif
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 610cb12..8258a1f 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -10,10 +10,10 @@
+     @if (! empty($att))
+         <link rel="stylesheet" href="{{ asset('css/attendance-overview.css') }}">
+         <section class="att-card">
+-            <h2><span>Aaj ki Hazri &middot; {{ $att['date']->format('D, j M') }}</span><a href="{{ route('admin.attendance-overview', [], false) }}">Poora record</a></h2>
++            <h2><span>اڄ جي حاضري &middot; {{ $att['date']->format('D, j M') }}</span><a href="{{ route('admin.attendance-overview', [], false) }}">پورو رڪارڊ</a></h2>
+             <div class="att-grid">
+                 <div class="att-box">
+-                    <h3>Students ({{ $att['students']['classes_marked'] }}/{{ $att['students']['classes_total'] }} class ki hazri lagi)</h3>
++                    <h3>Students ({{ $att['students']['classes_marked'] }}/{{ $att['students']['classes_total'] }} ڪلاس جي حاضري لڳي)</h3>
+                     <div class="att-row">
+                         <span class="g"><b>{{ $att['students']['present'] }}</b> present</span>
+                         <span class="r"><b>{{ $att['students']['absent'] }}</b> absent</span>
+@@ -30,41 +30,41 @@
+                             <span class="r"><b>{{ $att['staff']['absent'] }}</b> absent</span>
+                         </div>
+                     @else
+-                        <div class="att-row">Aaj school ki chhutti hai.</div>
++                        <div class="att-row">اڄ اسڪول جي موڪل آهي.</div>
+                     @endif
+                 </div>
+             </div>
+-            <p class="att-note">Staff ka "absent" din ke aakhri hisse (check-out ka waqt) se pehle nahi ginta.</p>
++            <p class="att-note">اسٽاف جو "absent" ڏينهن جي آخري حصي (check-out جي وقت) کان اڳ نٿو ڳڻجي.</p>
+         </section>
+     @endif
+ 
+     <div class="tiles">
+         <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+-<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>Apne subject ke marks likhen</span></a>
++<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+-<a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>Staff + students, koi bhi hafta ya mahina</span></a>
+-        <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>Har teacher ka waqt aur location</span></a>
++<a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
++        <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+         <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>Class-wise, 7 periods, Somwar-Jumma</span></a>
+-        <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>Teacher, class aur subject</span></a>
++        <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>استاد، ڪلاس ۽ مضمون</span></a>
+         <a class="tile" href="{{ route('admin.students.index', [], false) }}"><b>Students</b><span>Register, edit, add</span></a>
+-        <a class="tile" href="{{ route('admin.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave hath se</span></a>
+-        <a class="tile" href="{{ route('admin.class-attendance', [], false) }}"><b>Students Attendance</b><span>Weekly / monthly record aur status</span></a>
+-        <a class="tile" href="{{ route('admin.gr-register', [], false) }}"><b>General Register (GR)</b><span>GR 1 se aakhri tak, purane bhi</span></a>
+-        <a class="tile" href="{{ route('admin.teachers.index', [], false) }}"><b>Teachers</b><span>Staff records aur PIN</span></a>
+-        <a class="tile" href="{{ route('admin.results.index', [], false) }}"><b>Results</b><span>Marks aur publish</span></a>
+-        <a class="tile" href="{{ route('admin.results.history', [], false) }}"><b>Results History</b><span>Purane saalon ke natije</span></a>
+-        <a class="tile" href="{{ route('admin.promotions.history') }}"><b>Promotion History</b><span>Class promotion ka record</span></a>
++        <a class="tile" href="{{ route('admin.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
++        <a class="tile" href="{{ route('admin.class-attendance', [], false) }}"><b>Students Attendance</b><span>هفتيوار / مهينيوار رڪارڊ ۽ اسٽيٽس</span></a>
++        <a class="tile" href="{{ route('admin.gr-register', [], false) }}"><b>General Register (GR)</b><span>GR 1 کان آخر تائين، پراڻا به</span></a>
++        <a class="tile" href="{{ route('admin.teachers.index', [], false) }}"><b>Teachers</b><span>اسٽاف رڪارڊ ۽ PIN</span></a>
++        <a class="tile" href="{{ route('admin.results.index', [], false) }}"><b>Results</b><span>مارڪس ۽ پبلش</span></a>
++        <a class="tile" href="{{ route('admin.results.history', [], false) }}"><b>Results History</b><span>پراڻن سالن جا نتيجا</span></a>
++        <a class="tile" href="{{ route('admin.promotions.history') }}"><b>Promotion History</b><span>ڪلاس پروموشن جو رڪارڊ</span></a>
+         <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>Notices, events</span></a>
+         <a class="tile" href="{{ route('admin.leaving-certificates.index', [], false) }}"><b>Leaving Certificates</b><span>School leaving certificate</span></a>
+-        <a class="tile" href="{{ route('admin.id-cards.index', [], false) }}"><b>ID Cards</b><span>Students ke ID card</span></a>
+-        <a class="tile" href="{{ route('admin.admit-cards.index', [], false) }}"><b>Admit Cards</b><span>Imtihan ke slips</span></a>
+-        <a class="tile" href="{{ route('admin.staff-id-cards.index', [], false) }}"><b>Staff ID Cards</b><span>Teachers ke ID card</span></a>
+-        <a class="tile" href="{{ route('admin.settings.edit', [], false) }}"><b>School Settings</b><span>School ki maloomat</span></a>
+-        <a class="tile" href="{{ route('admin.bookbank.index', [], false) }}"><b>Book Bank</b><span>Kitabon ka stock</span></a>
+-        <a class="tile" href="{{ route('admin.student-leave.index', [], false) }}"><b>Student Leave Applications</b><span>Walidain ki arziyan</span></a>
+-        <a class="tile" href="{{ route('admin.leave.index', [], false) }}"><b>Teacher Leave Requests</b><span>Chhutti ki arziyan</span></a>
++        <a class="tile" href="{{ route('admin.id-cards.index', [], false) }}"><b>ID Cards</b><span>شاگردن جا ID ڪارڊ</span></a>
++        <a class="tile" href="{{ route('admin.admit-cards.index', [], false) }}"><b>Admit Cards</b><span>امتحان جا سلپ</span></a>
++        <a class="tile" href="{{ route('admin.staff-id-cards.index', [], false) }}"><b>Staff ID Cards</b><span>استادن جا ID ڪارڊ</span></a>
++        <a class="tile" href="{{ route('admin.settings.edit', [], false) }}"><b>School Settings</b><span>اسڪول جي ڄاڻ</span></a>
++        <a class="tile" href="{{ route('admin.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتابن جو اسٽاڪ</span></a>
++        <a class="tile" href="{{ route('admin.student-leave.index', [], false) }}"><b>Student Leave Applications</b><span>والدين جون درخواستون</span></a>
++        <a class="tile" href="{{ route('admin.leave.index', [], false) }}"><b>Teacher Leave Requests</b><span>موڪل جون درخواستون</span></a>
+         <a class="tile" href="{{ route('admin.media.index', [], false) }}"><b>Gallery, Textbooks &amp; Feedback</b><span>Photos, kitabein, rai</span></a>
+-        <a class="tile" href="{{ route('admin.contact.index', [], false) }}"><b>Contact Messages</b><span>Parents ke paighamat</span></a>
+-        <a class="tile" href="{{ route('admin.security.index', [], false) }}"><b>Security Logs</b><span>Login aur attendance logs</span></a>
++        <a class="tile" href="{{ route('admin.contact.index', [], false) }}"><b>Contact Messages</b><span>والدين جا پيغام</span></a>
++        <a class="tile" href="{{ route('admin.security.index', [], false) }}"><b>Security Logs</b><span>لاگ اِن ۽ حاضري لاگ</span></a>
+     </div>
+ @endsection
+diff --git a/resources/views/downloads.blade.php b/resources/views/downloads.blade.php
+index e5a276b..8398314 100644
+--- a/resources/views/downloads.blade.php
++++ b/resources/views/downloads.blade.php
+@@ -35,7 +35,7 @@
+     <div class="dl">
+         <section class="dl-hero"><i></i><div>
+             <b>Downloads</b>
+-            <span>Print aur download ke liye sab kuch ek jagah.</span>
++            <span>Print ۽ download لاءِ سڀ ڪجهه هڪ هنڌ.</span>
+             <p class="sd" style="margin:6px 0 0">ڊائون لوڊ: پرنٽ ۽ ڊائون لوڊ لاءِ سڀ ڪجهه هڪ هنڌ.</p>
+         </div></section>
+ 
+@@ -45,14 +45,14 @@
+         @if ($staff)
+             <h2>Records print / download</h2>
+             <div class="dl-grid">
+-                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.bookbank.index' : 'teacher.bookbank.index') }}"><span class="ic">📖</span><b>Book Bank register</b><small>Class chun kar Print Register dabayein</small></a>
+-                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.class-attendance' : 'teacher.class-attendance') }}"><span class="ic">📊</span><b>Students attendance record</b><small>Weekly / monthly (print kar sakte hain)</small></a>
++                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.bookbank.index' : 'teacher.bookbank.index') }}"><span class="ic">📖</span><b>Book Bank register</b><small>ڪلاس چونڊي Print Register دٻايو</small></a>
++                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.class-attendance' : 'teacher.class-attendance') }}"><span class="ic">📊</span><b>Students attendance record</b><small>هفتيوار / مهينيوار (print ڪري سگهو ٿا)</small></a>
+                 @if ($isAdmin)
+                     <a class="dl-tile" href="{{ $r('admin.results.index') }}"><span class="ic">🏆</span><b>Results</b><small>Class-wise results</small></a>
+-                    <a class="dl-tile" href="{{ $r('admin.results.history') }}"><span class="ic">📊</span><b>Results history</b><small>Purane exams ke results</small></a>
+-                    <a class="dl-tile" href="{{ $r('admin.gr-register') }}"><span class="ic">📒</span><b>GR Register</b><small>Print button se register print/PDF</small></a>
+-                    <a class="dl-tile" href="{{ $r('admin.leaving-certificates.index') }}"><span class="ic">📄</span><b>Leaving Certificates</b><small>Student chun kar PDF</small></a>
+-                    <a class="dl-tile" href="{{ $r('admin.staff-id-cards.index') }}"><span class="ic">🪪</span><b>Staff ID Cards</b><small>Har teacher ka card PDF</small></a>
++                    <a class="dl-tile" href="{{ $r('admin.results.history') }}"><span class="ic">📊</span><b>Results history</b><small>پراڻن امتحانن جا نتيجا</small></a>
++                    <a class="dl-tile" href="{{ $r('admin.gr-register') }}"><span class="ic">📒</span><b>GR Register</b><small>Print بٽڻ سان رجسٽر print/PDF</small></a>
++                    <a class="dl-tile" href="{{ $r('admin.leaving-certificates.index') }}"><span class="ic">📄</span><b>Leaving Certificates</b><small>شاگرد چونڊي PDF</small></a>
++                    <a class="dl-tile" href="{{ $r('admin.staff-id-cards.index') }}"><span class="ic">🪪</span><b>Staff ID Cards</b><small>هر استاد جو ڪارڊ PDF</small></a>
+                     <div class="dl-tile"><span class="ic">🪪</span><b>Student ID Cards</b><small>Class-wise PDF</small>
+                         <div class="dl-chips">@foreach ($classes as $c)<a href="{{ $r('admin.id-cards.class-pdf', ['class' => $c]) }}">{{ $c }}</a>@endforeach</div></div>
+                     <div class="dl-tile"><span class="ic">🎫</span><b>Admit Cards</b><small>Class-wise PDF</small>
+@@ -61,7 +61,7 @@
+             </div>
+         @endif
+ 
+-        <h2>Parents ke liye (apne bachay ka document)</h2>
++        <h2>والدين لاءِ (پنهنجي ٻار جو دستاويز)</h2>
+         <div class="dl-grid">
+             <a class="dl-tile" href="{{ $r('public.results') }}"><span class="ic">📊</span><b>Result</b></a>
+             <a class="dl-tile" href="{{ $r('public.id-cards') }}"><span class="ic">🪪</span><b>ID Card</b></a>
+@@ -69,7 +69,7 @@
+             <a class="dl-tile" href="{{ $r('public.leaving-certificate') }}"><span class="ic">📜</span><b>Leaving Certificate</b></a>
+         </div>
+ 
+-        <h2>Letters, notifications aur forms</h2>
++        <h2>خط، نوٽيفڪيشن ۽ فارم</h2>
+         @if ($isAdmin)
+             <form method="POST" action="{{ $r('downloads.store') }}" enctype="multipart/form-data" class="dl-form">
+                 @csrf
+@@ -79,12 +79,12 @@
+                 <input name="description" placeholder="Chhoti tafseel (optional)" style="flex:2 1 240px">
+                 <input type="file" name="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt" style="flex:2 1 240px">
+                 <button class="dl-btn" type="submit">Upload</button>
+-                <small style="flex-basis:100%;color:#8a8470">PDF, Word, Excel, PowerPoint, JPG, PNG, TXT &middot; 10 MB tak.</small>
++                <small style="flex-basis:100%;color:#8a8470">PDF, Word, Excel, PowerPoint, JPG, PNG, TXT &middot; 10 MB تائين.</small>
+             </form>
+         @endif
+ 
+         <form method="GET" action="{{ $r('downloads.index') }}" class="dl-tools">
+-            <select name="cat" onchange="this.form.submit()"><option value="">Sab categories</option>@foreach ($categories as $c)<option @selected($cat === $c)>{{ $c }}</option>@endforeach</select>
++            <select name="cat" onchange="this.form.submit()"><option value="">سڀ ڪيٽيگريون</option>@foreach ($categories as $c)<option @selected($cat === $c)>{{ $c }}</option>@endforeach</select>
+             <input type="search" name="q" value="{{ $q }}" placeholder="Search">
+             <button class="dl-btn" type="submit">Dhundein</button>
+         </form>
+diff --git a/resources/views/pages/elibrary-manage.blade.php b/resources/views/pages/elibrary-manage.blade.php
+index c8ac395..9c40a5f 100644
+--- a/resources/views/pages/elibrary-manage.blade.php
++++ b/resources/views/pages/elibrary-manage.blade.php
+@@ -6,7 +6,7 @@
+     @include('pages._hero', ['pill' => 'E-Library — Manage (Staff)'])
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+-    <p class="sd sd-note">Yahan se story, poem, book, video aur song add / edit / delete karen. Public E-Library mein sirf dekhne ke liye hain. <a href="{{ route('public.elibrary', [], false) }}">E-Library dekhen</a></p>
++    <p class="sd sd-note">هتان ڪهاڻي، نظم، ڪتاب، وڊيو ۽ گانو شامل / ايڊٽ / ڊليٽ ڪريو. Public E-Library ۾ رڳو ڏسڻ لاءِ آهن. <a href="{{ route('public.elibrary', [], false) }}">E-Library dekhen</a></p>
+ 
+             <div class="lk-card">
+             <div class="lk-title">{{ $edit ? 'Edit Item' : 'Add Item' }}</div>
+@@ -31,18 +31,18 @@
+         </div>
+ 
+ 
+-    <h2>Sab items ({{ $items->count() }})</h2>
++    <h2>سڀ آئيٽم ({{ $items->count() }})</h2>
+     @forelse ($items as $f)
+         <div class="fb-item">
+             <small>{{ $types[$f->type][1] }} {{ $types[$f->type][0] }}</small>
+             <h3 dir="auto" style="margin:4px 0 8px">{{ $f->title }}</h3>
+             <a href="{{ route('elibrary.manage', ['edit' => $f->id], false) }}">Edit</a>
+-            <form method="POST" action="{{ route('elibrary.destroy', $f->id, false) }}" style="display:inline" onsubmit="return confirm('Ye item delete karein?')">
++            <form method="POST" action="{{ route('elibrary.destroy', $f->id, false) }}" style="display:inline" onsubmit="return confirm('هي آئيٽم ڊليٽ ڪريون؟')">
+                 @csrf @method('DELETE')
+                 <button type="submit" class="ghost" style="padding:2px 10px;color:#8B2E2E;border-color:#8B2E2E">Delete</button>
+             </form>
+         </div>
+     @empty
+-        <p class="sd sd-note">Abhi koi item nahi.</p>
++        <p class="sd sd-note">اڃا ڪو آئيٽم ناهي.</p>
+     @endforelse
+ @endsection
+diff --git a/resources/views/timetable/assignments.blade.php b/resources/views/timetable/assignments.blade.php
+index 9be595f..ddbf82e 100644
+--- a/resources/views/timetable/assignments.blade.php
++++ b/resources/views/timetable/assignments.blade.php
+@@ -7,7 +7,7 @@
+     <div class="tt">
+         <p style="margin:0"><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
+         <h1 style="margin:4px 0 2px">Teaching Assignment</h1>
+-        <p class="tt-note">Kaun teacher kis class ko kaun sa subject padhata hai. Timetable isi se banta hai.</p>
++        <p class="tt-note">ڪهڙو استاد ڪهڙي ڪلاس کي ڪهڙو مضمون پڙهائي ٿو. ٽائيم ٽيبل ان مان ٺهي ٿو.</p>
+ 
+         @if (session('ok'))<div class="tt-ok">{{ session('ok') }}</div>@endif
+         @if ($errors->any())<div class="tt-err">{{ $errors->first() }}</div>@endif
+@@ -18,26 +18,26 @@
+                     @foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach
+                 </select>
+             </label>
+-            <a class="tt-btn alt" href="{{ route('admin.timetable.edit', ['class' => $class], false) }}">Is class ka Timetable &rarr;</a>
++            <a class="tt-btn alt" href="{{ route('admin.timetable.edit', ['class' => $class], false) }}">هن ڪلاس جو ٽائيم ٽيبل &rarr;</a>
+         </form>
+ 
+         <div class="tt-card">
+             <h3>Class {{ $class }}</h3>
+             @forelse ($rows as $r)
+-                <form method="POST" action="{{ route('admin.teaching.destroy', $r->id, false) }}" class="tt-row" onsubmit="return confirm('Hata dein? Timetable se bhi ja\'ega.')">
++                <form method="POST" action="{{ route('admin.teaching.destroy', $r->id, false) }}" class="tt-row" onsubmit="return confirm('هٽايون؟ ٽائيم ٽيبل مان به هليو ويندو.')">
+                     @csrf @method('DELETE')
+                     <span><b>{{ $r->subject }}</b> <small>{{ $r->teacher?->name }}</small></span>
+                     <button class="tt-x" type="submit" aria-label="Hatayen">&times;</button>
+                 </form>
+             @empty
+-                <p class="tt-note">Is class ka koi subject abhi nahi.</p>
++                <p class="tt-note">هن ڪلاس جو ڪو مضمون اڃا ناهي.</p>
+             @endforelse
+         </div>
+ 
+         <form method="POST" action="{{ route('admin.teaching.store', [], false) }}" class="tt-card tt-add">
+             @csrf
+             <input type="hidden" name="class_name" value="{{ $class }}">
+-            <h3>Subject shamil karein</h3>
++            <h3>مضمون شامل ڪريو</h3>
+             <label>Subject <input name="subject" list="tt-subj" required maxlength="60" placeholder="e.g. Mathematics"></label>
+             <datalist id="tt-subj">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
+             <label>Teacher
+@@ -47,7 +47,7 @@
+                 </select>
+             </label>
+             <button class="tt-btn" type="submit">Save</button>
+-            <p class="tt-note">Wahi subject dobara dein to teacher badal jata hai (timetable bhi naye teacher ke saath).</p>
++            <p class="tt-note">ساڳيو مضمون ٻيهر ڏيو ته استاد بدلجي وڃي ٿو (ٽائيم ٽيبل به نئين استاد سان).</p>
+         </form>
+     </div>
+ @endsection
+diff --git a/resources/views/timetable/edit.blade.php b/resources/views/timetable/edit.blade.php
+index 9995c47..a15bc0c 100644
+--- a/resources/views/timetable/edit.blade.php
++++ b/resources/views/timetable/edit.blade.php
+@@ -7,7 +7,7 @@
+     <div class="tt">
+         <p style="margin:0"><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
+         <h1 style="margin:4px 0 2px">Timetable &middot; Class {{ $class }}</h1>
+-        <p class="tt-note">Somwar se Jumma, 7 periods. Hafta aur Itwar chhutti.</p>
++        <p class="tt-note">سومر کان جمعو، 7 پيريڊ. ڇنڇر ۽ آچر موڪل.</p>
+ 
+         @if (session('ok'))<div class="tt-ok">{{ session('ok') }}</div>@endif
+         @if ($errors->any())<div class="tt-err">{{ $errors->first() }}</div>@endif
+@@ -22,14 +22,14 @@
+         </form>
+ 
+         @if ($assign->isEmpty())
+-            <div class="tt-err">Pehle is class ke subjects aur teachers <a href="{{ route('admin.teaching.index', ['class' => $class], false) }}">Teaching Assignment</a> mein daalein.</div>
++            <div class="tt-err">پهريان هن ڪلاس جا مضمون ۽ استاد <a href="{{ route('admin.teaching.index', ['class' => $class], false) }}">Teaching Assignment</a> ۾ وجهو.</div>
+         @else
+             <form method="POST" action="{{ route('admin.timetable.save', [], false) }}">
+                 @csrf
+                 <input type="hidden" name="class_name" value="{{ $class }}">
+                 <div class="tt-scroll"><table class="tt-t tt-edit">
+                     <thead><tr>
+-                        <th class="tt-p">Period<small>waqt (sab classes ke liye)</small></th>
++                        <th class="tt-p">Period<small>وقت (سڀني ڪلاسن لاءِ)</small></th>
+                         @foreach (\App\Services\TimetableService::DAYS as $name)<th>{{ $name }}</th>@endforeach
+                     </tr></thead>
+                     <tbody>
+@@ -58,10 +58,10 @@
+                     </tbody>
+                 </table></div>
+                 <div class="tt-actions">
+-                    <button class="tt-btn" type="submit">Timetable save karein</button>
++                    <button class="tt-btn" type="submit">ٽائيم ٽيبل محفوظ ڪريو</button>
+                     <a class="tt-btn alt" href="{{ route('public.timetable', ['class' => $class], false) }}" target="_blank">Dekhein / Print</a>
+                 </div>
+-                <p class="tt-note">Agar koi teacher usi waqt kisi aur class mein hai to save nahi hoga aur wajah dikhai jayegi.</p>
++                <p class="tt-note">جيڪڏهن ڪو استاد ساڳئي وقت ڪنهن ٻئي ڪلاس ۾ آهي ته محفوظ نه ٿيندو ۽ سبب ڏيکاريو ويندو.</p>
+             </form>
+         @endif
+     </div>
+diff --git a/tests/Feature/AdminExtrasTest.php b/tests/Feature/AdminExtrasTest.php
+index 2f00d1e..4a4cc2b 100644
+--- a/tests/Feature/AdminExtrasTest.php
++++ b/tests/Feature/AdminExtrasTest.php
+@@ -81,7 +81,7 @@ class AdminExtrasTest extends TestCase
+             Student::forceCreate(['id' => $id, 'gr_number' => $gr, 'name' => $n, 'class' => $cls, 'passed_out' => $out]);
+             StudentResult::create(['student_id' => $id, 'academic_year' => '2026-2027', 'class' => $cls, 'exam_type' => 'annual', 'subject' => 'Math', 'score' => 50]);
+         }
+-        $this->get('/admin/results?year=2026-2027&exam=annual')->assertOk()->assertSee('Session / Class fix')->assertSee('Baad mein class');
++        $this->get('/admin/results?year=2026-2027&exam=annual')->assertOk()->assertSee('Session / Class fix')->assertSee('پوءِ وارو ڪلاس');
+ 
+         $this->post('/admin/results/relabel', ['from' => '2026-2027', 'to' => '2025-2026', 'confirm' => 'nope'])->assertSessionHasErrors('confirm');
+         $this->post('/admin/results/relabel', ['from' => '2026-2027', 'to' => '2025-2026', 'confirm' => 'FIX'])->assertRedirect();
+diff --git a/tests/Feature/AttendanceOverviewTest.php b/tests/Feature/AttendanceOverviewTest.php
+index afc4a09..c39f994 100644
+--- a/tests/Feature/AttendanceOverviewTest.php
++++ b/tests/Feature/AttendanceOverviewTest.php
+@@ -86,7 +86,7 @@ class AttendanceOverviewTest extends TestCase
+     {
+         $admin = $this->seedWeek();
+         $this->actingAs($admin)->get('/admin/dashboard')->assertOk()
+-            ->assertSee('Aaj ki Hazri')->assertSee('Poora record')->assertSee('/admin/attendance-overview', false);
++            ->assertSee('اڄ جي حاضري')->assertSee('پورو رڪارڊ')->assertSee('/admin/attendance-overview', false);
+ 
+         $teacher = User::where('role', 'teacher')->first();
+         $this->actingAs($teacher)->get('/admin/attendance-overview')->assertForbidden();
+diff --git a/tests/Feature/BackupCommandTest.php b/tests/Feature/BackupCommandTest.php
+index 4f1e166..e694b65 100644
+--- a/tests/Feature/BackupCommandTest.php
++++ b/tests/Feature/BackupCommandTest.php
+@@ -77,7 +77,7 @@ class BackupCommandTest extends TestCase
+             $this->get('/admin/backups')->assertRedirect('/login');
+             $this->actingAs($teacher)->get('/admin/backups')->assertForbidden();
+             $this->actingAs($admin)->get('/admin/backups')->assertOk()
+-                ->assertSee('db-2099-03-01_0000.sql.gz')->assertSee('2 tables')->assertSee('Restore kaise karein');
++                ->assertSee('db-2099-03-01_0000.sql.gz')->assertSee('2 tables')->assertSee('Restore ڪيئن ڪجي');
+             $this->actingAs($admin)->get('/admin/backups/db-2099-03-01_0000.sql.gz')->assertOk();
+             $this->actingAs($admin)->get('/admin/backups/db-2099-03-01_9999.sql.gz')->assertNotFound();
+             $this->actingAs($admin)->get('/admin/backups/..%2F.env')->assertNotFound();
+diff --git a/tests/Feature/CardPreviewTest.php b/tests/Feature/CardPreviewTest.php
+index 5ceacc6..f734a79 100644
+--- a/tests/Feature/CardPreviewTest.php
++++ b/tests/Feature/CardPreviewTest.php
+@@ -89,7 +89,7 @@ class CardPreviewTest extends TestCase
+         $this->actingAs($admin);
+         \Illuminate\Support\Facades\DB::table('gr_register')->insert(['reg_no' => 10, 'name' => 'Old', 'created_at' => now(), 'updated_at' => now()]);
+ 
+-        $this->get('/admin/gr-register')->assertOk()->assertSee('Naya Dakhla')->assertSee('GR 11');
++        $this->get('/admin/gr-register')->assertOk()->assertSee('نئون داخلو')->assertSee('GR 11');
+         $this->get('/admin/students/create?gr=11')->assertOk()->assertSee('value="11"', false);
+         $this->post('/admin/students', ['gr_number' => '11', 'name' => 'Naya Bacha', 'class' => 'VI'])->assertRedirect();
+ 
+diff --git a/tests/Feature/DateSheetVisibilityTest.php b/tests/Feature/DateSheetVisibilityTest.php
+index eabbc42..69409ad 100644
+--- a/tests/Feature/DateSheetVisibilityTest.php
++++ b/tests/Feature/DateSheetVisibilityTest.php
+@@ -94,11 +94,11 @@ class DateSheetVisibilityTest extends TestCase
+ 
+         $this->actingAs($a)->put("/admin/date-sheets/{$s->id}/publish", ['publish' => 0])->assertRedirect("/admin/date-sheets/{$s->id}");
+         $this->assertFalse($s->fresh()->published);
+-        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('chhupi hui hai')->assertSee('Abhi public karein');
++        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('لڪل آهي')->assertSee('Abhi public karein');
+ 
+         $this->actingAs($a)->put("/admin/date-sheets/{$s->id}/publish", ['publish' => 1]);
+         $this->assertTrue($s->fresh()->published);
+-        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('public hai');
++        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('public آهي');
+     }
+ 
+     public function test_publish_is_admin_only(): void
+diff --git a/tests/Feature/GenderAwardsWordTest.php b/tests/Feature/GenderAwardsWordTest.php
+index 88abeb0..9ef798a 100644
+--- a/tests/Feature/GenderAwardsWordTest.php
++++ b/tests/Feature/GenderAwardsWordTest.php
+@@ -63,7 +63,7 @@ class GenderAwardsWordTest extends TestCase
+         $s = Student::create(['id' => 's9', 'gr_number' => '9', 'name' => 'Qwerty', 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
+         $admin = $this->user('admin', 'a@example.test');
+         $this->actingAs($this->user('teacher', 'tx@example.test'))->get('/admin/gender-check')->assertForbidden();
+-        $this->actingAs($admin)->get('/admin/gender-check?class=Five')->assertOk()->assertSee('Qwerty')->assertSee('pehchana nahi gaya');
++        $this->actingAs($admin)->get('/admin/gender-check?class=Five')->assertOk()->assertSee('Qwerty')->assertSee('سڃاتو نه ويو');
+         $this->post('/admin/gender-check', ['class' => 'Five', 'gender' => ['s9' => 'F']])->assertRedirect();
+         $this->assertSame('F', $s->fresh()->gender);
+         $this->actingAs($admin)->post('/admin/students/s9', ['_method' => 'PUT', 'gr_number' => '9', 'name' => 'Qwerty', 'class' => 'Five', 'gender' => 'M', 'status_choice' => 'active'])->assertRedirect(route('admin.students.index'));
+diff --git a/tests/Feature/ParentsNoticeTest.php b/tests/Feature/ParentsNoticeTest.php
+index 0080256..47755a2 100644
+--- a/tests/Feature/ParentsNoticeTest.php
++++ b/tests/Feature/ParentsNoticeTest.php
+@@ -46,6 +46,6 @@ class ParentsNoticeTest extends TestCase
+         $this->assertStringNotContainsString('03111111111', $html);              // passed out left out
+         $this->assertStringContainsString('Student: Ali (GR ', $html);            // name + GR + class go in the message
+         $this->assertStringContainsString(', Class ', $html);
+-        $r->assertSee('Number theek nahi')->assertSee('Faulty');
++        $r->assertSee('نمبر ٺيڪ ناهي')->assertSee('Faulty');
+     }
+ }

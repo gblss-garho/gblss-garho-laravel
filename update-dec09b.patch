@@ -1,0 +1,684 @@
+diff --git a/resources/views/account/password.blade.php b/resources/views/account/password.blade.php
+index e8d3070..c655f39 100644
+--- a/resources/views/account/password.blade.php
++++ b/resources/views/account/password.blade.php
+@@ -17,14 +17,14 @@
+             <label for="current_password">Maujooda password / PIN</label>
+             <input id="current_password" type="password" name="current_password" required autocomplete="current-password">
+ 
+-            <label for="password">Naya password (kam az kam 8 harf)</label>
++            <label for="password">نئون پاسورڊ (گهٽ ۾ گهٽ 8 اکر)</label>
+             <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
+ 
+-            <label for="password_confirmation">Naya password dobara</label>
++            <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
+             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
+ 
+             <div class="btn-row"><button type="submit">Password badlein</button></div>
+         </form>
+-        <p style="font-size:13px;color:#555;margin-top:10px">Password aisa rakhein jo koi aur na jaanta ho. Kisi ke saath share na karein.</p>
++        <p style="font-size:13px;color:#555;margin-top:10px">اهڙو پاسورڊ رکو جيڪو ٻيو ڪو نه ڄاڻي. ڪنهن سان شيئر نه ڪريو.</p>
+     </div>
+ @endsection
+diff --git a/resources/views/attendance/daily.blade.php b/resources/views/attendance/daily.blade.php
+index 3a0a263..33bd072 100644
+--- a/resources/views/attendance/daily.blade.php
++++ b/resources/views/attendance/daily.blade.php
+@@ -11,7 +11,7 @@
+         <p class="sd sd-note" style="margin:0">روزاني حاضري: Present، Absent يا Leave چونڊيو.</p>
+ 
+         @if (count($classes) === 0)
+-            <div class="da-err">Koi class assign nahi hai.</div>
++            <div class="da-err">ڪو ڪلاس مقرر ناهي.</div>
+         @else
+             <form method="GET" action="{{ $base }}" class="da-form">
+                 <label>Date<input type="date" name="date" value="{{ $date }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()"></label>
+@@ -36,8 +36,8 @@
+             </section>
+ 
+             <div class="da-bar">
+-                <span id="daLeft">{{ $t['unmarked'] > 0 ? $t['unmarked'].' students not yet marked' : 'Sab students mark ho gaye' }}</span>
+-                <button type="button" id="daAll">Sab Present</button>
++                <span id="daLeft">{{ $t['unmarked'] > 0 ? $t['unmarked'].' شاگرد اڃا مارڪ نه ٿيا' : 'سڀ شاگرد مارڪ ٿي ويا' }}</span>
++                <button type="button" id="daAll">سڀ Present</button>
+             </div>
+             <div class="da-err" id="daMsg" hidden></div>
+ 
+@@ -53,7 +53,7 @@
+                         </div>
+                     </div>
+                 @empty
+-                    <div class="da-err">Is class mein koi student nahi.</div>
++                    <div class="da-err">هن ڪلاس ۾ ڪو شاگرد ناهي.</div>
+                 @endforelse
+             </div>
+ 
+@@ -74,7 +74,7 @@
+                         document.getElementById('kA').textContent = c.A; document.getElementById('kL').textContent = c.L;
+                         document.getElementById('kC').textContent = pct + '%'; document.getElementById('daPct').textContent = pct + '%';
+                         document.getElementById('daArc').setAttribute('stroke-dasharray', (CIRC * pct / 100) + ' ' + CIRC);
+-                        document.getElementById('daLeft').textContent = un > 0 ? un + ' students not yet marked' : 'Sab students mark ho gaye';
++                        document.getElementById('daLeft').textContent = un > 0 ? un + ' شاگرد اڃا مارڪ نه ٿيا' : 'سڀ شاگرد مارڪ ٿي ويا';
+                         var gs = { M: { t: 0, P: 0, A: 0, L: 0 }, F: { t: 0, P: 0, A: 0, L: 0 } };
+                         Object.keys(G).forEach(function (id) { var g = G[id]; if (g !== 'M' && g !== 'F') return; gs[g].t++; if (cur[id] && gs[g][cur[id]] !== undefined) gs[g][cur[id]]++; });
+                         ['M', 'F'].forEach(function (k) {
+@@ -87,7 +87,7 @@
+                             [].forEach.call(row.querySelectorAll('button'), function (b) { b.className = cur[row.dataset.id] === b.dataset.s ? 'on k' + b.dataset.s : ''; });
+                         });
+                         var n = Object.keys(dirty()).length;
+-                        note.textContent = n ? n + ' tabdeeliyan save hona baqi hain' : 'Sab tabdeeliyan save hain';
++                        note.textContent = n ? n + ' تبديليون محفوظ ٿيڻ باقي آهن' : 'سڀ تبديليون محفوظ آهن';
+                         note.className = n ? 'da-note warn' : 'da-note';
+                         btn.disabled = !n;
+                     }
+@@ -103,10 +103,10 @@
+                     };
+                     btn.onclick = function () {
+                         var changes = dirty(); if (!Object.keys(changes).length) return;
+-                        btn.disabled = true; btn.textContent = 'Save ho raha hai...'; msg.hidden = true;
++                        btn.disabled = true; btn.textContent = 'محفوظ ٿي رهيو آهي...'; msg.hidden = true;
+                         fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ class: CLASS, date: DATE, marks: changes }) })
+-                            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || 'Save nahi hua'); return j; }); })
+-                            .then(function (j) { saved = Object.assign({}, j.marks || {}); cur = Object.assign({}, saved); btn.textContent = '\u2713 Save ho gaya'; setTimeout(function () { btn.textContent = 'Save Attendance'; paint(); }, 1500); paint(); })
++                            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || 'محفوظ نه ٿيو'); return j; }); })
++                            .then(function (j) { saved = Object.assign({}, j.marks || {}); cur = Object.assign({}, saved); btn.textContent = '\u2713 محفوظ ٿي ويو'; setTimeout(function () { btn.textContent = 'Save Attendance'; paint(); }, 1500); paint(); })
+                             .catch(function (e) { msg.textContent = e.message; msg.hidden = false; btn.textContent = 'Save Attendance'; paint(); });
+                     };
+                     window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty()).length) { e.preventDefault(); e.returnValue = ''; } });
+diff --git a/resources/views/auth/change.blade.php b/resources/views/auth/change.blade.php
+index 079a72c..993cbd5 100644
+--- a/resources/views/auth/change.blade.php
++++ b/resources/views/auth/change.blade.php
+@@ -19,14 +19,14 @@
+             <label for="current_password">Maujooda password / PIN</label>
+             <input id="current_password" type="password" name="current_password" required autocomplete="current-password">
+ 
+-            <label for="password">Naya password (kam az kam 8 harf)</label>
++            <label for="password">نئون پاسورڊ (گهٽ ۾ گهٽ 8 اکر)</label>
+             <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
+ 
+-            <label for="password_confirmation">Naya password dobara</label>
++            <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
+             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
+ 
+             <div class="btn-row"><button type="submit">Password badlein</button></div>
+         </form>
+-        <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">Maujooda password yaad nahi?</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
++        <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">موجوده پاسورڊ ياد ناهي؟</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
+     </div>
+ @endsection
+diff --git a/resources/views/auth/forgot.blade.php b/resources/views/auth/forgot.blade.php
+index 3ae26da..41b7f8c 100644
+--- a/resources/views/auth/forgot.blade.php
++++ b/resources/views/auth/forgot.blade.php
+@@ -11,7 +11,7 @@
+     @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
+ 
+     <div class="lk-card">
+-        <p>Apna login email likhein. Us par <b>6 ankon ka code</b> bheja jayega, jo 15 minute tak chalega.</p>
++        <p>پنهنجي لاگ اِن اي ميل لکو. ان تي <b>6 انگن وارو ڪوڊ</b> موڪليو ويندو، جيڪو 15 منٽ هلندو.</p>
+         <form method="POST" action="{{ route('password.forgot.send', [], false) }}">
+             @csrf
+             <label for="email">Email</label>
+diff --git a/resources/views/auth/reset.blade.php b/resources/views/auth/reset.blade.php
+index c13321e..0e7c5a2 100644
+--- a/resources/views/auth/reset.blade.php
++++ b/resources/views/auth/reset.blade.php
+@@ -1,11 +1,11 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Naya password')
++@section('title', 'نئون پاسورڊ')
+ 
+ @section('content')
+     <div class="hero-lk">
+-        <h2>Naya password lagayein</h2>
+-        <span class="pill">Code email par bheja gaya</span>
++        <h2>نئون پاسورڊ لڳايو</h2>
++        <span class="pill">ڪوڊ اي ميل تي موڪليو ويو</span>
+     </div>
+ 
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+@@ -17,17 +17,17 @@
+             <label for="email">Email</label>
+             <input id="email" type="email" name="email" value="{{ old('email', $email) }}" required autocomplete="username">
+ 
+-            <label for="code">6 ankon ka code</label>
++            <label for="code">6 انگن وارو ڪوڊ</label>
+             <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus>
+ 
+-            <label for="password">Naya password (kam az kam 8 harf)</label>
++            <label for="password">نئون پاسورڊ (گهٽ ۾ گهٽ 8 اکر)</label>
+             <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
+ 
+-            <label for="password_confirmation">Naya password dobara</label>
++            <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
+             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
+ 
+             <div class="btn-row"><button type="submit">Password badlein</button></div>
+         </form>
+-        <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">Code nahi mila? Dobara mangwayein</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
++        <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">ڪوڊ نه مليو؟ ٻيهر گهرايو</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
+     </div>
+ @endsection
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index dc6284b..10c807f 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -35,13 +35,13 @@
+         <div class="pane-b">
+             <div class="tiles">
+                 <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+-<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>Apne subject ke marks likhen</span></a>
++<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+-<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (face se)</span></a>
+-                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Chehra Enroll Karen</b><span>Apna chehra register karein</span></a>
+-                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>Mera Timetable</b><span>Hafte ke periods</span></a>
+-                <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave hath se</span></a>
+-                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>Students ki attendance</span></a>
++<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
++                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
++                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>منهنجو ٽائيم ٽيبل</b><span>هفتي جا پيريڊ</span></a>
++                <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
++                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>شاگردن جي حاضري</span></a>
+             </div>
+         </div>
+     </div>
+@@ -49,11 +49,11 @@
+         <div class="pane-h"><span class="ico">📋</span><div><b>Class Work</b><small>Absentees &middot; homework &middot; leave</small></div></div>
+         <div class="pane-b">
+             <div class="tiles">
+-                <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>Kitab issue, wapsi, register</span></a>
+-                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>Students ka Record</b><span>Weekly / monthly, status, search</span></a>
+-                <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>Ghair haazir students (WhatsApp)</span></a>
++                <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتاب جاري، واپسي، رجسٽر</span></a>
++                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>شاگردن جو رڪارڊ</b><span>هفتيوار / مهينيوار، اسٽيٽس، سرچ</span></a>
++                <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>غير حاضر شاگرد (WhatsApp)</span></a>
+                 <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>Daily diary / homework</span></a>
+-                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>Chhutti ki darkhwast</b><span>Apni chhutti ke liye arzi</span></a>
++                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>موڪل جي درخواست</b><span>پنهنجي موڪل لاءِ درخواست</span></a>
+             </div>
+         </div>
+     </div>
+diff --git a/resources/views/results/gazette.blade.php b/resources/views/results/gazette.blade.php
+index ad181d8..cfc0461 100644
+--- a/resources/views/results/gazette.blade.php
++++ b/resources/views/results/gazette.blade.php
+@@ -49,13 +49,13 @@
+         </form>
+         @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
+         @if (empty($sheet['columns']))
+-            <div class="pend">Abhi koi marks entry nahi hui. Teachers apne subjects ke marks "Marks Entry" se enter karen, phir ye sheet khud ban jayegi.</div>
++            <div class="pend">اڃا ڪا مارڪس انٽري نه ٿي آهي. استاد پنهنجي مضمونن جا مارڪس "Marks Entry" مان داخل ڪن، پوءِ هي شيٽ پاڻ ٺهندي.</div>
+         @elseif ($notDone->isNotEmpty())
+-            <div class="pend"><b>Marks poore nahi hain</b> (jin ke marks nahi hain unko sheet mein "A" likha jata hai):
++            <div class="pend"><b>مارڪس پورا ناهن</b> (جن جا مارڪس ناهن تن کي شيٽ ۾ "A" لکيو وڃي ٿو):
+                 @foreach ($notDone as $p) {{ $p['label'] }} {{ $p['done'] }}/{{ $p['of'] }}{{ $loop->last ? '' : ' · ' }} @endforeach
+             </div>
+         @else
+-            <div class="pend ok">Sab subjects ke marks poore hain ({{ count($sheet['columns']) }} subjects).</div>
++            <div class="pend ok">سڀ مضمونن جا مارڪس پورا آهن ({{ count($sheet['columns']) }} subjects).</div>
+         @endif
+     </div>
+ 
+diff --git a/resources/views/results/index.blade.php b/resources/views/results/index.blade.php
+index c80b6b1..bf6e218 100644
+--- a/resources/views/results/index.blade.php
++++ b/resources/views/results/index.blade.php
+@@ -81,7 +81,7 @@
+ 
+     <div class="card">
+         <h2>Marks Entry — Class {{ $class }} · {{ $subject }}</h2>
+-        <p style="margin:0 0 6px;font-size:13px;color:#475569">{{ $examType }} {{ $academicYear }} &middot; {{ $existingScores->count() }} / {{ $students->count() }} students ke marks save hain. Subject ya exam badalne par list khud reload hoti hai.</p>
++        <p style="margin:0 0 6px;font-size:13px;color:#475569">{{ $examType }} {{ $academicYear }} &middot; {{ $existingScores->count() }} / {{ $students->count() }} شاگردن جا مارڪس محفوظ آهن. مضمون يا امتحان بدلائڻ تي لسٽ پاڻ ريلوڊ ٿيندي.</p>
+         <form method="POST" action="{{ route('results.marks.save') }}">
+             @csrf
+             <input type="hidden" name="class" value="{{ $class }}">
+diff --git a/resources/views/staff/student-leave.blade.php b/resources/views/staff/student-leave.blade.php
+index 801dd0d..cbbda0a 100644
+--- a/resources/views/staff/student-leave.blade.php
++++ b/resources/views/staff/student-leave.blade.php
+@@ -7,7 +7,7 @@
+     <p><a href="{{ $back }}">&larr; Dashboard</a></p>
+     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
+     <p>
+-        @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'Sab'] as $k => $l)
++        @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'سڀ'] as $k => $l)
+             <a class="btn {{ $status === $k ? '' : 'ghost' }}" href="{{ route($p.'.student-leave.index', ['status' => $k], false) }}">{{ $l }}</a>
+         @endforeach
+     </p>
+@@ -36,7 +36,7 @@
+                 </td>
+             </tr>
+         @empty
+-            <tr><td colspan="8">Koi arzi nahi.</td></tr>
++            <tr><td colspan="8">ڪا درخواست ناهي.</td></tr>
+         @endforelse
+     </table>
+     </div>
+diff --git a/resources/views/teacher/_face-scanner.blade.php b/resources/views/teacher/_face-scanner.blade.php
+index 7e244ca..c06db63 100644
+--- a/resources/views/teacher/_face-scanner.blade.php
++++ b/resources/views/teacher/_face-scanner.blade.php
+@@ -16,7 +16,7 @@
+         <div class="fs-check" aria-hidden="true">&#10003;</div>
+     </div>
+     <p class="fs-act" lang="sd" dir="rtl" aria-live="assertive"></p>
+-    <p class="fs-msg" role="status" aria-live="polite">Camera aur face model load ho rahe hain...</p>
++    <p class="fs-msg" role="status" aria-live="polite">ڪئميرا ۽ فيس ماڊل لوڊ ٿي رهيا آهن...</p>
+     <button type="button" class="fs-btn" disabled>{{ $btn }}</button>
+     <div class="fs-tips"><span>&#9728; Achi roshni</span><span>&#128065; Palak jhapkayen</span><span>&#8596; Sir ghumayen</span><span>&#128083; Chashma/mask hata den</span></div>
+     <form method="POST" action="{{ $action }}">
+diff --git a/resources/views/teacher/absentees.blade.php b/resources/views/teacher/absentees.blade.php
+index 1f3df95..93679e0 100644
+--- a/resources/views/teacher/absentees.blade.php
++++ b/resources/views/teacher/absentees.blade.php
+@@ -20,16 +20,16 @@
+                                                                                                                                         @endforeach
+                                                                                                                                                         </select>
+                                                                                                                                                                     </label>
+-                                                                                                                                                                                <label>Tareekh
++                                                                                                                                                                                <label>تاريخ
+                                                                                                                                                                                                 <input type="date" name="date" value="{{ $date }}">
+                                                                                                                                                                                                             </label>
+-                                                                                                                                                                                                                        <button type="submit">Dekhein</button>
++                                                                                                                                                                                                                        <button type="submit">ڏسو</button>
+                                                                                                                                                                                                                                 </form>
+ 
+                                                                                                                                                                                                                                         @if ($noRecord)
+-                                                                                                                                                                                                                                                    <p>Is din is class ka koi attendance record nahi hai.</p>
++                                                                                                                                                                                                                                                    <p>هن ڏينهن هن ڪلاس جو ڪو حاضري رڪارڊ ناهي.</p>
+                                                                                                                                                                                                                                                             @elseif ($absentees->isEmpty())
+-                                                                                                                                                                                                                                                                        <p>Koi absent student nahi mila.</p>
++                                                                                                                                                                                                                                                                        <p>ڪو غير حاضر شاگرد نه مليو.</p>
+                                                                                                                                                                                                                                                                                 @else
+                                                                                                                                                                                                                                                                                             <h2>{{ $absentees->count() }} absent</h2>
+                                                                                                                                                                                                                                                                                                         <ul>
+@@ -46,7 +46,7 @@
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @if ($digits !== '')
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             - <a href="https://wa.me/{{ $digits }}?text={{ rawurlencode($text) }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @else
+-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                - (guardian ka number nahi hai)
++                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                - (سرپرست جو نمبر ناهي)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @endif
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             </li>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @endforeach
+diff --git a/resources/views/teacher/attendance.blade.php b/resources/views/teacher/attendance.blade.php
+index 6ef9688..7a626a9 100644
+--- a/resources/views/teacher/attendance.blade.php
++++ b/resources/views/teacher/attendance.blade.php
+@@ -13,7 +13,7 @@
+     @endphp
+ 
+     <div class="hz">
+-        <h1 style="margin-bottom:2px">Meri Hazri</h1>
++        <h1 style="margin-bottom:2px">منهنجي حاضري</h1>
+         <p class="sd sd-note" style="margin:0">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
+ 
+         @if (session('status'))<div class="hz-ok">{{ session('status') }}</div>@endif
+@@ -34,9 +34,9 @@
+                 @elseif ($mode === 'missed')
+                     <span class="hz-state bad">Absent</span>
+                 @elseif ($mode === 'checkin' && $late > 0)
+-                    <span class="hz-state warn">Aap {{ $late }} min late hain</span>
++                    <span class="hz-state warn">توهان {{ $late }} منٽ دير سان آيا آهيو</span>
+                 @elseif ($mode === 'off')
+-                    <span class="hz-state">Aaj chhutti</span>
++                    <span class="hz-state">اڄ موڪل</span>
+                 @else
+                     <span class="hz-state">{{ $mode === 'enroll' ? 'Chehra enroll baqi' : 'Time In ka intezar' }}</span>
+                 @endif
+@@ -60,17 +60,17 @@
+                 @endif
+ 
+                 @if ($mode === 'enroll')
+-                    <p class="hz-note">Face se hazri ke liye ek dafa chehra enroll karna zaroori hai. <a href="{{ route('teacher.face.enroll', [], false) }}">Chehra Enroll Karen &rarr;</a></p>
++                    <p class="hz-note">چهري سان حاضري لاءِ هڪ ڀيرو چهرو رجسٽر ڪرڻ ضروري آهي. <a href="{{ route('teacher.face.enroll', [], false) }}">چهرو رجسٽر ڪريو &rarr;</a></p>
+                 @elseif ($mode === 'waiting_out')
+-                    <p class="hz-note">Check-out {{ $checkOutLabel }} ke darmiyan khulega.</p>
++                    <p class="hz-note">Check-out {{ $checkOutLabel }} جي وچ ۾ کلندو.</p>
+                 @elseif ($mode === 'early')
+-                    <p class="hz-note">Check-in {{ $checkInLabel }} se shuru hota hai.</p>
++                    <p class="hz-note">Check-in {{ $checkInLabel }} کان شروع ٿئي ٿو.</p>
+                 @elseif ($mode === 'missed')
+-                    <p class="hz-note">Check-in ka waqt guzar chuka hai. Agar aap chhutti par the to <a href="{{ route('teacher.leave.index', [], false) }}">Chhutti ki darkhwast</a> den.</p>
++                    <p class="hz-note">Check-in جو وقت گذري چڪو آهي. جيڪڏهن توهان موڪل تي هئا ته <a href="{{ route('teacher.leave.index', [], false) }}">موڪل جي درخواست</a> ڏيو.</p>
+                 @elseif ($mode === 'checkin')
+-                    <p class="hz-note">Neeche chehra scan karen. 9:00 ke baad ka waqt late gina jayega.</p>
++                    <p class="hz-note">هيٺ چهرو اسڪين ڪريو. 9:00 کان پوءِ جو وقت دير ڳڻيو ويندو.</p>
+                 @elseif ($mode === 'checkout')
+-                    <p class="hz-note">Check-out window: {{ $checkOutLabel }}. Neeche chehra scan karen.</p>
++                    <p class="hz-note">Check-out جو وقت: {{ $checkOutLabel }}. هيٺ چهرو اسڪين ڪريو.</p>
+                 @endif
+             </div>
+         </section>
+@@ -79,9 +79,9 @@
+             @if ($errMsg)<div class="hz-err">{{ $errMsg }}</div>@endif
+             @include('teacher._face-scanner', [
+                 'action' => route($isIn ? 'teacher.attendance.checkin' : 'teacher.attendance.checkout', [], false),
+-                'btn' => $isIn ? 'Face se Check In Karen' : 'Face se Check Out Karen',
++                'btn' => $isIn ? 'چهري سان Check In ڪريو' : 'چهري سان Check Out ڪريو',
+                 'title' => $isIn ? 'Check In' : 'Check Out',
+-                'sub' => 'Chehra scan aur ek chhote liveness kaam ke baad hazri lagegi.',
++                'sub' => 'چهرو اسڪين ۽ هڪ ننڍي حقيقي-انسان واري ڪم کانپوءِ حاضري لڳندي.',
+                 'challenges' => $challenges,
+                 'geo' => $geo,
+                 'initialFail' => $errMsg,
+@@ -105,12 +105,12 @@
+                 <h2>{{ $weekStart->format('j M') }} &ndash; {{ $end->format('j M Y') }}</h2>
+                 <span class="hz-nav">
+                     <a href="{{ route('teacher.attendance.index', ['week' => $prevWeek], false) }}">&larr; Pichla</a>
+-                    @unless ($isCurrentWeek)<a href="{{ route('teacher.attendance.index', [], false) }}">Is hafte</a><a href="{{ route('teacher.attendance.index', ['week' => $nextWeek], false) }}">Agla &rarr;</a>@endunless
++                    @unless ($isCurrentWeek)<a href="{{ route('teacher.attendance.index', [], false) }}">هن هفتي</a><a href="{{ route('teacher.attendance.index', ['week' => $nextWeek], false) }}">اڳيون &rarr;</a>@endunless
+                 </span>
+             </div>
+ 
+             <div class="hz-summary">
+-                <div class="hz-score" style="--p:{{ $score ?? 0 }}"><span><b>{{ $score === null ? '—' : $score.'%' }}</b><small>HAZRI</small></span></div>
++                <div class="hz-score" style="--p:{{ $score ?? 0 }}"><span><b>{{ $score === null ? '—' : $score.'%' }}</b><small>حاضري</small></span></div>
+                 <div class="hz-chips">
+                     <div><i style="background:#16A34A"></i><span><b>{{ $sum['present'] - $sum['late'] }}</b>Waqt par</span></div>
+                     <div><i style="background:#F59E0B"></i><span><b>{{ $sum['late'] }}</b>Late{{ $sum['late_minutes'] ? ' ('.$sum['late_minutes'].'m)' : '' }}</span></div>
+@@ -135,7 +135,7 @@
+                             <div class="dp-io">
+                                 <div><small>IN</small><strong>{{ $d['in'] }}</strong></div>
+                                 <div><small>OUT</small><strong>{{ $d['out'] ?? '--:--' }}</strong></div>
+-                                @if ($d['hours'])<div><small>SCHOOL MEIN</small><strong>{{ $d['hours'] }}</strong></div>@endif
++                                @if ($d['hours'])<div><small>اسڪول ۾</small><strong>{{ $d['hours'] }}</strong></div>@endif
+                             </div>
+                             <div class="dp-meta">
+                                 @if ($d['late'] > 0)<span class="lt">Late {{ $d['late'] }} min</span>@else Waqt par pohanche @endif
+@@ -144,18 +144,18 @@
+                             @if ($d['bar'])<div class="dp-bar"><i style="left:{{ $d['bar']['left'] }}%;width:{{ $d['bar']['width'] }}%"></i></div>@endif
+                         @else
+                             <div class="dp-meta">
+-                                @if ($d['status'] === 'off') Haftawar chhutti
+-                                @elseif ($d['status'] === 'leave') Chhutti manzoor{{ $d['note'] ? ': '.$d['note'] : '' }}
+-                                @elseif ($d['status'] === 'upcoming') Yeh din abhi aana baqi hai
+-                                @elseif ($d['status'] === 'pending') Abhi check-in ka waqt hai
+-                                @else Koi hazri darj nahi{{ $d['note'] ? ' · '.$d['note'] : '' }}
++                                @if ($d['status'] === 'off') هفتيوار موڪل
++                                @elseif ($d['status'] === 'leave') موڪل منظور{{ $d['note'] ? ': '.$d['note'] : '' }}
++                                @elseif ($d['status'] === 'upcoming') هي ڏينهن اڃا اچڻو آهي
++                                @elseif ($d['status'] === 'pending') هاڻي check-in جو وقت آهي
++                                @else ڪا حاضري درج ناهي{{ $d['note'] ? ' · '.$d['note'] : '' }}
+                                 @endif
+                             </div>
+                         @endif
+                     </div>
+                 @endforeach
+             </div>
+-            <p class="hz-foot">Late = {{ $checkInLabel }} ke baad. Din ke gol nishan par dabayen to us din ki tafseel khulegi.</p>
++            <p class="hz-foot">دير = {{ $checkInLabel }} کان پوءِ. ڏينهن جي گول نشان تي دٻايو ته ان ڏينهن جي تفصيل کلندي.</p>
+ 
+             <script>
+                 (function () {
+@@ -173,7 +173,7 @@
+                 })();
+             </script>
+         @else
+-            <p>Aapke account se koi teacher record linked nahi hai.</p>
++            <p>توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.</p>
+         @endif
+     </div>
+ @endsection
+diff --git a/resources/views/teacher/face-enroll.blade.php b/resources/views/teacher/face-enroll.blade.php
+index 645dd91..788c18e 100644
+--- a/resources/views/teacher/face-enroll.blade.php
++++ b/resources/views/teacher/face-enroll.blade.php
+@@ -3,21 +3,21 @@
+ @section('title', 'Enroll Face')
+ 
+ @section('content')
+-    <h1>Chehra Enroll Karen</h1>
++    <h1>چهرو رجسٽر ڪريو</h1>
+     <p class="sd sd-note">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
+ 
+     @if (session('status'))<div class="at-ok">{{ session('status') }}</div>@endif
+     @if ($errors->any())<div class="at-err">{{ $errors->first() }}</div>@endif
+ 
+     @if ($isEnrolled)
+-        <p>Aapka chehra pehle se enroll hai. Dobara enroll karne se purana overwrite ho jayega.</p>
++        <p>توهان جو چهرو اڳ ۾ رجسٽر آهي. ٻيهر رجسٽر ڪرڻ سان پراڻو بدلجي ويندو.</p>
+     @endif
+ 
+     @include('teacher._face-scanner', [
+         'action' => route('teacher.face.enroll.store', [], false),
+-        'btn' => 'Scan Shuru Karen',
+-        'title' => 'Chehra Enroll',
+-        'sub' => 'Ek dafa enroll karen. Asli insan ki tasdeeq ke liye ek chhota sa kaam (palak ya sir ghumana) hoga.',
++        'btn' => 'اسڪين شروع ڪريو',
++        'title' => 'چهرو رجسٽر',
++        'sub' => 'هڪ ڀيرو رجسٽر ڪريو. اصلي انسان جي تصديق لاءِ هڪ ننڍو ڪم (پلڪ ڇنڀڻ يا مٿو ورائڻ) ٿيندو.',
+         'challenges' => $challenges,
+         'initialFail' => $errors->first(),
+     ])
+diff --git a/resources/views/teacher/homework.blade.php b/resources/views/teacher/homework.blade.php
+index f831305..20d3872 100644
+--- a/resources/views/teacher/homework.blade.php
++++ b/resources/views/teacher/homework.blade.php
+@@ -20,8 +20,8 @@
+         <p><input name="subject" placeholder="Subject" required></p>
+         <p><input type="date" name="date" value="{{ now()->toDateString() }}" required></p>
+         <p><textarea name="text" rows="4" cols="40" placeholder="مثال: Exercise 3, Q1-10 حل ڪريو؛ سڀاڻي quiz ٿيندو." required></textarea></p>
+-        <p>File (optional, 5MB tak): <input type="file" name="file"></p>
+-        <p><button type="submit">Homework save karein</button></p>
++        <p>فائل (اختياري، 5MB تائين): <input type="file" name="file"></p>
++        <p><button type="submit">Homework محفوظ ڪريو</button></p>
+     </form>
+     @endif
+ 
+@@ -37,7 +37,7 @@
+                 @if ($h->attachment_path)<br><a href="{{ asset('storage/' . $h->attachment_path) }}" target="_blank">{{ $h->attachment_name ?: 'File' }}</a>@endif
+             </td>
+             <td>
+-                <form method="POST" action="{{ route('teacher.homework.destroy', $h->id, false) }}" onsubmit="return confirm('Ye homework delete karna hai?')">
++                <form method="POST" action="{{ route('teacher.homework.destroy', $h->id, false) }}" onsubmit="return confirm('هي homework ڊليٽ ڪرڻو آهي؟')">
+                     @csrf @method('DELETE')
+                     <button type="submit">Delete</button>
+                 </form>
+diff --git a/resources/views/teacher/leave.blade.php b/resources/views/teacher/leave.blade.php
+index e158c98..a407374 100644
+--- a/resources/views/teacher/leave.blade.php
++++ b/resources/views/teacher/leave.blade.php
+@@ -1,18 +1,18 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Chhutti ki darkhwast')
++@section('title', 'موڪل جي درخواست')
+ 
+ @section('content')
+-    <h1>Chhutti ki darkhwast</h1>
++    <h1>موڪل جي درخواست</h1>
+     <p><a href="{{ route('teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
+     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
+     @if ($errors->any())<p style="color:red">{{ $errors->first() }}</p>@endif
+ 
+     <form method="POST" action="{{ route('teacher.leave.store', [], false) }}">
+         @csrf
+-        <p>Kis din ki chhutti<br><input type="date" name="date" min="{{ now()->toDateString() }}" required></p>
++        <p>ڪهڙي ڏينهن جي موڪل<br><input type="date" name="date" min="{{ now()->toDateString() }}" required></p>
+         <p>Wajah<br><textarea name="reason" rows="3" cols="40" required></textarea></p>
+-        <p><button type="submit">Darkhwast bhejein</button></p>
++        <p><button type="submit">درخواست موڪليو</button></p>
+     </form>
+ 
+     <h2>Meri darkhwastein</h2>
+diff --git a/resources/views/teacher/qr-scan.blade.php b/resources/views/teacher/qr-scan.blade.php
+index aef11b2..729cf23 100644
+--- a/resources/views/teacher/qr-scan.blade.php
++++ b/resources/views/teacher/qr-scan.blade.php
+@@ -10,7 +10,7 @@
+     @if (! $teacher && ! ($isAdmin ?? false))
+         <p style="color: red;">توهان جو لاگ ان ڪنهن ٽيچر رڪارڊ سان لنڪ ٿيل ناهي. ايڊمن کان پنهنجو AUTH EMAIL فيلڊ سيٽ ڪرايو.</p>
+     @elseif (! $canScan)
+-        <p style="color: red;">QR attendance sirf school ke din aur waqt mein ho sakti hai.</p>
++        <p style="color: red;">QR حاضري رڳو اسڪول جي ڏينهن ۽ وقت ۾ ٿي سگهي ٿي.</p>
+     @else
+         <link rel="stylesheet" href="{{ asset('css/attendance.css') }}">
+         <style>
+@@ -36,7 +36,7 @@
+ 
+         <div class="fs fs-qr" id="qrfs" data-state="loading">
+             <h2 class="fs-title">Student QR Attendance</h2>
+-            <p class="fs-sub">ID card ka QR gol frame ke andar rakhein.</p>
++            <p class="fs-sub">ID ڪارڊ جو QR گول فريم اندر رکو.</p>
+             <div class="fs-stage">
+                 <div class="fs-cam"><video id="video" autoplay muted playsinline></video></div>
+                 <div class="fs-aim" aria-hidden="true"></div>
+@@ -49,7 +49,7 @@
+             <p class="fs-act" id="act" lang="sd" dir="rtl" aria-live="assertive"></p>
+             <p class="fs-who" id="who"></p>
+             <div class="sc-card" id="sc"></div>
+-            <p class="fs-msg" id="result" role="status" aria-live="polite">Camera load ho raha hai...</p>
++            <p class="fs-msg" id="result" role="status" aria-live="polite">ڪئميرا لوڊ ٿي رهيو آهي...</p>
+             <div class="fs-tips"><span>&#9728; Achi roshni</span><span>15-25 cm door</span><span>QR seedha rakhein</span></div>
+         </div>
+         <canvas id="canvas" hidden></canvas>
+@@ -59,11 +59,11 @@
+             <p>Code khud likhein:</p>
+             <input type="text" id="manual_code" maxlength="64" autocapitalize="characters">
+             <button type="button" id="manual_submit">Mark Present</button>
+-            <p>Ya gallery/screenshot se QR image select karein:</p>
++            <p>يا گيلري/اسڪرين شاٽ مان QR تصوير چونڊيو:</p>
+             <input type="file" id="qr_file" accept="image/*">
+         </details>
+ 
+-        <h2>Abhi ki scans</h2>
++        <h2>هاڻوڪيون اسڪينون</h2>
+         <ul id="log"></ul>
+ 
+         <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+@@ -86,7 +86,7 @@
+             function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+             function showCard(data) {
+                 const st = data.student || {};
+-                const tag = data.status === 'already_present' ? ['already', 'Pehle se hazri lagi hui hai'] : data.status === 'on_leave' ? ['leave', 'Leave par hai'] : ['', 'Hazir (Present)'];
++                const tag = data.status === 'already_present' ? ['already', 'اڳ ۾ حاضري لڳل آهي'] : data.status === 'on_leave' ? ['leave', 'موڪل تي آهي'] : ['', 'حاضر (Present)'];
+                 const late = data.late ? '<span class="sc-tag late">LATE' + (data.late_minutes ? ' ' + data.late_minutes + ' min' : '') + '</span> ' : '';
+                 const pic = st.photo ? '<img src="' + esc(st.photo) + '" alt="">' : '<div class="sc-ph">&#128100;</div>';
+                 sc.className = 'sc-card on' + (data.late ? ' late' : '') + (data.status === 'already_present' ? ' already' : '');
+@@ -116,7 +116,7 @@
+                 setState('scan');
+                 act.textContent = 'اسڪين ٿي رهي آهي…';
+                 who.textContent = '';
+-                show('Scan ho raha hai, intezar karein...');
++                show('اسڪين ٿي رهيو آهي، انتظار ڪريو...');
+                 const t0 = Date.now();
+                 let ok = false, state = 'error', message = '', name = '', card = null;
+                 try {
+@@ -133,7 +133,7 @@
+                     name = ok && data && data.student ? data.student.name + ' (' + data.student.class + ')' : '';
+                     card = ok ? data : null;
+                 } catch (e) {
+-                    state = 'net'; message = 'Network masla hai, dobara try karein.';
++                    state = 'net'; message = 'نيٽ ورڪ جو مسئلو آهي، ٻيهر ڪوشش ڪريو.';
+                 }
+                 const wait = MIN_PROCESS_MS - (Date.now() - t0);
+                 if (wait > 0) { await sleep(wait); }
+@@ -148,7 +148,7 @@
+                 act.textContent = '';
+                 who.textContent = '';
+                 hideCard();
+-                show('Agla QR card camera ke saamne rakhein.');
++                show('ايندڙ QR ڪارڊ ڪئميري اڳيان رکو.');
+                 lastAt = Date.now();
+                 busy = false;
+             }
+@@ -177,21 +177,21 @@
+ 
+             async function startCamera() {
+                 if (typeof jsQR === 'undefined') {
+-                    show('QR reader load nahi hua. Internet check karein ya code khud likhein.'); setState('fail');
++                    show('QR ريڊر لوڊ نه ٿيو. انٽرنيٽ چيڪ ڪريو يا ڪوڊ پاڻ لکو.'); setState('fail');
+                     return;
+                 }
+                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+-                    show('Yeh browser camera support nahi karta (HTTPS zaroori hai).'); setState('fail');
++                    show('هي براؤزر ڪئميرا سپورٽ نٿو ڪري (HTTPS ضروري آهي).'); setState('fail');
+                     return;
+                 }
+                 try {
+                     video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+                     await video.play();
+                     setState('idle');
+-                    show('QR card gol frame ke andar rakhein.');
++                    show('QR ڪارڊ گول فريم اندر رکو.');
+                     requestAnimationFrame(tick);
+                 } catch (e) {
+-                    show('Camera nahi khul saka. Permission dein ya code khud likhein.'); setState('fail');
++                    show('ڪئميرا کلي نه سگهيو. اجازت ڏيو يا ڪوڊ پاڻ لکو.'); setState('fail');
+                 }
+             }
+ 
+@@ -215,10 +215,10 @@
+                 if (found && found.data) {
+                     submitCode(found.data.trim().toUpperCase());
+                 } else {
+-                    show('QR image mein code nahi mila.');
++                    show('QR تصوير ۾ ڪوڊ نه مليو.');
+                 }
+             };
+-            img.onerror = function () { show('Image load nahi ho saki.'); };
++            img.onerror = function () { show('تصوير لوڊ نه ٿي سگهي.'); };
+             img.src = URL.createObjectURL(file);
+             e.target.value = '';
+         });
+diff --git a/resources/views/timetable/teacher.blade.php b/resources/views/timetable/teacher.blade.php
+index a706883..f5e5600 100644
+--- a/resources/views/timetable/teacher.blade.php
++++ b/resources/views/timetable/teacher.blade.php
+@@ -8,9 +8,9 @@
+         <p style="margin:0" class="no-print"><a href="{{ route('teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
+         <h1 style="margin:4px 0 2px">Mera Timetable</h1>
+         @if (! $teacher)
+-            <div class="tt-err">Aap ka teacher record nahi mila.</div>
++            <div class="tt-err">توهان جو استاد رڪارڊ نه مليو.</div>
+         @else
+-            <p class="tt-note">{{ $teacher->name }} &middot; Somwar se Jumma</p>
++            <p class="tt-note">{{ $teacher->name }} &middot; سومر کان جمعو</p>
+             @include('timetable._grid', ['mode' => 'teacher'])
+             <div class="tt-actions no-print"><button class="tt-btn alt" type="button" onclick="window.print()">Print</button></div>
+         @endif
+diff --git a/tests/Feature/PortalLayoutTest.php b/tests/Feature/PortalLayoutTest.php
+index c34672f..b851c34 100644
+--- a/tests/Feature/PortalLayoutTest.php
++++ b/tests/Feature/PortalLayoutTest.php
+@@ -45,7 +45,7 @@ class PortalLayoutTest extends TestCase
+             $this->get($url)->assertOk()->assertSee('site-head', false)->assertSee('Logout');
+         }
+ 
+-        $this->get('/teacher/dashboard')->assertSee('Chehra Enroll Karen')->assertSee('QR Attendance');
++        $this->get('/teacher/dashboard')->assertSee('چهرو رجسٽر ڪريو')->assertSee('QR Attendance');
+     }
+ 
+     public function test_admin_dashboard_renders(): void
+diff --git a/tests/Feature/ResultSheetTest.php b/tests/Feature/ResultSheetTest.php
+index 81e2aa7..3919c61 100644
+--- a/tests/Feature/ResultSheetTest.php
++++ b/tests/Feature/ResultSheetTest.php
+@@ -55,7 +55,7 @@ class ResultSheetTest extends TestCase
+         $r->assertSee('Consolidated Result Sheet of Class VI')->assertSee('404030082')->assertSee('Ali S/o Father a')->assertSee('Dilnaz D/o Father d');
+         $r->assertSee('Total on Roll: 4')->assertSee('Total Appeared: 3')->assertSee('No. of Passed: 2')->assertSee('No. of Failed: 2');
+         $r->assertSee('Rank: 01')->assertSee('Rank: 02')->assertDontSee('Left S/o');
+-        $r->assertSee('Marks poore nahi hain');                  // science only entered for one student
++        $r->assertSee('مارڪس پورا ناهن');                  // science only entered for one student
+ 
+         $sheet = ResultSheet::build(Student::where('passed_out', false)->orderBy('gr_number')->get(), DB::table('student_results')->get());
+         $this->assertSame(['English', 'G. Science', 'N.M.T'], array_column($sheet['columns'], 'label'));
+diff --git a/tests/Feature/TeacherAttendanceWeekTest.php b/tests/Feature/TeacherAttendanceWeekTest.php
+index 39f8f76..e225dc6 100644
+--- a/tests/Feature/TeacherAttendanceWeekTest.php
++++ b/tests/Feature/TeacherAttendanceWeekTest.php
+@@ -45,8 +45,8 @@ class TeacherAttendanceWeekTest extends TestCase
+         DB::table('leave_requests')->insert(['id' => 'lv0000000001', 'teacher_id' => $t->id, 'teacher_name' => 'T One', 'date' => '2026-11-11', 'reason' => 'Fever', 'status' => 'approved', 'created_at' => now(), 'updated_at' => now()]);
+ 
+         $r = $this->actingAs($u)->get('/teacher/attendance')->assertOk();
+-        $r->assertSee('Late 25 min', false)->assertSee('Chhutti manzoor')->assertSee('Absent')->assertSee('Present');
+-        $r->assertSee('hz-hero', false)->assertSee('HAZRI', false)->assertSee('css/attendance.css', false);
++        $r->assertSee('Late 25 min', false)->assertSee('موڪل منظور')->assertSee('Absent')->assertSee('Present');
++        $r->assertSee('hz-hero', false)->assertSee('حاضري', false)->assertSee('css/attendance.css', false);
+ 
+         Carbon::setTestNow();
+     }
