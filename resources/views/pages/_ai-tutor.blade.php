@@ -1,6 +1,6 @@
 <div class="lk-card" id="ai-tutor">
     <div class="lk-title">🤖 AI Tutor <span class="sd" style="font-size:14px">(پڙهائي ۾ مدد)</span></div>
-    <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. Roz {{ config('ai_tutor.daily_limit') }} sawal. Chats school safety ke liye dekhi ja sakti hain.</p>
+    <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. روزانو {{ config('ai_tutor.daily_limit') }} سوال. اسڪول جي حفاظت لاءِ چيٽس ڏسي سگهجن ٿيون.</p>
     <div id="ai-log" style="max-height:340px;overflow-y:auto;margin-bottom:10px"></div>
     <form id="ai-form">
         <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="Apna sawal yahan likhein…" required></textarea>

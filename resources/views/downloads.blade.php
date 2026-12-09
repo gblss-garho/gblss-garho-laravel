@@ -100,7 +100,7 @@
                 <div style="display:flex;gap:6px">
                     <a class="dl-btn" href="{{ $r('downloads.file', ['id' => $d->id]) }}">&#11015; Download</a>
                     @if ($isAdmin)
-                        <form method="POST" action="{{ $r('downloads.destroy', ['id' => $d->id]) }}" onsubmit="return confirm('Ye file hata dein?')">@csrf @method('DELETE')<button class="dl-btn red" type="submit">Hatayen</button></form>
+                        <form method="POST" action="{{ $r('downloads.destroy', ['id' => $d->id]) }}" onsubmit="return confirm('هي فائل هٽايون؟')">@csrf @method('DELETE')<button class="dl-btn red" type="submit">هٽايو</button></form>
                     @endif
                 </div>
             </div>

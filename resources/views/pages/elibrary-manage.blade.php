@@ -6,7 +6,7 @@
     @include('pages._hero', ['pill' => 'E-Library — Manage (Staff)'])
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
-    <p class="sd sd-note">هتان ڪهاڻي، نظم، ڪتاب، وڊيو ۽ گانو شامل / ايڊٽ / ڊليٽ ڪريو. Public E-Library ۾ رڳو ڏسڻ لاءِ آهن. <a href="{{ route('public.elibrary', [], false) }}">E-Library dekhen</a></p>
+    <p class="sd sd-note">هتان ڪهاڻي، نظم، ڪتاب، وڊيو ۽ گانو شامل / ايڊٽ / ڊليٽ ڪريو. Public E-Library ۾ رڳو ڏسڻ لاءِ آهن. <a href="{{ route('public.elibrary', [], false) }}">E-Library ڏسو</a></p>
 
             <div class="lk-card">
             <div class="lk-title">{{ $edit ? 'Edit Item' : 'Add Item' }}</div>

@@ -59,7 +59,7 @@
                 </table></div>
                 <div class="tt-actions">
                     <button class="tt-btn" type="submit">ٽائيم ٽيبل محفوظ ڪريو</button>
-                    <a class="tt-btn alt" href="{{ route('public.timetable', ['class' => $class], false) }}" target="_blank">Dekhein / Print</a>
+                    <a class="tt-btn alt" href="{{ route('public.timetable', ['class' => $class], false) }}" target="_blank">ڏسو / Print</a>
                 </div>
                 <p class="tt-note">جيڪڏهن ڪو استاد ساڳئي وقت ڪنهن ٻئي ڪلاس ۾ آهي ته محفوظ نه ٿيندو ۽ سبب ڏيکاريو ويندو.</p>
             </form>

@@ -14,15 +14,16 @@ class StaffNavTest extends TestCase
     {
         $admin = User::forceCreate(['name' => 'A', 'email' => 'a@example.test', 'password' => bcrypt('x-pass-1'), 'role' => 'admin', 'is_active' => 1]);
         $this->actingAs($admin)->get('/admin/dashboard')->assertOk()
-            ->assertSee('GR Register')->assertSee('Book Bank')->assertSee('Shikayat / Mashwara')
-            ->assertDontSee('Alumni')->assertDontSee('Kids Corner')->assertDontSee('E-Library')
+            ->assertSee('GR Register')->assertSee('Book Bank')->assertSee('شڪايت / صلاح')->assertSee('Kids Corner')->assertSee('E-Library')
+            ->assertDontSee('Alumni')
             ->assertDontSee('Parents Corner')->assertDontSee('Toppers')
             ->assertDontSee('Password badlein');
 
         $teacher = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x-pass-1'), 'role' => 'teacher', 'is_active' => 1]);
         $this->actingAs($teacher)->get('/teacher/dashboard')->assertOk()
-            ->assertSee('Chhutti')->assertSee('Time Table')->assertSee('Date Sheet')
-            ->assertDontSee('Alumni')->assertDontSee('Kids Corner')->assertDontSee('E-Library')
+            ->assertSee('موڪل')->assertSee('Time Table')->assertSee('Date Sheet')
+            ->assertSee('Kids Corner')->assertSee('E-Library')->assertSee('Admit Card')->assertSee('ID Card')
+            ->assertDontSee('Alumni')
             ->assertDontSee('Leaving Cert.')->assertDontSee('Password badlein');
     }
 

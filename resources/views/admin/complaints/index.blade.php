@@ -13,7 +13,7 @@
         @endforeach
         <a href="{{ route('admin.complaints.index', [], false) }}">سڀ</a> &middot;
         <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">رڳو شڪايت</a> &middot;
-        <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">Sirf mashwara</a>
+        <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">رڳو صلاح</a>
     </p>
 
     <div style="overflow-x:auto">

@@ -42,7 +42,7 @@
             <datalist id="tt-subj">@foreach ($subjects as $s)<option value="{{ $s }}">@endforeach</datalist>
             <label>Teacher
                 <select name="teacher_id" required>
-                    <option value="">— chunein —</option>
+                    <option value="">— چونڊيو —</option>
                     @foreach ($teachers as $t)<option value="{{ $t->id }}">{{ $t->name }}@if ($t->subject) ({{ $t->subject }})@endif</option>@endforeach
                 </select>
             </label>

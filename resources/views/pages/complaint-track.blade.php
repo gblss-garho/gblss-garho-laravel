@@ -1,6 +1,6 @@
 @extends('layouts.portal')
 
-@section('title', 'Status dekhein')
+@section('title', 'اسٽيٽس ڏسو')
 
 @section('content')
     <div class="hero-lk">
@@ -20,7 +20,7 @@
         <form method="GET" action="{{ route('public.complaints.track', [], false) }}">
             <label for="code">TRACKING CODE</label>
             <input id="code" name="code" value="{{ $code }}" placeholder="GB-XXXXXX" maxlength="20" autocomplete="off">
-            <div class="btn-row"><button type="submit">Dekhein</button></div>
+            <div class="btn-row"><button type="submit">ڏسو</button></div>
         </form>
     </div>
 

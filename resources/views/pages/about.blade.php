@@ -41,7 +41,7 @@
         @if (!empty($info->phone))<div class="row"><b>Phone:</b> {{ $info->phone }}</div>@endif
         @if (!empty($info->email))<div class="row"><b>Email:</b> {{ $info->email }}</div>@endif
         @if (!empty($info->map_location) && str_starts_with($info->map_location, 'http'))
-            <div class="row"><a href="{{ $info->map_location }}" target="_blank" rel="noopener">Nakshe par dekhein &rarr;</a></div>
+            <div class="row"><a href="{{ $info->map_location }}" target="_blank" rel="noopener">نقشي تي ڏسو &rarr;</a></div>
         @endif
     </div>
 

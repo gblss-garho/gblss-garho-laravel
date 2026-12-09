@@ -50,7 +50,7 @@
             <p class="fs-who" id="who"></p>
             <div class="sc-card" id="sc"></div>
             <p class="fs-msg" id="result" role="status" aria-live="polite">ڪئميرا لوڊ ٿي رهيو آهي...</p>
-            <div class="fs-tips"><span>&#9728; Achi roshni</span><span>15-25 cm door</span><span>QR seedha rakhein</span></div>
+            <div class="fs-tips"><span>&#9728; سٺي روشني</span><span>15-25 cm پري</span><span>QR سڌو رکو</span></div>
         </div>
         <canvas id="canvas" hidden></canvas>
 

@@ -33,7 +33,7 @@
             @php $embed = \App\Http\Controllers\ElibraryController::youtubeEmbed($f->media_url); [$label, $icon, $cta] = $types[$f->type]; @endphp
             <div class="fb-item">
                 <small>{{ $icon }} {{ $label }}</small>
-                <h3 dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->title.' '.$f->content)]) style="margin:4px 0 8px">{{ $f->title }}</h3>
+                <h3 dir="auto" @class(['ur' => \App\Support\Script::isUrdu($f->title.' '.$f->content)]) style="margin:4px 0 8px">{{ $f->title }}</h3>
                 @if ($f->image_url)<img src="{{ $f->image_url }}" alt="" style="max-width:100%;border-radius:12px;margin-bottom:8px">@endif
                 @if ($embed)
                     <div style="position:relative;padding-top:56%;margin-bottom:8px"><iframe src="{{ $embed }}" allowfullscreen loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:12px"></iframe></div>
@@ -42,7 +42,7 @@
                 @elseif ($f->media_url)
                     <a class="btn" href="{{ $f->media_url }}" target="_blank" rel="noopener noreferrer">{{ $cta }}</a>
                 @endif
-                @if ($f->content)<p dir="auto" @class(['ur' => preg_match('/[\x{06D2}\x{06BA}\x{06C1}\x{0679}\x{0691}\x{06A9}\x{06CC}]/u', $f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
+                @if ($f->content)<p dir="auto" @class(['ur' => \App\Support\Script::isUrdu($f->content)]) style="white-space:pre-wrap;line-height:1.7">{{ $f->content }}</p>@endif
             </div>
         @empty
             <p class="sd sd-note">هن ڪيٽيگري ۾ اڃا ڪجهه ناهي.</p>

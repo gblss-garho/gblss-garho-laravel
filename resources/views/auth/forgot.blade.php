@@ -16,7 +16,7 @@
             @csrf
             <label for="email">Email</label>
             <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
-            <div class="btn-row"><button type="submit">Code bhejein</button></div>
+            <div class="btn-row"><button type="submit">ڪوڊ موڪليو</button></div>
         </form>
         <p style="margin-top:12px"><a href="{{ route('login', [], false) }}">&larr; Login par wapas</a></p>
     </div>

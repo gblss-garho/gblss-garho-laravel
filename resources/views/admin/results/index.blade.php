@@ -15,7 +15,7 @@
             @foreach ($exams as $e)<option value="{{ $e }}" @selected($e === $exam)>{{ $e }}</option>@endforeach
         </select>
         <select name="class">
-            <option value="">-- Class chunein --</option>
+            <option value="">-- ڪلاس چونڊيو --</option>
             @foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach
         </select>
         <button type="submit">Dikhayen</button>

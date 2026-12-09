@@ -246,19 +246,24 @@
             ['Auto Paper', route('papers.index', [], false), 'papers*'],
             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
             ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*'],
-            ['Chehra Enroll', route('teacher.face.enroll', [], false), 'teacher/face*'],
+            ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*'],
             ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*'],
             ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*'],
             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
-            ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*'],
+            ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*'],
             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
             ['Notices', route('public.notices', [], false), 'notices*'],
             ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
             ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+            ['ID Card', route('public.id-cards', [], false), 'id-cards*'],
+            ['Staff ID Card', route('public.id-cards.staff', [], false), 'id-cards/staff*'],
+            ['Admit Card', route('public.admit-card', [], false), 'admit-card*'],
+            ['E-Library', route('public.elibrary', [], false), 'e-library*'],
+            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
         ];
     } elseif ($role === 'admin') {
@@ -285,6 +290,8 @@
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
             ['Awards', route('admin.awards', [], false), 'admin/awards*'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
+            ['E-Library', route('public.elibrary', [], false), 'e-library*'],
+            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
             ['Security', route('admin.security.index', [], false), 'admin/security*'],
             ['Activity', route('admin.activity.index', [], false), 'admin/activity*'],
@@ -372,12 +379,14 @@
             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
-            ['Shikayat / Mashwara', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+            ['شڪايت / صلاح', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*', '📖'],
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
             ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
+            ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
+            ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
             ['Security Logs', route('admin.security.index', [], false), 'admin/security*', '🔐'],
             ['Activity Log', route('admin.activity.index', [], false), 'admin/activity*', '🕵️'],
@@ -404,7 +413,7 @@
         if ($role === 'teacher') {
             $more = [
                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱️'],
-                ['Chehra Enroll', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
+                ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
@@ -415,12 +424,17 @@
                 ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*', '📊'],
                 ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*', '📖'],
                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
-                ['Chhutti', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
                 ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*', '🕒'],
                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
                 ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
                 ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
+                ['ID Card', route('public.id-cards', [], false), 'id-cards*', '🪪'],
+                ['Staff ID Card', route('public.id-cards.staff', [], false), 'id-cards/staff*', '🪪'],
+                ['Admit Card', route('public.admit-card', [], false), 'admit-card*', '🎫'],
+                ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
+                ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
                 ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
                 ];
         }
@@ -517,7 +531,7 @@
         });
     }
     // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
-    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
+    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
     function markUrdu(root) {
         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
         while ((n = w.nextNode())) {

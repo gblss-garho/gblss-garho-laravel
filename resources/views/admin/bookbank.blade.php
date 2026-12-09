@@ -59,7 +59,7 @@
                         @csrf
                         <label class="bb-l">Student</label>
                         <select name="student_id" id="bbStu" required>
-                            <option value="">&mdash; Student chunein &mdash;</option>
+                            <option value="">&mdash; شاگرد چونڊيو &mdash;</option>
                             @foreach ($students as $st2)<option value="{{ $st2->id }}">{{ $st2->gr_number }} &middot; {{ $st2->name }}</option>@endforeach
                         </select>
                         <div class="bb-sub">

@@ -35,7 +35,7 @@
     </div>
 
     <div class="lk-card" style="margin-top:14px">
-        <h3>Backup mehfooz rakhein</h3>
+        <h3>Backup محفوظ رکو</h3>
         <p>Backup هن ئي سرور اندر رهن ٿا. سرور خراب ٿيو ته اهي به هليا ويندا، تنهن ڪري <b>هر هفتي هڪ backup پنهنجي فون يا Google Drive ۾ download ڪري رکو</b>.</p>
         <p>Email par khud bhejna:
             @if ($emailTo && $mailReady) ✅ هلندڙ آهي ({{ $emailTo }})
