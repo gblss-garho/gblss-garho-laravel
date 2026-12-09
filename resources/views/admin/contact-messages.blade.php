@@ -16,12 +16,12 @@
                 @if ($m->email) &middot; &#9993;&#65039; {{ $m->email }}@endif
                 &middot; {{ substr((string) $m->created_at, 0, 16) }}
             </small>
-            <form method="POST" action="{{ route('admin.contact.destroy', $m->id, false) }}" style="display:inline;margin-left:10px" onsubmit="return confirm('Ye message delete karein?')">
+            <form method="POST" action="{{ route('admin.contact.destroy', $m->id, false) }}" style="display:inline;margin-left:10px" onsubmit="return confirm('هي پيغام ڊليٽ ڪريون؟')">
                 @csrf @method('DELETE')
                 <button type="submit" class="ghost" style="padding:4px 12px;color:#8B2E2E;border-color:#8B2E2E">Delete</button>
             </form>
         </div>
     @empty
-        <div class="lk-card">Abhi koi message nahi aaya.</div>
+        <div class="lk-card">اڃا ڪو پيغام نه آيو آهي.</div>
     @endforelse
 @endsection

@@ -10,7 +10,7 @@
     @if (! $teacher && ! ($isAdmin ?? false))
         <p style="color: red;">توهان جو لاگ ان ڪنهن ٽيچر رڪارڊ سان لنڪ ٿيل ناهي. ايڊمن کان پنهنجو AUTH EMAIL فيلڊ سيٽ ڪرايو.</p>
     @elseif (! $canScan)
-        <p style="color: red;">QR attendance sirf school ke din aur waqt mein ho sakti hai.</p>
+        <p style="color: red;">QR حاضري رڳو اسڪول جي ڏينهن ۽ وقت ۾ ٿي سگهي ٿي.</p>
     @else
         <link rel="stylesheet" href="{{ asset('css/attendance.css') }}">
         <style>
@@ -36,7 +36,7 @@
 
         <div class="fs fs-qr" id="qrfs" data-state="loading">
             <h2 class="fs-title">Student QR Attendance</h2>
-            <p class="fs-sub">ID card ka QR gol frame ke andar rakhein.</p>
+            <p class="fs-sub">ID ڪارڊ جو QR گول فريم اندر رکو.</p>
             <div class="fs-stage">
                 <div class="fs-cam"><video id="video" autoplay muted playsinline></video></div>
                 <div class="fs-aim" aria-hidden="true"></div>
@@ -49,7 +49,7 @@
             <p class="fs-act" id="act" lang="sd" dir="rtl" aria-live="assertive"></p>
             <p class="fs-who" id="who"></p>
             <div class="sc-card" id="sc"></div>
-            <p class="fs-msg" id="result" role="status" aria-live="polite">Camera load ho raha hai...</p>
+            <p class="fs-msg" id="result" role="status" aria-live="polite">ڪئميرا لوڊ ٿي رهيو آهي...</p>
             <div class="fs-tips"><span>&#9728; Achi roshni</span><span>15-25 cm door</span><span>QR seedha rakhein</span></div>
         </div>
         <canvas id="canvas" hidden></canvas>
@@ -59,11 +59,11 @@
             <p>Code khud likhein:</p>
             <input type="text" id="manual_code" maxlength="64" autocapitalize="characters">
             <button type="button" id="manual_submit">Mark Present</button>
-            <p>Ya gallery/screenshot se QR image select karein:</p>
+            <p>يا گيلري/اسڪرين شاٽ مان QR تصوير چونڊيو:</p>
             <input type="file" id="qr_file" accept="image/*">
         </details>
 
-        <h2>Abhi ki scans</h2>
+        <h2>هاڻوڪيون اسڪينون</h2>
         <ul id="log"></ul>
 
         <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -86,7 +86,7 @@
             function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
             function showCard(data) {
                 const st = data.student || {};
-                const tag = data.status === 'already_present' ? ['already', 'Pehle se hazri lagi hui hai'] : data.status === 'on_leave' ? ['leave', 'Leave par hai'] : ['', 'Hazir (Present)'];
+                const tag = data.status === 'already_present' ? ['already', 'اڳ ۾ حاضري لڳل آهي'] : data.status === 'on_leave' ? ['leave', 'موڪل تي آهي'] : ['', 'حاضر (Present)'];
                 const late = data.late ? '<span class="sc-tag late">LATE' + (data.late_minutes ? ' ' + data.late_minutes + ' min' : '') + '</span> ' : '';
                 const pic = st.photo ? '<img src="' + esc(st.photo) + '" alt="">' : '<div class="sc-ph">&#128100;</div>';
                 sc.className = 'sc-card on' + (data.late ? ' late' : '') + (data.status === 'already_present' ? ' already' : '');
@@ -116,7 +116,7 @@
                 setState('scan');
                 act.textContent = 'اسڪين ٿي رهي آهي…';
                 who.textContent = '';
-                show('Scan ho raha hai, intezar karein...');
+                show('اسڪين ٿي رهيو آهي، انتظار ڪريو...');
                 const t0 = Date.now();
                 let ok = false, state = 'error', message = '', name = '', card = null;
                 try {
@@ -133,7 +133,7 @@
                     name = ok && data && data.student ? data.student.name + ' (' + data.student.class + ')' : '';
                     card = ok ? data : null;
                 } catch (e) {
-                    state = 'net'; message = 'Network masla hai, dobara try karein.';
+                    state = 'net'; message = 'نيٽ ورڪ جو مسئلو آهي، ٻيهر ڪوشش ڪريو.';
                 }
                 const wait = MIN_PROCESS_MS - (Date.now() - t0);
                 if (wait > 0) { await sleep(wait); }
@@ -148,7 +148,7 @@
                 act.textContent = '';
                 who.textContent = '';
                 hideCard();
-                show('Agla QR card camera ke saamne rakhein.');
+                show('ايندڙ QR ڪارڊ ڪئميري اڳيان رکو.');
                 lastAt = Date.now();
                 busy = false;
             }
@@ -177,21 +177,21 @@
 
             async function startCamera() {
                 if (typeof jsQR === 'undefined') {
-                    show('QR reader load nahi hua. Internet check karein ya code khud likhein.'); setState('fail');
+                    show('QR ريڊر لوڊ نه ٿيو. انٽرنيٽ چيڪ ڪريو يا ڪوڊ پاڻ لکو.'); setState('fail');
                     return;
                 }
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    show('Yeh browser camera support nahi karta (HTTPS zaroori hai).'); setState('fail');
+                    show('هي براؤزر ڪئميرا سپورٽ نٿو ڪري (HTTPS ضروري آهي).'); setState('fail');
                     return;
                 }
                 try {
                     video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
                     await video.play();
                     setState('idle');
-                    show('QR card gol frame ke andar rakhein.');
+                    show('QR ڪارڊ گول فريم اندر رکو.');
                     requestAnimationFrame(tick);
                 } catch (e) {
-                    show('Camera nahi khul saka. Permission dein ya code khud likhein.'); setState('fail');
+                    show('ڪئميرا کلي نه سگهيو. اجازت ڏيو يا ڪوڊ پاڻ لکو.'); setState('fail');
                 }
             }
 
@@ -215,10 +215,10 @@
                 if (found && found.data) {
                     submitCode(found.data.trim().toUpperCase());
                 } else {
-                    show('QR image mein code nahi mila.');
+                    show('QR تصوير ۾ ڪوڊ نه مليو.');
                 }
             };
-            img.onerror = function () { show('Image load nahi ho saki.'); };
+            img.onerror = function () { show('تصوير لوڊ نه ٿي سگهي.'); };
             img.src = URL.createObjectURL(file);
             e.target.value = '';
         });

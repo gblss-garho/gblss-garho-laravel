@@ -37,16 +37,16 @@
     <form method="GET" action="{{ route('admin.students.index') }}">
         <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
         <select name="class">
-            <option value="">Sab classes</option>
+            <option value="">سڀ ڪلاس</option>
             @foreach ($classes as $c)
                 <option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>
             @endforeach
         </select>
         <button type="submit">Talaash</button>
-        <a href="{{ route('admin.students.create') }}">+ Naya student</a>
-        <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 se)</a>
+        <a href="{{ route('admin.students.create') }}">+ نئون شاگرد</a>
+        <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 کان)</a>
         <a href="{{ route('admin.students.contacts', [], false) }}">&#128222; Parents Contacts (Excel)</a>
-        <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; Parents ko Notice</a>
+        <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; والدين کي نوٽيس</a>
     </form>
 
     <div class="scroll"><table>

@@ -45,8 +45,8 @@ class TeacherAttendanceWeekTest extends TestCase
         DB::table('leave_requests')->insert(['id' => 'lv0000000001', 'teacher_id' => $t->id, 'teacher_name' => 'T One', 'date' => '2026-11-11', 'reason' => 'Fever', 'status' => 'approved', 'created_at' => now(), 'updated_at' => now()]);
 
         $r = $this->actingAs($u)->get('/teacher/attendance')->assertOk();
-        $r->assertSee('Late 25 min', false)->assertSee('Chhutti manzoor')->assertSee('Absent')->assertSee('Present');
-        $r->assertSee('hz-hero', false)->assertSee('HAZRI', false)->assertSee('css/attendance.css', false);
+        $r->assertSee('Late 25 min', false)->assertSee('موڪل منظور')->assertSee('Absent')->assertSee('Present');
+        $r->assertSee('hz-hero', false)->assertSee('حاضري', false)->assertSee('css/attendance.css', false);
 
         Carbon::setTestNow();
     }

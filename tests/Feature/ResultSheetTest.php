@@ -55,7 +55,7 @@ class ResultSheetTest extends TestCase
         $r->assertSee('Consolidated Result Sheet of Class VI')->assertSee('404030082')->assertSee('Ali S/o Father a')->assertSee('Dilnaz D/o Father d');
         $r->assertSee('Total on Roll: 4')->assertSee('Total Appeared: 3')->assertSee('No. of Passed: 2')->assertSee('No. of Failed: 2');
         $r->assertSee('Rank: 01')->assertSee('Rank: 02')->assertDontSee('Left S/o');
-        $r->assertSee('Marks poore nahi hain');                  // science only entered for one student
+        $r->assertSee('مارڪس پورا ناهن');                  // science only entered for one student
 
         $sheet = ResultSheet::build(Student::where('passed_out', false)->orderBy('gr_number')->get(), DB::table('student_results')->get());
         $this->assertSame(['English', 'G. Science', 'N.M.T'], array_column($sheet['columns'], 'label'));

@@ -14,7 +14,7 @@
         <p>
             Naam: {{ $c->name ?: 'nahi diya' }} &middot;
             @if ($c->phone) Phone: <a href="tel:{{ preg_replace('/[^\d+]/', '', $c->phone) }}">{{ $c->phone }}</a>
-            @else Phone: nahi diya (rabta nahi ho sakta, jawab sirf tracking code se dikhega) @endif
+            @else فون: ڏنو ناهي (رابطو نٿو ٿي سگهي، جواب رڳو ٽريڪنگ ڪوڊ سان ڏسڻ ۾ ايندو) @endif
         </p>
     </div>
 
@@ -25,13 +25,13 @@
             <select id="status" name="status">
                 @foreach (\App\Models\Complaint::STATUSES as $k => $label)<option value="{{ $k }}" @selected(old('status', $c->status) === $k)>{{ $label }}</option>@endforeach
             </select>
-            <label for="reply">JAWAB (bhejne wale ko tracking page par dikhega)</label>
+            <label for="reply">جواب (موڪليندڙ کي ٽريڪنگ پيج تي ڏسڻ ۾ ايندو)</label>
             <textarea id="reply" name="reply" rows="4" dir="auto" maxlength="1500">{{ old('reply', $c->reply) }}</textarea>
-            <label for="internal_note">APNA NOTE (sirf admin ko dikhega)</label>
+            <label for="internal_note">پنهنجو نوٽ (رڳو ايڊمن کي ڏسڻ ۾ ايندو)</label>
             <textarea id="internal_note" name="internal_note" rows="3" dir="auto" maxlength="1500">{{ old('internal_note', $c->internal_note) }}</textarea>
             <div class="btn-row"><button type="submit">Save</button></div>
         </form>
-        <form method="POST" action="{{ route('admin.complaints.destroy', $c->id, false) }}" onsubmit="return confirm('Ye hamesha ke liye delete ho jayega. Pakka?')" style="margin-top:12px">
+        <form method="POST" action="{{ route('admin.complaints.destroy', $c->id, false) }}" onsubmit="return confirm('هي هميشه لاءِ ڊليٽ ٿي ويندو. پڪ؟')" style="margin-top:12px">
             @csrf @method('DELETE')
             <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">Delete</button>
         </form>

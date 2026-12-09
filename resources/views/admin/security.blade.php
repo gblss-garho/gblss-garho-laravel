@@ -8,16 +8,16 @@
 
     <form method="GET" action="{{ route('admin.security.index', [], false) }}">
         Pichle <input type="number" name="hours" value="{{ $hours }}" min="1" max="720" style="width:70px"> ghante
-        <button type="submit">Dekhein</button>
+        <button type="submit">ڏسو</button>
     </form>
 
-    <h2 style="color:#b00">Shak wale (24 ghante mein 3+ naakaami)</h2>
+    <h2 style="color:#b00">شڪي (24 ڪلاڪن ۾ 3+ ناڪامي)</h2>
     <table border="1" cellpadding="6" cellspacing="0">
         <tr><th>Teacher</th><th>Naakaami</th><th>Aakhri</th></tr>
         @forelse ($flags as $f)
             <tr><td>{{ $f->teacher_name ?? 'Unknown' }}</td><td>{{ $f->cnt }}</td><td>{{ substr($f->last_at, 0, 16) }}</td></tr>
         @empty
-            <tr><td colspan="3">Koi nahi.</td></tr>
+            <tr><td colspan="3">ڪو ناهي.</td></tr>
         @endforelse
     </table>
 
@@ -27,7 +27,7 @@
         @forelse ($summary as $s)
             <tr><td>{{ $s->teacher_name ?? 'Unknown' }}</td><td>{{ $s->reason }}</td><td>{{ $s->cnt }}</td><td>{{ substr($s->last_at, 0, 16) }}</td></tr>
         @empty
-            <tr><td colspan="4">Is muddat mein koi naakaami nahi.</td></tr>
+            <tr><td colspan="4">هن عرصي ۾ ڪا ناڪامي ناهي.</td></tr>
         @endforelse
     </table>
 

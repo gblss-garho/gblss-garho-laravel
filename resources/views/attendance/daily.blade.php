@@ -11,7 +11,7 @@
         <p class="sd sd-note" style="margin:0">روزاني حاضري: Present، Absent يا Leave چونڊيو.</p>
 
         @if (count($classes) === 0)
-            <div class="da-err">Koi class assign nahi hai.</div>
+            <div class="da-err">ڪو ڪلاس مقرر ناهي.</div>
         @else
             <form method="GET" action="{{ $base }}" class="da-form">
                 <label>Date<input type="date" name="date" value="{{ $date }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()"></label>
@@ -36,8 +36,8 @@
             </section>
 
             <div class="da-bar">
-                <span id="daLeft">{{ $t['unmarked'] > 0 ? $t['unmarked'].' students not yet marked' : 'Sab students mark ho gaye' }}</span>
-                <button type="button" id="daAll">Sab Present</button>
+                <span id="daLeft">{{ $t['unmarked'] > 0 ? $t['unmarked'].' شاگرد اڃا مارڪ نه ٿيا' : 'سڀ شاگرد مارڪ ٿي ويا' }}</span>
+                <button type="button" id="daAll">سڀ Present</button>
             </div>
             <div class="da-err" id="daMsg" hidden></div>
 
@@ -53,7 +53,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="da-err">Is class mein koi student nahi.</div>
+                    <div class="da-err">هن ڪلاس ۾ ڪو شاگرد ناهي.</div>
                 @endforelse
             </div>
 
@@ -74,7 +74,7 @@
                         document.getElementById('kA').textContent = c.A; document.getElementById('kL').textContent = c.L;
                         document.getElementById('kC').textContent = pct + '%'; document.getElementById('daPct').textContent = pct + '%';
                         document.getElementById('daArc').setAttribute('stroke-dasharray', (CIRC * pct / 100) + ' ' + CIRC);
-                        document.getElementById('daLeft').textContent = un > 0 ? un + ' students not yet marked' : 'Sab students mark ho gaye';
+                        document.getElementById('daLeft').textContent = un > 0 ? un + ' شاگرد اڃا مارڪ نه ٿيا' : 'سڀ شاگرد مارڪ ٿي ويا';
                         var gs = { M: { t: 0, P: 0, A: 0, L: 0 }, F: { t: 0, P: 0, A: 0, L: 0 } };
                         Object.keys(G).forEach(function (id) { var g = G[id]; if (g !== 'M' && g !== 'F') return; gs[g].t++; if (cur[id] && gs[g][cur[id]] !== undefined) gs[g][cur[id]]++; });
                         ['M', 'F'].forEach(function (k) {
@@ -87,7 +87,7 @@
                             [].forEach.call(row.querySelectorAll('button'), function (b) { b.className = cur[row.dataset.id] === b.dataset.s ? 'on k' + b.dataset.s : ''; });
                         });
                         var n = Object.keys(dirty()).length;
-                        note.textContent = n ? n + ' tabdeeliyan save hona baqi hain' : 'Sab tabdeeliyan save hain';
+                        note.textContent = n ? n + ' تبديليون محفوظ ٿيڻ باقي آهن' : 'سڀ تبديليون محفوظ آهن';
                         note.className = n ? 'da-note warn' : 'da-note';
                         btn.disabled = !n;
                     }
@@ -103,10 +103,10 @@
                     };
                     btn.onclick = function () {
                         var changes = dirty(); if (!Object.keys(changes).length) return;
-                        btn.disabled = true; btn.textContent = 'Save ho raha hai...'; msg.hidden = true;
+                        btn.disabled = true; btn.textContent = 'محفوظ ٿي رهيو آهي...'; msg.hidden = true;
                         fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ class: CLASS, date: DATE, marks: changes }) })
-                            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || 'Save nahi hua'); return j; }); })
-                            .then(function (j) { saved = Object.assign({}, j.marks || {}); cur = Object.assign({}, saved); btn.textContent = '\u2713 Save ho gaya'; setTimeout(function () { btn.textContent = 'Save Attendance'; paint(); }, 1500); paint(); })
+                            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || 'محفوظ نه ٿيو'); return j; }); })
+                            .then(function (j) { saved = Object.assign({}, j.marks || {}); cur = Object.assign({}, saved); btn.textContent = '\u2713 محفوظ ٿي ويو'; setTimeout(function () { btn.textContent = 'Save Attendance'; paint(); }, 1500); paint(); })
                             .catch(function (e) { msg.textContent = e.message; msg.hidden = false; btn.textContent = 'Save Attendance'; paint(); });
                     };
                     window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty()).length) { e.preventDefault(); e.returnValue = ''; } });

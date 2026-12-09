@@ -86,7 +86,7 @@ class AttendanceOverviewTest extends TestCase
     {
         $admin = $this->seedWeek();
         $this->actingAs($admin)->get('/admin/dashboard')->assertOk()
-            ->assertSee('Aaj ki Hazri')->assertSee('Poora record')->assertSee('/admin/attendance-overview', false);
+            ->assertSee('اڄ جي حاضري')->assertSee('پورو رڪارڊ')->assertSee('/admin/attendance-overview', false);
 
         $teacher = User::where('role', 'teacher')->first();
         $this->actingAs($teacher)->get('/admin/attendance-overview')->assertForbidden();

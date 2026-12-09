@@ -46,6 +46,6 @@ class ParentsNoticeTest extends TestCase
         $this->assertStringNotContainsString('03111111111', $html);              // passed out left out
         $this->assertStringContainsString('Student: Ali (GR ', $html);            // name + GR + class go in the message
         $this->assertStringContainsString(', Class ', $html);
-        $r->assertSee('Number theek nahi')->assertSee('Faulty');
+        $r->assertSee('نمبر ٺيڪ ناهي')->assertSee('Faulty');
     }
 }

@@ -13,7 +13,7 @@
     @endphp
 
     <div class="hz">
-        <h1 style="margin-bottom:2px">Meri Hazri</h1>
+        <h1 style="margin-bottom:2px">منهنجي حاضري</h1>
         <p class="sd sd-note" style="margin:0">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
 
         @if (session('status'))<div class="hz-ok">{{ session('status') }}</div>@endif
@@ -34,9 +34,9 @@
                 @elseif ($mode === 'missed')
                     <span class="hz-state bad">Absent</span>
                 @elseif ($mode === 'checkin' && $late > 0)
-                    <span class="hz-state warn">Aap {{ $late }} min late hain</span>
+                    <span class="hz-state warn">توهان {{ $late }} منٽ دير سان آيا آهيو</span>
                 @elseif ($mode === 'off')
-                    <span class="hz-state">Aaj chhutti</span>
+                    <span class="hz-state">اڄ موڪل</span>
                 @else
                     <span class="hz-state">{{ $mode === 'enroll' ? 'Chehra enroll baqi' : 'Time In ka intezar' }}</span>
                 @endif
@@ -60,17 +60,17 @@
                 @endif
 
                 @if ($mode === 'enroll')
-                    <p class="hz-note">Face se hazri ke liye ek dafa chehra enroll karna zaroori hai. <a href="{{ route('teacher.face.enroll', [], false) }}">Chehra Enroll Karen &rarr;</a></p>
+                    <p class="hz-note">چهري سان حاضري لاءِ هڪ ڀيرو چهرو رجسٽر ڪرڻ ضروري آهي. <a href="{{ route('teacher.face.enroll', [], false) }}">چهرو رجسٽر ڪريو &rarr;</a></p>
                 @elseif ($mode === 'waiting_out')
-                    <p class="hz-note">Check-out {{ $checkOutLabel }} ke darmiyan khulega.</p>
+                    <p class="hz-note">Check-out {{ $checkOutLabel }} جي وچ ۾ کلندو.</p>
                 @elseif ($mode === 'early')
-                    <p class="hz-note">Check-in {{ $checkInLabel }} se shuru hota hai.</p>
+                    <p class="hz-note">Check-in {{ $checkInLabel }} کان شروع ٿئي ٿو.</p>
                 @elseif ($mode === 'missed')
-                    <p class="hz-note">Check-in ka waqt guzar chuka hai. Agar aap chhutti par the to <a href="{{ route('teacher.leave.index', [], false) }}">Chhutti ki darkhwast</a> den.</p>
+                    <p class="hz-note">Check-in جو وقت گذري چڪو آهي. جيڪڏهن توهان موڪل تي هئا ته <a href="{{ route('teacher.leave.index', [], false) }}">موڪل جي درخواست</a> ڏيو.</p>
                 @elseif ($mode === 'checkin')
-                    <p class="hz-note">Neeche chehra scan karen. 9:00 ke baad ka waqt late gina jayega.</p>
+                    <p class="hz-note">هيٺ چهرو اسڪين ڪريو. 9:00 کان پوءِ جو وقت دير ڳڻيو ويندو.</p>
                 @elseif ($mode === 'checkout')
-                    <p class="hz-note">Check-out window: {{ $checkOutLabel }}. Neeche chehra scan karen.</p>
+                    <p class="hz-note">Check-out جو وقت: {{ $checkOutLabel }}. هيٺ چهرو اسڪين ڪريو.</p>
                 @endif
             </div>
         </section>
@@ -79,9 +79,9 @@
             @if ($errMsg)<div class="hz-err">{{ $errMsg }}</div>@endif
             @include('teacher._face-scanner', [
                 'action' => route($isIn ? 'teacher.attendance.checkin' : 'teacher.attendance.checkout', [], false),
-                'btn' => $isIn ? 'Face se Check In Karen' : 'Face se Check Out Karen',
+                'btn' => $isIn ? 'چهري سان Check In ڪريو' : 'چهري سان Check Out ڪريو',
                 'title' => $isIn ? 'Check In' : 'Check Out',
-                'sub' => 'Chehra scan aur ek chhote liveness kaam ke baad hazri lagegi.',
+                'sub' => 'چهرو اسڪين ۽ هڪ ننڍي حقيقي-انسان واري ڪم کانپوءِ حاضري لڳندي.',
                 'challenges' => $challenges,
                 'geo' => $geo,
                 'initialFail' => $errMsg,
@@ -105,12 +105,12 @@
                 <h2>{{ $weekStart->format('j M') }} &ndash; {{ $end->format('j M Y') }}</h2>
                 <span class="hz-nav">
                     <a href="{{ route('teacher.attendance.index', ['week' => $prevWeek], false) }}">&larr; Pichla</a>
-                    @unless ($isCurrentWeek)<a href="{{ route('teacher.attendance.index', [], false) }}">Is hafte</a><a href="{{ route('teacher.attendance.index', ['week' => $nextWeek], false) }}">Agla &rarr;</a>@endunless
+                    @unless ($isCurrentWeek)<a href="{{ route('teacher.attendance.index', [], false) }}">هن هفتي</a><a href="{{ route('teacher.attendance.index', ['week' => $nextWeek], false) }}">اڳيون &rarr;</a>@endunless
                 </span>
             </div>
 
             <div class="hz-summary">
-                <div class="hz-score" style="--p:{{ $score ?? 0 }}"><span><b>{{ $score === null ? '—' : $score.'%' }}</b><small>HAZRI</small></span></div>
+                <div class="hz-score" style="--p:{{ $score ?? 0 }}"><span><b>{{ $score === null ? '—' : $score.'%' }}</b><small>حاضري</small></span></div>
                 <div class="hz-chips">
                     <div><i style="background:#16A34A"></i><span><b>{{ $sum['present'] - $sum['late'] }}</b>Waqt par</span></div>
                     <div><i style="background:#F59E0B"></i><span><b>{{ $sum['late'] }}</b>Late{{ $sum['late_minutes'] ? ' ('.$sum['late_minutes'].'m)' : '' }}</span></div>
@@ -135,7 +135,7 @@
                             <div class="dp-io">
                                 <div><small>IN</small><strong>{{ $d['in'] }}</strong></div>
                                 <div><small>OUT</small><strong>{{ $d['out'] ?? '--:--' }}</strong></div>
-                                @if ($d['hours'])<div><small>SCHOOL MEIN</small><strong>{{ $d['hours'] }}</strong></div>@endif
+                                @if ($d['hours'])<div><small>اسڪول ۾</small><strong>{{ $d['hours'] }}</strong></div>@endif
                             </div>
                             <div class="dp-meta">
                                 @if ($d['late'] > 0)<span class="lt">Late {{ $d['late'] }} min</span>@else Waqt par pohanche @endif
@@ -144,18 +144,18 @@
                             @if ($d['bar'])<div class="dp-bar"><i style="left:{{ $d['bar']['left'] }}%;width:{{ $d['bar']['width'] }}%"></i></div>@endif
                         @else
                             <div class="dp-meta">
-                                @if ($d['status'] === 'off') Haftawar chhutti
-                                @elseif ($d['status'] === 'leave') Chhutti manzoor{{ $d['note'] ? ': '.$d['note'] : '' }}
-                                @elseif ($d['status'] === 'upcoming') Yeh din abhi aana baqi hai
-                                @elseif ($d['status'] === 'pending') Abhi check-in ka waqt hai
-                                @else Koi hazri darj nahi{{ $d['note'] ? ' · '.$d['note'] : '' }}
+                                @if ($d['status'] === 'off') هفتيوار موڪل
+                                @elseif ($d['status'] === 'leave') موڪل منظور{{ $d['note'] ? ': '.$d['note'] : '' }}
+                                @elseif ($d['status'] === 'upcoming') هي ڏينهن اڃا اچڻو آهي
+                                @elseif ($d['status'] === 'pending') هاڻي check-in جو وقت آهي
+                                @else ڪا حاضري درج ناهي{{ $d['note'] ? ' · '.$d['note'] : '' }}
                                 @endif
                             </div>
                         @endif
                     </div>
                 @endforeach
             </div>
-            <p class="hz-foot">Late = {{ $checkInLabel }} ke baad. Din ke gol nishan par dabayen to us din ki tafseel khulegi.</p>
+            <p class="hz-foot">دير = {{ $checkInLabel }} کان پوءِ. ڏينهن جي گول نشان تي دٻايو ته ان ڏينهن جي تفصيل کلندي.</p>
 
             <script>
                 (function () {
@@ -173,7 +173,7 @@
                 })();
             </script>
         @else
-            <p>Aapke account se koi teacher record linked nahi hai.</p>
+            <p>توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.</p>
         @endif
     </div>
 @endsection

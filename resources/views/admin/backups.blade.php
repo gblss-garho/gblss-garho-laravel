@@ -8,13 +8,13 @@
     @if (session('err'))<div class="err">{{ session('err') }}</div>@endif
 
     @if ($stale)
-        <div class="err"><b>⚠️ Naya backup nahi hai.</b> Aakhri backup {{ $rows->isEmpty() ? 'koi nahi' : '36 ghante se purana' }} hai. Server ka roz ka cron check karein ya neeche se abhi banayein.</div>
+        <div class="err"><b>⚠️ نئون backup ناهي.</b> آخري backup {{ $rows->isEmpty() ? 'ڪو ناهي' : '36 ڪلاڪ کان پراڻو' }} آهي. سرور جو روزانو cron چيڪ ڪريو يا هيٺان هاڻي ٺاهيو.</div>
     @else
         <div class="ok">✅ Aakhri backup: {{ $rows->first()['at']->format('d M Y H:i') }}</div>
     @endif
 
     <form method="POST" action="{{ route('admin.backup', [], false) }}" style="margin:10px 0">@csrf
-        <button type="submit">⬇ Abhi naya backup banayein aur download karein</button>
+        <button type="submit">⬇ هاڻي نئون backup ٺاهيو ۽ download ڪريو</button>
     </form>
 
     <div style="overflow-x:auto">
@@ -29,26 +29,26 @@
                 <td><a href="{{ route('admin.backups.file', $r['name'], false) }}">Download</a></td>
             </tr>
         @empty
-            <tr><td colspan="5">Abhi koi backup nahi.</td></tr>
+            <tr><td colspan="5">اڃا ڪو backup ناهي.</td></tr>
         @endforelse
     </table>
     </div>
 
     <div class="lk-card" style="margin-top:14px">
         <h3>Backup mehfooz rakhein</h3>
-        <p>Backup isi server ke andar rehte hain. Server kharab ho gaya to ye bhi chale jayenge, is liye <b>har hafte ek backup apne phone ya Google Drive mein download karke rakhein</b>.</p>
+        <p>Backup هن ئي سرور اندر رهن ٿا. سرور خراب ٿيو ته اهي به هليا ويندا، تنهن ڪري <b>هر هفتي هڪ backup پنهنجي فون يا Google Drive ۾ download ڪري رکو</b>.</p>
         <p>Email par khud bhejna:
-            @if ($emailTo && $mailReady) ✅ chalu hai ({{ $emailTo }})
-            @elseif ($emailTo) ⚠️ <code>BACKUP_EMAIL_TO</code> set hai magar <code>MAIL_MAILER</code> abhi theek nahi
-            @else band hai. Chalu karne ke liye server <code>.env</code> mein <code>BACKUP_EMAIL_TO=aap@gmail.com</code> aur MAIL_* settings daalein.
+            @if ($emailTo && $mailReady) ✅ هلندڙ آهي ({{ $emailTo }})
+            @elseif ($emailTo) ⚠️ <code>BACKUP_EMAIL_TO</code> set آهي پر <code>MAIL_MAILER</code> اڃا ٺيڪ ناهي
+            @else بند آهي. هلائڻ لاءِ سرور <code>.env</code> ۾ <code>BACKUP_EMAIL_TO=aap@gmail.com</code> ۽ MAIL_* settings وجهو.
             @endif
         </p>
-        <h3>Restore kaise karein</h3>
+        <h3>Restore ڪيئن ڪجي</h3>
         <ol>
-            <li>Upar se sahi (✅) backup download karein.</li>
-            <li>Hosting panel mein <b>phpMyAdmin</b> kholein, apna database chunein.</li>
-            <li><b>Import</b> par jayein, file chunein (<code>.sql.gz</code> seedha chal jati hai) aur Go dabayein.</li>
-            <li>Restore se pehle maujooda database ka ek naya backup zaroor le lein.</li>
+            <li>مٿان صحيح (✅) backup download ڪريو.</li>
+            <li>Hosting panel ۾ <b>phpMyAdmin</b> کوليو، پنهنجو database چونڊيو.</li>
+            <li><b>Import</b> تي وڃو، فائل چونڊيو (<code>.sql.gz</code> سڌو هلي ٿي) ۽ Go دٻايو.</li>
+            <li>Restore کان اڳ موجوده database جو هڪ نئون backup ضرور وٺو.</li>
         </ol>
     </div>
 @endsection

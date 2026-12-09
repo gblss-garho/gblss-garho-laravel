@@ -89,7 +89,7 @@ class CardPreviewTest extends TestCase
         $this->actingAs($admin);
         \Illuminate\Support\Facades\DB::table('gr_register')->insert(['reg_no' => 10, 'name' => 'Old', 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->get('/admin/gr-register')->assertOk()->assertSee('Naya Dakhla')->assertSee('GR 11');
+        $this->get('/admin/gr-register')->assertOk()->assertSee('نئون داخلو')->assertSee('GR 11');
         $this->get('/admin/students/create?gr=11')->assertOk()->assertSee('value="11"', false);
         $this->post('/admin/students', ['gr_number' => '11', 'name' => 'Naya Bacha', 'class' => 'VI'])->assertRedirect();
 

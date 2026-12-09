@@ -9,7 +9,7 @@
 
     <form method="GET" action="{{ route('admin.results.history', [], false) }}">
         <input name="gr" value="{{ $gr }}" placeholder="Student GR number" required>
-        <button type="submit">Dekhein</button>
+        <button type="submit">ڏسو</button>
     </form>
 
     @if ($notFound)<p class="err sd">هن GR نمبر سان ڪو اسٽوڊنٽ رڪارڊ نه مليو.</p>@endif
@@ -32,7 +32,7 @@
                 @endforeach
             @endforeach
         @empty
-            <p>Is student ke abhi koi results darj nahi.</p>
+            <p>هن شاگرد جا اڃا ڪي نتيجا درج ناهن.</p>
         @endforelse
     @endif
 @endsection

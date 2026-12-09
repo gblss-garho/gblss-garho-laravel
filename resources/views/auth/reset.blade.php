@@ -1,11 +1,11 @@
 @extends('layouts.portal')
 
-@section('title', 'Naya password')
+@section('title', 'نئون پاسورڊ')
 
 @section('content')
     <div class="hero-lk">
-        <h2>Naya password lagayein</h2>
-        <span class="pill">Code email par bheja gaya</span>
+        <h2>نئون پاسورڊ لڳايو</h2>
+        <span class="pill">ڪوڊ اي ميل تي موڪليو ويو</span>
     </div>
 
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
@@ -17,17 +17,17 @@
             <label for="email">Email</label>
             <input id="email" type="email" name="email" value="{{ old('email', $email) }}" required autocomplete="username">
 
-            <label for="code">6 ankon ka code</label>
+            <label for="code">6 انگن وارو ڪوڊ</label>
             <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus>
 
-            <label for="password">Naya password (kam az kam 8 harf)</label>
+            <label for="password">نئون پاسورڊ (گهٽ ۾ گهٽ 8 اکر)</label>
             <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
 
-            <label for="password_confirmation">Naya password dobara</label>
+            <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
 
             <div class="btn-row"><button type="submit">Password badlein</button></div>
         </form>
-        <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">Code nahi mila? Dobara mangwayein</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
+        <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">ڪوڊ نه مليو؟ ٻيهر گهرايو</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
     </div>
 @endsection

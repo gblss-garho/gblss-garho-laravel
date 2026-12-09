@@ -5,11 +5,11 @@
 @section('content')
     <h1>Gender Check</h1>
     @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
-    <p class="sd sd-note">Boys / Girls ka hisab naam se khud lagaya jata hai. Agar kisi ka andaza ghalat ho ya naam samajh na aaye to yahan theek karen.</p>
+    <p class="sd sd-note">Boys / Girls جو حساب نالي مان پاڻ لڳايو وڃي ٿو. جيڪڏهن ڪنهن جو اندازو غلط هجي يا نالو سمجهه ۾ نه اچي ته هتي درست ڪريو.</p>
     <form method="GET" action="{{ route('admin.gender', [], false) }}" style="margin:8px 0">
         <label>Class <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach</select></label>
     </form>
-    @if ($unknown)<p style="color:#B45309;font-weight:700">{{ $unknown }} bachchon ka naam pehchana nahi gaya, neeche peele rang mein hain.</p>@endif
+    @if ($unknown)<p style="color:#B45309;font-weight:700">{{ $unknown }} ٻارن جو نالو سڃاتو نه ويو، هيٺ پيلي رنگ ۾ آهن.</p>@endif
     <form method="POST" action="{{ route('admin.gender.save', [], false) }}">
         @csrf <input type="hidden" name="class" value="{{ $class }}">
         <table style="width:100%;border-collapse:collapse;font-size:15px">
@@ -21,6 +21,6 @@
                 </tr>
             @endforeach
         </table>
-        <p><button type="submit">Save karen</button></p>
+        <p><button type="submit">محفوظ ڪريو</button></p>
     </form>
 @endsection

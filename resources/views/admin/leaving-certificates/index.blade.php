@@ -11,7 +11,7 @@
         <p><strong>{{ session('status') }}</strong></p>
     @endif
 
-    <h2>Certificate baaqi hai (passed out, certificate nahi bana)</h2>
+    <h2>سرٽيفڪيٽ باقي آهي (passed out، سرٽيفڪيٽ نه ٺهيو)</h2>
     @if ($eligible->isEmpty())
         <p class="sd">ڪو اسٽوڊنٽ نه مليو.</p>
     @else

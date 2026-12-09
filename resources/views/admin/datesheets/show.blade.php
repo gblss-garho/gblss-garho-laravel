@@ -5,15 +5,15 @@
 @section('content')
     <h1>{{ $sheet->title }}</h1>
     <p><a href="{{ route('admin.datesheets.index', [], false) }}">&larr; Saari date sheets</a>
-        @if ($sheet->published) &middot; <a href="{{ route('public.datesheet', [], false) }}">Public page dekhein</a>@endif</p>
+        @if ($sheet->published) &middot; <a href="{{ route('public.datesheet', [], false) }}">Public پيج ڏسو</a>@endif</p>
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
 
     <div class="{{ $sheet->published ? 'ok' : 'err' }}">
         @if ($sheet->published)
-            ✅ Ye date sheet <b>public hai</b>: website, parents ke page aur teachers ke dashboard par dikh rahi hai.
+            ✅ هي ڊيٽ شيٽ <b>public آهي</b>: ويب سائيٽ، والدين جي پيج ۽ استادن جي ڊيش بورڊ تي ڏسجي پئي.
         @else
-            ⚠️ Ye date sheet <b>chhupi hui hai</b>. Teachers, parents aur public ko nahi dikh rahi.
+            ⚠️ هي ڊيٽ شيٽ <b>لڪل آهي</b>. استادن، والدين ۽ عام ماڻهن کي نٿي ڏسجي.
         @endif
         <form method="POST" action="{{ route('admin.datesheets.publish', $sheet->id, false) }}" style="margin-top:8px">
             @csrf @method('PUT')
@@ -35,15 +35,15 @@
     </div>
 
     <div class="lk-card">
-        <h3>Paper shamil karein</h3>
+        <h3>پيپر شامل ڪريو</h3>
         <form method="POST" action="{{ route('admin.datesheets.entry.add', $sheet->id, false) }}">
             @csrf
             <label for="class_name">CLASS</label>
             <select id="class_name" name="class_name" required>
-                <option value="all">Sab classes (VI, VII, VIII)</option>
+                <option value="all">سڀ ڪلاس (VI, VII, VIII)</option>
                 @foreach ($classes as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach
             </select>
-            <label for="paper_date">TAREEKH</label>
+            <label for="paper_date">تاريخ</label>
             <input id="paper_date" type="date" name="paper_date" required value="{{ old('paper_date') }}">
             <label for="subject">MAZMOON</label>
             <input id="subject" name="subject" list="subj" maxlength="60" required value="{{ old('subject') }}">
@@ -52,17 +52,17 @@
             <input id="time_text" name="time_text" maxlength="30" value="{{ old('time_text') }}">
             <label for="note">NOTE (optional)</label>
             <input id="note" name="note" maxlength="120" value="{{ old('note') }}">
-            <div class="btn-row"><button type="submit">Shamil karein</button></div>
+            <div class="btn-row"><button type="submit">شامل ڪريو</button></div>
         </form>
     </div>
 
     <div class="lk-card">
-        <div class="lk-title">Time table ka nazara (jaisa website par dikhega)</div>
+        <div class="lk-title">ٽائيم ٽيبل جو نظارو (جهڙو ويب سائيٽ تي ڏسبو)</div>
         @include('pages._datesheet-grid', ['sheet' => $sheet, 'classes' => $classes, 'class' => null, 'today' => now('Asia/Karachi')->toDateString()])
     </div>
 
     <details style="margin-top:12px">
-    <summary style="cursor:pointer"><b>Class ke hisab se papers (hatane ke liye)</b></summary>
+    <summary style="cursor:pointer"><b>ڪلاس مطابق پيپر (هٽائڻ لاءِ)</b></summary>
     @foreach ($classes as $c)
         <h3>Class {{ $c }}</h3>
         <div style="overflow-x:auto">
@@ -79,15 +79,15 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6">Abhi koi paper nahi.</td></tr>
+                <tr><td colspan="6">اڃا ڪو پيپر ناهي.</td></tr>
             @endforelse
         </table>
         </div>
     @endforeach
     </details>
 
-    <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('Poori date sheet hamesha ke liye delete hogi. Pakka?')" style="margin-top:16px">
+    <form method="POST" action="{{ route('admin.datesheets.destroy', $sheet->id, false) }}" onsubmit="return confirm('پوري ڊيٽ شيٽ هميشه لاءِ ڊليٽ ٿيندي. پڪ؟')" style="margin-top:16px">
         @csrf @method('DELETE')
-        <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">Date sheet delete karein</button>
+        <button type="submit" class="ghost" style="color:#8B2E2E;border-color:#8B2E2E">ڊيٽ شيٽ ڊليٽ ڪريو</button>
     </form>
 @endsection

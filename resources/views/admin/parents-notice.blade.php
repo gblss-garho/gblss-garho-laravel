@@ -2,34 +2,34 @@
 
 @section('content')
     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
-    <div class="page-title" data-n="02"><h1>Parents ko Notice</h1></div>
+    <div class="page-title" data-n="02"><h1>والدين کي نوٽيس</h1></div>
 
     <form method="GET" style="margin:8px 0">
         <select name="class" onchange="this.form.submit()">
-            <option value="">Sab classes</option>
+            <option value="">سڀ ڪلاس</option>
             @foreach ($classes as $c)<option value="{{ $c }}" @selected($selected === $c)>Class {{ $c }}</option>@endforeach
         </select>
     </form>
 
-    <p><b>Paigham</b> (yahin badal saktay hain):</p>
+    <p><b>پيغام</b> (هتي ئي بدلائي سگهو ٿا):</p>
     <textarea id="msg" dir="auto" rows="6" style="width:100%;font-size:17px;line-height:1.7">{{ $message }}</textarea>
-    <p><label><input type="checkbox" id="withname" checked> Har message mein student ka naam, GR number aur class shamil karen</label><br>
-        <small id="bulknote">Is surat mein har number ko alag message jata hai, is liye "ek sath" SMS buttons band rehte hain. Ek sath bhejna ho to ye nishan hata den.</small></p>
+    <p><label><input type="checkbox" id="withname" checked> هر پيغام ۾ شاگرد جو نالو، GR نمبر ۽ ڪلاس شامل ڪريو</label><br>
+        <small id="bulknote">هن صورت ۾ هر نمبر کي الڳ پيغام وڃي ٿو، تنهن ڪري "هڪ ئي وقت" وارا SMS بٽڻ بند رهن ٿا. هڪ ئي وقت موڪلڻو هجي ته هي نشان هٽائي ڇڏيو.</small></p>
     <p>
-        <button type="button" id="copy">Paigham copy karen</button>
-        <small>Har number ke saamne wala button dabayen: WhatsApp (ya SMS) khulega aur paigham likha hua hoga, bas "Send" dabana hai. Bhejne ke baad number par &#10003; lag jata hai.</small>
+        <button type="button" id="copy">پيغام ڪاپي ڪريو</button>
+        <small>هر نمبر جي اڳيان وارو بٽڻ دٻايو: WhatsApp (يا SMS) کلندو ۽ پيغام لکيل هوندو، رڳو "Send" دٻائڻو آهي. موڪلڻ کان پوءِ نمبر تي &#10003; لڳي وڃي ٿو.</small>
     </p>
 
-    <p><b>{{ count($rows) }}</b> numbers par bhejna hai
-        ({{ $total }} active students; {{ $noNumber }} ka number nahi hai{{ count($bad) ? ', '.count($bad).' ka number theek nahi' : '' }}).
-        <button type="button" id="reset" class="ghost">&#10003; nishan saaf karen</button></p>
+    <p><b>{{ count($rows) }}</b> نمبرن تي موڪلڻو آهي
+        ({{ $total }} active شاگرد؛ {{ $noNumber }} جو نمبر ناهي{{ count($bad) ? ', '.count($bad).' جو نمبر ٺيڪ ناهي' : '' }}).
+        <button type="button" id="reset" class="ghost">&#10003; نشان صاف ڪريو</button></p>
 
     <div style="margin:10px 0;padding:10px;border:1px solid #ccc;border-radius:8px">
-        <p style="margin:0 0 6px"><b>Ek sath sab ko bhejen</b></p>
-        <p style="margin:0 0 6px"><small>SMS: neeche har button 20 numbers ko ek hi message bhejta hai (Android par group message ban sakta hai, jis mein sab numbers aapas mein dikhte hain).</small></p>
+        <p style="margin:0 0 6px"><b>هڪ ئي وقت سڀني کي موڪليو</b></p>
+        <p style="margin:0 0 6px"><small>SMS: هيٺ هر بٽڻ 20 نمبرن کي هڪ ئي پيغام موڪلي ٿو (Android تي group message ٿي سگهي ٿو، جنهن ۾ سڀ نمبر هڪ ٻئي کي ڏسجن ٿا).</small></p>
         <div id="bulk" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-        <p style="margin:8px 0 4px"><small>WhatsApp ek sath nahi bhej sakta (Meta ki approval chahiye). Iske liye: contacts file phone mein import karen, phir WhatsApp mein <b>New broadcast</b> bana kar un sab ko select karen, aur message ek bar bhej den.</small></p>
-        <button type="button" id="vcf">Contacts file (.vcf) download karen</button>
+        <p style="margin:8px 0 4px"><small>WhatsApp هڪ ئي وقت نٿو موڪلي سگهي (Meta جي منظوري گهرجي). ان لاءِ: contacts فائل فون ۾ import ڪريو، پوءِ WhatsApp ۾ <b>New broadcast</b> ٺاهي انهن سڀني کي چونڊيو، ۽ پيغام هڪ ڀيرو موڪليو.</small></p>
+        <button type="button" id="vcf">Contacts فائل (.vcf) download ڪريو</button>
     </div>
 
     <table class="data" style="width:100%">
@@ -50,7 +50,7 @@
     </table>
 
     @if (count($bad))
-        <p><b>Number theek nahi (mobile format nahi):</b></p>
+        <p><b>نمبر ٺيڪ ناهي (موبائل فارميٽ ناهي):</b></p>
         <ul>@foreach ($bad as $s)<li>{{ $s->name }} ({{ $s->class }}): {{ $s->guardian_phone }}</li>@endforeach</ul>
     @endif
 

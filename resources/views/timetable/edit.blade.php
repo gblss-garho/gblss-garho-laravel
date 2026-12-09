@@ -7,7 +7,7 @@
     <div class="tt">
         <p style="margin:0"><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
         <h1 style="margin:4px 0 2px">Timetable &middot; Class {{ $class }}</h1>
-        <p class="tt-note">Somwar se Jumma, 7 periods. Hafta aur Itwar chhutti.</p>
+        <p class="tt-note">سومر کان جمعو، 7 پيريڊ. ڇنڇر ۽ آچر موڪل.</p>
 
         @if (session('ok'))<div class="tt-ok">{{ session('ok') }}</div>@endif
         @if ($errors->any())<div class="tt-err">{{ $errors->first() }}</div>@endif
@@ -22,14 +22,14 @@
         </form>
 
         @if ($assign->isEmpty())
-            <div class="tt-err">Pehle is class ke subjects aur teachers <a href="{{ route('admin.teaching.index', ['class' => $class], false) }}">Teaching Assignment</a> mein daalein.</div>
+            <div class="tt-err">پهريان هن ڪلاس جا مضمون ۽ استاد <a href="{{ route('admin.teaching.index', ['class' => $class], false) }}">Teaching Assignment</a> ۾ وجهو.</div>
         @else
             <form method="POST" action="{{ route('admin.timetable.save', [], false) }}">
                 @csrf
                 <input type="hidden" name="class_name" value="{{ $class }}">
                 <div class="tt-scroll"><table class="tt-t tt-edit">
                     <thead><tr>
-                        <th class="tt-p">Period<small>waqt (sab classes ke liye)</small></th>
+                        <th class="tt-p">Period<small>وقت (سڀني ڪلاسن لاءِ)</small></th>
                         @foreach (\App\Services\TimetableService::DAYS as $name)<th>{{ $name }}</th>@endforeach
                     </tr></thead>
                     <tbody>
@@ -58,10 +58,10 @@
                     </tbody>
                 </table></div>
                 <div class="tt-actions">
-                    <button class="tt-btn" type="submit">Timetable save karein</button>
+                    <button class="tt-btn" type="submit">ٽائيم ٽيبل محفوظ ڪريو</button>
                     <a class="tt-btn alt" href="{{ route('public.timetable', ['class' => $class], false) }}" target="_blank">Dekhein / Print</a>
                 </div>
-                <p class="tt-note">Agar koi teacher usi waqt kisi aur class mein hai to save nahi hoga aur wajah dikhai jayegi.</p>
+                <p class="tt-note">جيڪڏهن ڪو استاد ساڳئي وقت ڪنهن ٻئي ڪلاس ۾ آهي ته محفوظ نه ٿيندو ۽ سبب ڏيکاريو ويندو.</p>
             </form>
         @endif
     </div>

@@ -11,7 +11,7 @@
     @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
     <div class="lk-card">
-        <p>Apna login email likhein. Us par <b>6 ankon ka code</b> bheja jayega, jo 15 minute tak chalega.</p>
+        <p>پنهنجي لاگ اِن اي ميل لکو. ان تي <b>6 انگن وارو ڪوڊ</b> موڪليو ويندو، جيڪو 15 منٽ هلندو.</p>
         <form method="POST" action="{{ route('password.forgot.send', [], false) }}">
             @csrf
             <label for="email">Email</label>

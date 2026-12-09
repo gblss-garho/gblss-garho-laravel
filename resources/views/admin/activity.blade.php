@@ -5,20 +5,20 @@
 @section('content')
     <h1>Activity Log</h1>
     <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
-    <p style="font-size:13px;color:#555">Admin ne kya badla, kab aur kahan se. Sirf field ke naam likhe jate hain, qeemat (marks, password wagaira) kabhi nahi. 180 din baad purane record khud hat jate hain.</p>
+    <p style="font-size:13px;color:#555">ايڊمن ڇا بدلايو، ڪڏهن ۽ ڪٿان. رڳو فيلڊ جا نالا لکيا وڃن ٿا، قيمت (مارڪس، پاسورڊ وغيره) ڪڏهن به نه. 180 ڏينهن کان پوءِ پراڻا رڪارڊ پاڻ هٽجي وڃن ٿا.</p>
 
     <form method="GET" action="{{ route('admin.activity.index', [], false) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px">
         <label>Pichle din <input type="number" name="days" value="{{ $days }}" min="1" max="365" style="width:80px"></label>
         <label>Qisam
             <select name="type">
-                <option value="">Sab</option>
+                <option value="">سڀ</option>
                 <option value="changes" @selected($type === 'changes')>Tabdeeliyan</option>
                 <option value="logins" @selected($type === 'logins')>Login / Logout</option>
                 <option value="passwords" @selected($type === 'passwords')>Password</option>
             </select>
         </label>
         <label>Talash <input type="text" name="q" value="{{ $q }}" placeholder="naam, route, IP"></label>
-        <button type="submit">Dekhein</button>
+        <button type="submit">ڏسو</button>
     </form>
 
     <div style="overflow-x:auto">
@@ -42,7 +42,7 @@
                 <td style="font-size:12px">{{ $l->ip }}</td>
             </tr>
         @empty
-            <tr><td colspan="5">Koi record nahi.</td></tr>
+            <tr><td colspan="5">ڪو رڪارڊ ناهي.</td></tr>
         @endforelse
     </table>
     </div>

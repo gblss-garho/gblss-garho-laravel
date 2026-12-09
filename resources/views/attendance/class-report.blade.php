@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="{{ asset('css/class-report.css') }}">
     @php
         $sum = $data['summary'] ?? null;
-        $lv = ['regular' => 'Regular', 'average' => 'Average', 'irregular' => 'Irregular', 'none' => 'Record nahi'];
+        $lv = ['regular' => 'Regular', 'average' => 'Average', 'irregular' => 'Irregular', 'none' => 'رڪارڊ ناهي'];
         $lvSd = ['regular' => 'باقاعده', 'average' => 'اوسط', 'irregular' => 'بي قاعدو', 'none' => ''];
         $nav = fn ($v) => $mode === 'week' ? ['week' => $v] : ['month' => $v];
         $keep = ['class' => $class, 'mode' => $mode, 'q' => $q];
@@ -14,13 +14,13 @@
 
     <div class="cr">
         <p style="margin:0"><a href="{{ $back }}">&larr; Dashboard</a></p>
-        <h1 style="margin:4px 0 2px">Students ka Attendance Record</h1>
+        <h1 style="margin:4px 0 2px">شاگردن جو حاضري رڪارڊ</h1>
         <p class="sd sd-note" style="margin:0">شاگردن جي حاضري: هفتيوار ۽ مهيناوار رڪارڊ.</p>
 
         @if (! $isAdmin && ! $teacher)
             <p class="cr-err">توهان جو لاگ ان ڪنهن ٽيچر رڪارڊ سان لنڪ ٿيل ناهي. ايڊمن کان پنهنجو AUTH EMAIL فيلڊ سيٽ ڪرايو.</p>
         @elseif (count($classes) === 0)
-            <p class="cr-err">Koi class assign nahi hai.</p>
+            <p class="cr-err">ڪو ڪلاس مقرر ناهي.</p>
         @else
             <form method="GET" action="{{ $base }}" class="cr-form">
                 <div class="cr-seg">
@@ -35,17 +35,17 @@
                 @if ($mode === 'month')
                     <label>Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
                 @else
-                    <label>Hafta (koi bhi din) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
+                    <label>هفتو (ڪو به ڏينهن) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
                 @endif
                 <label class="cr-wide">Search (naam, father ya GR)
                     <input type="search" name="q" value="{{ $q }}" placeholder="e.g. Ali ya 125">
                 </label>
-                <label>Kisi din ka haal
+                <label>ڪنهن ڏينهن جو حال
                     <input type="date" name="date" value="{{ $dayDate }}" min="{{ $from->toDateString() }}" max="{{ $to->toDateString() }}">
                 </label>
                 <label>Status
                     <select name="st">
-                        <option value="all" @selected($dayStatus === 'all')>Sab</option>
+                        <option value="all" @selected($dayStatus === 'all')>سڀ</option>
                         <option value="present" @selected($dayStatus === 'present')>Present</option>
                         <option value="absent" @selected($dayStatus === 'absent')>Absent</option>
                         <option value="leave" @selected($dayStatus === 'leave')>Leave</option>
@@ -55,7 +55,7 @@
             </form>
 
             @if (! $data)
-                <p class="cr-err">Is class ka record dekhne ki ijazat nahi.</p>
+                <p class="cr-err">هن ڪلاس جو رڪارڊ ڏسڻ جي اجازت ناهي.</p>
             @else
                 <section class="cr-hero">
                     <div class="cr-ajrak"></div>
@@ -80,7 +80,7 @@
                 </section>
 
                 @if ($sum['class_days'] === 0)
-                    <p class="cr-note">Is {{ $mode === 'week' ? 'hafte' : 'mahine' }} mein is class ki attendance abhi nahi lagi.</p>
+                    <p class="cr-note">Is {{ $mode === 'week' ? 'هفتي' : 'مهيني' }} ۾ هن ڪلاس جي حاضري اڃا نه لڳي آهي.</p>
                 @endif
 
                 @if ($dayDate)
@@ -89,8 +89,8 @@
                 @endif
 
                 <div class="cr-legend">
-                    <span><i class="p"></i>Present</span><span><i class="a"></i>Absent</span><span><i class="l"></i>Leave</span><span><i class="n"></i>Attendance nahi lagi</span>
-                    <small>Regular &ge; {{ \App\Services\ClassAttendanceReport::REGULAR_AT }}% &middot; Average &ge; {{ \App\Services\ClassAttendanceReport::AVERAGE_AT }}% &middot; us se kam Irregular</small>
+                    <span><i class="p"></i>Present</span><span><i class="a"></i>Absent</span><span><i class="l"></i>Leave</span><span><i class="n"></i>حاضري نه لڳي</span>
+                    <small>Regular &ge; {{ \App\Services\ClassAttendanceReport::REGULAR_AT }}% &middot; Average &ge; {{ \App\Services\ClassAttendanceReport::AVERAGE_AT }}% &middot; ان کان گهٽ Irregular</small>
                 </div>
 
                 @forelse ($data['students'] as $r)
@@ -110,7 +110,7 @@
                         </div>
                         <div class="cr-meter"><span style="width:{{ $r['pct'] ?? 0 }}%"></span></div>
                         <div class="cr-nums">
-                            <span><b>{{ $r['pct'] !== null ? $r['pct'].'%' : '—' }}</b> hazri</span>
+                            <span><b>{{ $r['pct'] !== null ? $r['pct'].'%' : '—' }}</b> حاضري</span>
                             <span class="p">P {{ $r['p'] }}</span><span class="a">A {{ $r['a'] }}</span><span class="l">L {{ $r['l'] }}</span>
                         </div>
                         @if (count($data['days']))
@@ -126,7 +126,7 @@
                         @endif
                     </article>
                 @empty
-                    <p class="cr-note">Koi student nahi mila.</p>
+                    <p class="cr-note">ڪو شاگرد نه مليو.</p>
                 @endforelse
             @endif
         @endif

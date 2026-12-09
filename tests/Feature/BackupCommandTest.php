@@ -77,7 +77,7 @@ class BackupCommandTest extends TestCase
             $this->get('/admin/backups')->assertRedirect('/login');
             $this->actingAs($teacher)->get('/admin/backups')->assertForbidden();
             $this->actingAs($admin)->get('/admin/backups')->assertOk()
-                ->assertSee('db-2099-03-01_0000.sql.gz')->assertSee('2 tables')->assertSee('Restore kaise karein');
+                ->assertSee('db-2099-03-01_0000.sql.gz')->assertSee('2 tables')->assertSee('Restore ڪيئن ڪجي');
             $this->actingAs($admin)->get('/admin/backups/db-2099-03-01_0000.sql.gz')->assertOk();
             $this->actingAs($admin)->get('/admin/backups/db-2099-03-01_9999.sql.gz')->assertNotFound();
             $this->actingAs($admin)->get('/admin/backups/..%2F.env')->assertNotFound();

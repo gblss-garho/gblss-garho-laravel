@@ -35,13 +35,13 @@
         <div class="pane-b">
             <div class="tiles">
                 <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
-<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>Apne subject ke marks likhen</span></a>
+<a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
 <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
-<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (face se)</span></a>
-                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Chehra Enroll Karen</b><span>Apna chehra register karein</span></a>
-                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>Mera Timetable</b><span>Hafte ke periods</span></a>
-                <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave hath se</span></a>
-                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>Students ki attendance</span></a>
+<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
+                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
+                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>منهنجو ٽائيم ٽيبل</b><span>هفتي جا پيريڊ</span></a>
+                <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
+                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>شاگردن جي حاضري</span></a>
             </div>
         </div>
     </div>
@@ -49,11 +49,11 @@
         <div class="pane-h"><span class="ico">📋</span><div><b>Class Work</b><small>Absentees &middot; homework &middot; leave</small></div></div>
         <div class="pane-b">
             <div class="tiles">
-                <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>Kitab issue, wapsi, register</span></a>
-                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>Students ka Record</b><span>Weekly / monthly, status, search</span></a>
-                <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>Ghair haazir students (WhatsApp)</span></a>
+                <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتاب جاري، واپسي، رجسٽر</span></a>
+                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>شاگردن جو رڪارڊ</b><span>هفتيوار / مهينيوار، اسٽيٽس، سرچ</span></a>
+                <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>غير حاضر شاگرد (WhatsApp)</span></a>
                 <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>Daily diary / homework</span></a>
-                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>Chhutti ki darkhwast</b><span>Apni chhutti ke liye arzi</span></a>
+                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>موڪل جي درخواست</b><span>پنهنجي موڪل لاءِ درخواست</span></a>
             </div>
         </div>
     </div>

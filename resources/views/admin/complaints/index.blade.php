@@ -3,7 +3,7 @@
 @section('title', 'Complaints & Suggestions')
 
 @section('content')
-    <h1>Shikayat / Mashwara</h1>
+    <h1>شڪايت / صلاح</h1>
     <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
 
@@ -11,8 +11,8 @@
         @foreach (\App\Models\Complaint::STATUSES as $k => $label)
             <a href="{{ route('admin.complaints.index', ['status' => $k], false) }}" style="margin-right:10px;{{ $status === $k ? 'font-weight:bold' : '' }}">{{ $label }} ({{ $counts[$k] ?? 0 }})</a>
         @endforeach
-        <a href="{{ route('admin.complaints.index', [], false) }}">Sab</a> &middot;
-        <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">Sirf shikayat</a> &middot;
+        <a href="{{ route('admin.complaints.index', [], false) }}">سڀ</a> &middot;
+        <a href="{{ route('admin.complaints.index', ['kind' => 'complaint'], false) }}">رڳو شڪايت</a> &middot;
         <a href="{{ route('admin.complaints.index', ['kind' => 'suggestion'], false) }}">Sirf mashwara</a>
     </p>
 
@@ -29,7 +29,7 @@
                 <td style="white-space:nowrap">{{ $c->created_at->timezone('Asia/Karachi')->format('d M H:i') }}</td>
             </tr>
         @empty
-            <tr><td colspan="6">Abhi koi nahi.</td></tr>
+            <tr><td colspan="6">اڃا ڪا ناهي.</td></tr>
         @endforelse
     </table>
     </div>

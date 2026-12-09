@@ -10,10 +10,10 @@
         <p><strong>{{ session('status') }}</strong></p>
     @endif
 
-    <p>In batch mein {{ $flagged->count() }} student(s) flag hue hain (missing result ya criteria pura nahi hua). Neeche dekh kar manually result/class theek karen, phir zaroorat ho to individually undo karen.</p>
+    <p>In batch mein {{ $flagged->count() }} شاگرد flag ٿيا آهن (نتيجو غائب يا معيار پورو نه ٿيو). هيٺ ڏسي هٿ سان نتيجو/ڪلاس درست ڪريو، پوءِ ضرورت هجي ته انفرادي undo ڪريو.</p>
 
     @if ($flagged->isEmpty())
-        <p>Is batch mein koi flagged student baaqi nahi (sab already resolved ya undone).</p>
+        <p>هن batch ۾ ڪو flagged شاگرد باقي ناهي (سڀ اڳ ۾ حل يا undone).</p>
     @else
         <table border="1" cellpadding="6">
             <tr>
@@ -32,11 +32,11 @@
                     <td>{{ $student->class ?? '-' }}</td>
                     <td>
                         @if ($log->outcome === 'skipped_missing_result')
-                            Result entered nahi hua
+                            نتيجو داخل نه ٿيو
                         @elseif ($log->outcome === 'skipped_did_not_meet_criteria')
-                            Pass criteria pura nahi hua
+                            Pass جو معيار پورو نه ٿيو
                         @elseif ($log->outcome === 'skipped_unknown_class')
-                            Class value samajh nahi aayi ({{ $log->previous_class }})
+                            ڪلاس جي ويليو سمجهه ۾ نه آئي ({{ $log->previous_class }})
                         @else
                             {{ $log->outcome }}
                         @endif
@@ -45,7 +45,7 @@
                     <td>
                         <form method="POST" action="{{ route('admin.promotions.undoStudent', [$batch, $log->student_id]) }}" style="display:inline">
                             @csrf
-                            <button type="submit">Is student ka log clear karen</button>
+                            <button type="submit">هن شاگرد جو لاگ صاف ڪريو</button>
                         </form>
                     </td>
                 </tr>

@@ -20,7 +20,7 @@
         @foreach ($errors->all() as $e)<div class="bb-er bb-noprint">{{ $e }}</div>@endforeach
 
         @if (count($classes) === 0)
-            <div class="bb-er">Koi class assign nahi hai.</div>
+            <div class="bb-er">ڪو ڪلاس مقرر ناهي.</div>
         @else
             <div class="bb-top bb-noprint">
                 <div class="bb-seg">
@@ -53,7 +53,7 @@
                 <div class="bb-panel bb-noprint" id="bbPanel" hidden>
                     <div class="bb-ph"><b>Issue / Update Record</b><button type="button" class="bb-x" id="bbClose">&times; Close</button></div>
                     @if ($classCatalog->isEmpty())
-                        <p class="bb-muted">Is class ke liye catalog mein koi kitaab nahi.@if ($isAdmin) &ldquo;Book Catalog&rdquo; mein add karein.@else Admin se catalog mein add karwayein.@endif</p>
+                        <p class="bb-muted">هن ڪلاس لاءِ catalog ۾ ڪو ڪتاب ناهي.@if ($isAdmin) &ldquo;Book Catalog&rdquo; ۾ شامل ڪريو.@else ايڊمن کان catalog ۾ شامل ڪرايو.@endif</p>
                     @else
                     <form method="POST" action="{{ route($prefix.'.bookbank.matrix', [], false) }}" id="bbForm">
                         @csrf
@@ -67,7 +67,7 @@
                             @foreach ($subjects as $sub)
                                 @php $has = in_array(mb_strtolower($sub), $catalogSubjects, true); @endphp
                                 <div class="bb-sr @if(! $has) off @endif">
-                                    <span>{{ $sub }}@if (! $has) <small>(catalog mein nahi)</small>@endif</span>
+                                    <span>{{ $sub }}@if (! $has) <small>(catalog ۾ ناهي)</small>@endif</span>
                                     <label><input type="checkbox" name="dist[]" value="{{ $sub }}" data-d="{{ $sub }}" @disabled(! $has)><i></i></label>
                                     <label><input type="checkbox" name="coll[]" value="{{ $sub }}" data-c="{{ $sub }}" @disabled(! $has)><i></i></label>
                                 </div>
@@ -140,7 +140,7 @@
                         <input type="number" name="available_qty" placeholder="Total quantity" min="0" required style="flex:0 0 130px">
                         <button type="submit">Save Catalog Entry</button>
                     </form>
-                    <p class="bb-muted">&ldquo;Total quantity&rdquo; = abhi school ke paas maujood copies. Issued khud update hoti hai.</p>
+                    <p class="bb-muted">&ldquo;Total quantity&rdquo; = هاڻي اسڪول وٽ موجود ڪاپيون. Issued پاڻ اپڊيٽ ٿئي ٿو.</p>
                 </div>
                 <script>document.getElementById('bbOpenCat').onclick=function(){var p=document.getElementById('bbCat');p.hidden=!p.hidden;};</script>
                 @endif
@@ -180,7 +180,7 @@
                                     </td>
                                     @if ($isAdmin)
                                         <td class="bb-noprint">
-                                            <form method="POST" action="{{ route('admin.bookbank.catalog.delete', $b->id, false) }}" onsubmit="return confirm('Hata dein?')">
+                                            <form method="POST" action="{{ route('admin.bookbank.catalog.delete', $b->id, false) }}" onsubmit="return confirm('هٽائڻو آهي؟')">
                                                 @csrf @method('DELETE') <input type="hidden" name="class" value="{{ $class }}">
                                                 <button type="submit" class="bb-btn red">Delete</button>
                                             </form>
@@ -188,7 +188,7 @@
                                     @endif
                                 </tr>
                             @endforeach
-                            @if ($classCatalog->isEmpty())<tr><td colspan="7">Is class ke liye catalog khali hai.</td></tr>@endif
+                            @if ($classCatalog->isEmpty())<tr><td colspan="7">هن ڪلاس لاءِ catalog خالي آهي.</td></tr>@endif
                         </table>
                     </div>
                 </div>

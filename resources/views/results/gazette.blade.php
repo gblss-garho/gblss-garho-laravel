@@ -49,13 +49,13 @@
         </form>
         @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
         @if (empty($sheet['columns']))
-            <div class="pend">Abhi koi marks entry nahi hui. Teachers apne subjects ke marks "Marks Entry" se enter karen, phir ye sheet khud ban jayegi.</div>
+            <div class="pend">اڃا ڪا مارڪس انٽري نه ٿي آهي. استاد پنهنجي مضمونن جا مارڪس "Marks Entry" مان داخل ڪن، پوءِ هي شيٽ پاڻ ٺهندي.</div>
         @elseif ($notDone->isNotEmpty())
-            <div class="pend"><b>Marks poore nahi hain</b> (jin ke marks nahi hain unko sheet mein "A" likha jata hai):
+            <div class="pend"><b>مارڪس پورا ناهن</b> (جن جا مارڪس ناهن تن کي شيٽ ۾ "A" لکيو وڃي ٿو):
                 @foreach ($notDone as $p) {{ $p['label'] }} {{ $p['done'] }}/{{ $p['of'] }}{{ $loop->last ? '' : ' · ' }} @endforeach
             </div>
         @else
-            <div class="pend ok">Sab subjects ke marks poore hain ({{ count($sheet['columns']) }} subjects).</div>
+            <div class="pend ok">سڀ مضمونن جا مارڪس پورا آهن ({{ count($sheet['columns']) }} subjects).</div>
         @endif
     </div>
 

@@ -94,11 +94,11 @@ class DateSheetVisibilityTest extends TestCase
 
         $this->actingAs($a)->put("/admin/date-sheets/{$s->id}/publish", ['publish' => 0])->assertRedirect("/admin/date-sheets/{$s->id}");
         $this->assertFalse($s->fresh()->published);
-        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('chhupi hui hai')->assertSee('Abhi public karein');
+        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('لڪل آهي')->assertSee('Abhi public karein');
 
         $this->actingAs($a)->put("/admin/date-sheets/{$s->id}/publish", ['publish' => 1]);
         $this->assertTrue($s->fresh()->published);
-        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('public hai');
+        $this->actingAs($a)->get("/admin/date-sheets/{$s->id}")->assertSee('public آهي');
     }
 
     public function test_publish_is_admin_only(): void

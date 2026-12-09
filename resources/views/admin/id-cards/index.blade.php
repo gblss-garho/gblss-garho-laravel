@@ -12,7 +12,7 @@
     </form>
 
     @if ($classes->isNotEmpty())
-        <p style="margin-top:12px"><b>Poori class ke ID cards ek sath (Print All):</b><br>
+        <p style="margin-top:12px"><b>پوري ڪلاس جا ID ڪارڊ هڪ ئي وقت (Print All):</b><br>
             @foreach ($classes as $c)
                 <a class="btn ghost" href="{{ route('admin.id-cards.class-pdf', ['class' => $c], false) }}">Class {{ $c }}</a>
             @endforeach
@@ -35,7 +35,7 @@
             @endforeach
         </table>
         @if ($students->count() === 50)
-            <p>Sirf pehle 50 dikhaye gaye — talaash se chhota karen.</p>
+            <p>رڳو پهريان 50 ڏيکاريا ويا — ڳولا سان ننڍو ڪريو.</p>
         @endif
     @endif
 @endsection

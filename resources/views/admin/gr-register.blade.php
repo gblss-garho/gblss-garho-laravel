@@ -7,7 +7,7 @@
     <div class="page-title" data-n="03"><h1>General Register (GR)</h1></div>
     <p class="sd sd-note">جنرل رجسٽر: GR نمبر 1 کان وٺي تازو داخلا تائين سمورا شاگرد.</p>
 
-    <p><a class="btn" href="{{ route('admin.students.create', ['gr' => $last + 1], false) }}">+ Naya Dakhla (New Entry) &mdash; GR {{ $last + 1 }}</a>
+    <p><a class="btn" href="{{ route('admin.students.create', ['gr' => $last + 1], false) }}">+ نئون داخلو (New Entry) &mdash; GR {{ $last + 1 }}</a>
         <form method="POST" action="{{ route('admin.gr-register.sync') }}" style="display:inline" onsubmit="return confirm('Jo students register mein nahi hain unki entries add ho jayengi. Theek hai?')">@csrf <button type="submit">↻ Sync GR Register</button></form></p>
 
     <div class="fb-sum" style="flex-wrap:wrap">
@@ -18,25 +18,25 @@
     </div>
 
     @if ($empty)
-        <div class="card">Purana register abhi import nahi hua, is liye sirf maujooda students dikh rahe hain. Neeche diye gaye CSV import se bharein.</div>
+        <div class="card">پراڻو رجسٽر اڃا import نه ٿيو آهي، تنهن ڪري رڳو موجوده شاگرد ڏسجن ٿا. هيٺ ڏنل CSV import سان ڀريو.</div>
     @endif
 
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
     <details class="card" @if ($empty) open @endif>
-        <summary><b>Purana register CSV se import karein</b></summary>
+        <summary><b>پراڻو رجسٽر CSV مان import ڪريو</b></summary>
         <form method="POST" action="{{ route('admin.gr-register.import', [], false) }}" enctype="multipart/form-data" style="margin-top:10px">
             @csrf
             <input type="file" name="csv" accept=".csv,text/csv" required>
             <button type="submit">Import</button>
-            <p style="color:#6b6b5c;font-size:13px;margin:6px 0 0">CSV dobara import karna mehfooz hai: maujooda GR number update hote hain, kuch delete nahi hota.</p>
+            <p style="color:#6b6b5c;font-size:13px;margin:6px 0 0">CSV ٻيهر import ڪرڻ محفوظ آهي: موجوده GR نمبر اپڊيٽ ٿين ٿا، ڪجهه ڊليٽ نٿو ٿئي.</p>
         </form>
     </details>
 
     <form method="GET" action="{{ route('admin.gr-register', [], false) }}">
         <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
         <select name="f">
-            <option value="all" @selected($f === 'all')>Sab (1 &ndash; {{ $last }})</option>
+            <option value="all" @selected($f === 'all')>سڀ (1 &ndash; {{ $last }})</option>
             <option value="active" @selected($f === 'active')>Active</option>
             <option value="left" @selected($f === 'left')>Left / Passed out</option>
         </select>
@@ -68,7 +68,7 @@
                 <td><a href="{{ route('admin.gr-register.edit', $r->reg, false) }}">Edit</a></td>
             </tr>
         @empty
-            <tr><td colspan="9">Koi record nahi mila.</td></tr>
+            <tr><td colspan="9">ڪو رڪارڊ نه مليو.</td></tr>
         @endforelse
     </table></div>
 

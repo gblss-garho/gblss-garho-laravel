@@ -35,7 +35,7 @@
     <div class="dl">
         <section class="dl-hero"><i></i><div>
             <b>Downloads</b>
-            <span>Print aur download ke liye sab kuch ek jagah.</span>
+            <span>Print ۽ download لاءِ سڀ ڪجهه هڪ هنڌ.</span>
             <p class="sd" style="margin:6px 0 0">ڊائون لوڊ: پرنٽ ۽ ڊائون لوڊ لاءِ سڀ ڪجهه هڪ هنڌ.</p>
         </div></section>
 
@@ -45,14 +45,14 @@
         @if ($staff)
             <h2>Records print / download</h2>
             <div class="dl-grid">
-                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.bookbank.index' : 'teacher.bookbank.index') }}"><span class="ic">📖</span><b>Book Bank register</b><small>Class chun kar Print Register dabayein</small></a>
-                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.class-attendance' : 'teacher.class-attendance') }}"><span class="ic">📊</span><b>Students attendance record</b><small>Weekly / monthly (print kar sakte hain)</small></a>
+                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.bookbank.index' : 'teacher.bookbank.index') }}"><span class="ic">📖</span><b>Book Bank register</b><small>ڪلاس چونڊي Print Register دٻايو</small></a>
+                <a class="dl-tile" href="{{ $r($isAdmin ? 'admin.class-attendance' : 'teacher.class-attendance') }}"><span class="ic">📊</span><b>Students attendance record</b><small>هفتيوار / مهينيوار (print ڪري سگهو ٿا)</small></a>
                 @if ($isAdmin)
                     <a class="dl-tile" href="{{ $r('admin.results.index') }}"><span class="ic">🏆</span><b>Results</b><small>Class-wise results</small></a>
-                    <a class="dl-tile" href="{{ $r('admin.results.history') }}"><span class="ic">📊</span><b>Results history</b><small>Purane exams ke results</small></a>
-                    <a class="dl-tile" href="{{ $r('admin.gr-register') }}"><span class="ic">📒</span><b>GR Register</b><small>Print button se register print/PDF</small></a>
-                    <a class="dl-tile" href="{{ $r('admin.leaving-certificates.index') }}"><span class="ic">📄</span><b>Leaving Certificates</b><small>Student chun kar PDF</small></a>
-                    <a class="dl-tile" href="{{ $r('admin.staff-id-cards.index') }}"><span class="ic">🪪</span><b>Staff ID Cards</b><small>Har teacher ka card PDF</small></a>
+                    <a class="dl-tile" href="{{ $r('admin.results.history') }}"><span class="ic">📊</span><b>Results history</b><small>پراڻن امتحانن جا نتيجا</small></a>
+                    <a class="dl-tile" href="{{ $r('admin.gr-register') }}"><span class="ic">📒</span><b>GR Register</b><small>Print بٽڻ سان رجسٽر print/PDF</small></a>
+                    <a class="dl-tile" href="{{ $r('admin.leaving-certificates.index') }}"><span class="ic">📄</span><b>Leaving Certificates</b><small>شاگرد چونڊي PDF</small></a>
+                    <a class="dl-tile" href="{{ $r('admin.staff-id-cards.index') }}"><span class="ic">🪪</span><b>Staff ID Cards</b><small>هر استاد جو ڪارڊ PDF</small></a>
                     <div class="dl-tile"><span class="ic">🪪</span><b>Student ID Cards</b><small>Class-wise PDF</small>
                         <div class="dl-chips">@foreach ($classes as $c)<a href="{{ $r('admin.id-cards.class-pdf', ['class' => $c]) }}">{{ $c }}</a>@endforeach</div></div>
                     <div class="dl-tile"><span class="ic">🎫</span><b>Admit Cards</b><small>Class-wise PDF</small>
@@ -61,7 +61,7 @@
             </div>
         @endif
 
-        <h2>Parents ke liye (apne bachay ka document)</h2>
+        <h2>والدين لاءِ (پنهنجي ٻار جو دستاويز)</h2>
         <div class="dl-grid">
             <a class="dl-tile" href="{{ $r('public.results') }}"><span class="ic">📊</span><b>Result</b></a>
             <a class="dl-tile" href="{{ $r('public.id-cards') }}"><span class="ic">🪪</span><b>ID Card</b></a>
@@ -69,7 +69,7 @@
             <a class="dl-tile" href="{{ $r('public.leaving-certificate') }}"><span class="ic">📜</span><b>Leaving Certificate</b></a>
         </div>
 
-        <h2>Letters, notifications aur forms</h2>
+        <h2>خط، نوٽيفڪيشن ۽ فارم</h2>
         @if ($isAdmin)
             <form method="POST" action="{{ $r('downloads.store') }}" enctype="multipart/form-data" class="dl-form">
                 @csrf
@@ -79,12 +79,12 @@
                 <input name="description" placeholder="Chhoti tafseel (optional)" style="flex:2 1 240px">
                 <input type="file" name="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt" style="flex:2 1 240px">
                 <button class="dl-btn" type="submit">Upload</button>
-                <small style="flex-basis:100%;color:#8a8470">PDF, Word, Excel, PowerPoint, JPG, PNG, TXT &middot; 10 MB tak.</small>
+                <small style="flex-basis:100%;color:#8a8470">PDF, Word, Excel, PowerPoint, JPG, PNG, TXT &middot; 10 MB تائين.</small>
             </form>
         @endif
 
         <form method="GET" action="{{ $r('downloads.index') }}" class="dl-tools">
-            <select name="cat" onchange="this.form.submit()"><option value="">Sab categories</option>@foreach ($categories as $c)<option @selected($cat === $c)>{{ $c }}</option>@endforeach</select>
+            <select name="cat" onchange="this.form.submit()"><option value="">سڀ ڪيٽيگريون</option>@foreach ($categories as $c)<option @selected($cat === $c)>{{ $c }}</option>@endforeach</select>
             <input type="search" name="q" value="{{ $q }}" placeholder="Search">
             <button class="dl-btn" type="submit">Dhundein</button>
         </form>

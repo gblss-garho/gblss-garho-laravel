@@ -12,7 +12,7 @@
     @endif
 
     @if ($batches->isEmpty())
-        <p>Koi promotion batch abhi tak nahi chala.</p>
+        <p>ڪو پروموشن batch اڃا تائين نه هليو آهي.</p>
     @else
         <table border="1" cellpadding="6">
             <tr>
@@ -45,7 +45,7 @@
                             <a href="{{ route('admin.promotions.review', $batch) }}">Review flagged</a>
                         @endif
                         @if (! $batch->undone_at)
-                            <form method="POST" action="{{ route('admin.promotions.undo', $batch) }}" style="display:inline" onsubmit="return confirm('Poora batch #{{ $batch->id }} undo karna hai? Yeh sab promoted/passed-out students ko wapas kar dega.');">
+                            <form method="POST" action="{{ route('admin.promotions.undo', $batch) }}" style="display:inline" onsubmit="return confirm('پورو batch #{{ $batch->id }} undo ڪرڻو آهي؟ هي سڀ promoted/passed-out شاگردن کي واپس ڪري ڇڏيندو.');">
                                 @csrf
                                 <button type="submit">Undo poora batch</button>
                             </form>

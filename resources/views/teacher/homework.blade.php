@@ -20,8 +20,8 @@
         <p><input name="subject" placeholder="Subject" required></p>
         <p><input type="date" name="date" value="{{ now()->toDateString() }}" required></p>
         <p><textarea name="text" rows="4" cols="40" placeholder="مثال: Exercise 3, Q1-10 حل ڪريو؛ سڀاڻي quiz ٿيندو." required></textarea></p>
-        <p>File (optional, 5MB tak): <input type="file" name="file"></p>
-        <p><button type="submit">Homework save karein</button></p>
+        <p>فائل (اختياري، 5MB تائين): <input type="file" name="file"></p>
+        <p><button type="submit">Homework محفوظ ڪريو</button></p>
     </form>
     @endif
 
@@ -37,7 +37,7 @@
                 @if ($h->attachment_path)<br><a href="{{ asset('storage/' . $h->attachment_path) }}" target="_blank">{{ $h->attachment_name ?: 'File' }}</a>@endif
             </td>
             <td>
-                <form method="POST" action="{{ route('teacher.homework.destroy', $h->id, false) }}" onsubmit="return confirm('Ye homework delete karna hai?')">
+                <form method="POST" action="{{ route('teacher.homework.destroy', $h->id, false) }}" onsubmit="return confirm('هي homework ڊليٽ ڪرڻو آهي؟')">
                     @csrf @method('DELETE')
                     <button type="submit">Delete</button>
                 </form>

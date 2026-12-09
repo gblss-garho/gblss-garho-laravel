@@ -7,18 +7,18 @@
     <div class="sa">
         <p style="margin:0"><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
         <h1 style="margin:4px 0 2px">Staff Attendance Log</h1>
-        <p class="sa-note">Har teacher ka Time In / Time Out. Waqt hamesha server ki ghari se aata hai, phone ki ghari se nahi, is liye badla nahi ja sakta.</p>
+        <p class="sa-note">هر استاد جو Time In / Time Out. وقت هميشه سرور جي گھڙي مان اچي ٿو، فون جي گھڙي مان نه، تنهن ڪري بدلائي نٿو سگهجي.</p>
 
         @unless ($geoSet)
-            <div class="sa-warn">School ki location Settings mein set nahi hai, is liye abhi koi teacher hazri nahi laga sakta. <a href="{{ route('admin.settings.edit', [], false) }}">Settings kholein</a>.</div>
+            <div class="sa-warn">اسڪول جي لوڪيشن Settings ۾ سيٽ ناهي، تنهن ڪري هاڻي ڪو استاد حاضري نٿو لڳائي سگهي. <a href="{{ route('admin.settings.edit', [], false) }}">Settings کوليو</a>.</div>
         @endunless
 
         <form method="GET" action="{{ route('admin.staff-attendance', [], false) }}" class="sa-pick">
-            <label>Se <input type="date" name="from" value="{{ $from->toDateString() }}"></label>
-            <label>Tak <input type="date" name="to" value="{{ $to->toDateString() }}"></label>
+            <label>کان <input type="date" name="from" value="{{ $from->toDateString() }}"></label>
+            <label>تائين <input type="date" name="to" value="{{ $to->toDateString() }}"></label>
             <label>Teacher
                 <select name="teacher">
-                    <option value="">Sab</option>
+                    <option value="">سڀ</option>
                     @foreach ($teachers as $t)<option value="{{ $t->id }}" @selected($t->id === $teacherId)>{{ $t->name }}</option>@endforeach
                 </select>
             </label>
@@ -28,8 +28,8 @@
         <div class="sa-scroll"><table class="sa-t">
             <thead><tr>
                 <th class="nm">Teacher</th>
-                @unless ($single)<th>Tareekh</th>@endunless
-                <th>Time In</th><th>Time Out</th><th>Ghante</th><th>Late</th><th>School se doori (In / Out)</th><th>Tasveer</th><th>Nishan</th>
+                @unless ($single)<th>تاريخ</th>@endunless
+                <th>Time In</th><th>Time Out</th><th>ڪلاڪ</th><th>Late</th><th>اسڪول کان فاصلو (In / Out)</th><th>تصوير</th><th>نشان</th>
             </tr></thead>
             <tbody>
             @forelse ($rows as $r)
@@ -49,21 +49,21 @@
                     @endif
                 </tr>
             @empty
-                <tr><td colspan="9" class="sa-none">Is muddat mein koi record nahi.</td></tr>
+                <tr><td colspan="9" class="sa-none">هن عرصي ۾ ڪو رڪارڊ ناهي.</td></tr>
             @endforelse
             </tbody>
         </table></div>
-        <p class="sa-note">Tasveer: hazri ke waqt camera se li gayi, sirf admin ko dikhti hai aur 90 din baad khud hat jati hai. Peeche ki jagah dekhein: school hai ya ghar. Doori GPS se naapi jati hai. Hadd: school se {{ $radius }} m. "Nishan" mein wo cheezen aati hain jin par nazar rakhni chahiye.</p>
+        <p class="sa-note">تصوير: حاضري وقت ڪئميرا مان ورتي وئي، رڳو ايڊمن کي ڏسجي ٿي ۽ 90 ڏينهن کان پوءِ پاڻ هٽجي وڃي ٿي. پٺئين جاءِ ڏسو: اسڪول آهي يا گهر. فاصلو GPS سان ماپيو وڃي ٿو. حد: اسڪول کان {{ $radius }} m. "نشان" ۾ اهي شيون اچن ٿيون جن تي نظر رکڻ گهرجي.</p>
 
         <h3 class="sa-h">Refused koshishen</h3>
-        <p class="sa-note">Jab kisi ne school se bahar se ya kamzor/ghalat location se hazri lagane ki koshish ki, ya chehra match nahi hua.</p>
+        <p class="sa-note">جڏهن ڪنهن اسڪول کان ٻاهران يا ڪمزور/غلط لوڪيشن سان حاضري لڳائڻ جي ڪوشش ڪئي، يا چهرو ميچ نه ٿيو.</p>
         <div class="sa-scroll"><table class="sa-t">
             <thead><tr><th class="nm">Teacher</th><th>Waqt</th><th>Kya hua</th></tr></thead>
             <tbody>
             @forelse ($attempts as $a)
                 <tr><td class="nm">{{ $a['name'] }}</td><td>{{ $a['at']->format('d M, h:i A') }}</td><td>{{ $a['what'] }}</td></tr>
             @empty
-                <tr><td colspan="3" class="sa-none">Koi nahi.</td></tr>
+                <tr><td colspan="3" class="sa-none">ڪو ناهي.</td></tr>
             @endforelse
             </tbody>
         </table></div>

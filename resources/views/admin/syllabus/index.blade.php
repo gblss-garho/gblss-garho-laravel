@@ -10,12 +10,12 @@
 
     <div class="lk-card">
         <h3>Syllabus likhein</h3>
-        <p style="font-size:13px;color:#555">Same class, mazmoon aur term dobara likhenge to purana syllabus badal jayega.</p>
+        <p style="font-size:13px;color:#555">ساڳيو ڪلاس، مضمون ۽ ٽرم ٻيهر لکندا ته پراڻو سليبس بدلجي ويندو.</p>
         @include('admin.syllabus._form', ['s' => null, 'action' => route('admin.syllabus.store', [], false), 'method' => 'POST'])
     </div>
 
     <p>
-        <a href="{{ route('admin.syllabus.index', [], false) }}" style="{{ $class === '' ? 'font-weight:bold' : '' }}">Sab</a>
+        <a href="{{ route('admin.syllabus.index', [], false) }}" style="{{ $class === '' ? 'font-weight:bold' : '' }}">سڀ</a>
         @foreach ($classes as $c) &middot; <a href="{{ route('admin.syllabus.index', ['class' => $c], false) }}" style="{{ $class === $c ? 'font-weight:bold' : '' }}">{{ $c }}</a>@endforeach
     </p>
 
@@ -34,7 +34,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="5">Abhi koi syllabus nahi.</td></tr>
+            <tr><td colspan="5">اڃا ڪو سليبس ناهي.</td></tr>
         @endforelse
     </table>
     </div>

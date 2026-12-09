@@ -7,7 +7,7 @@
     <p><a href="{{ $back }}">&larr; Dashboard</a></p>
     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
     <p>
-        @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'Sab'] as $k => $l)
+        @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'سڀ'] as $k => $l)
             <a class="btn {{ $status === $k ? '' : 'ghost' }}" href="{{ route($p.'.student-leave.index', ['status' => $k], false) }}">{{ $l }}</a>
         @endforeach
     </p>
@@ -36,7 +36,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="8">Koi arzi nahi.</td></tr>
+            <tr><td colspan="8">ڪا درخواست ناهي.</td></tr>
         @endforelse
     </table>
     </div>

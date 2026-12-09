@@ -48,6 +48,6 @@
                 <input id="{{ $key }}" type="{{ in_array($key, $dateKeys) ? 'date' : 'text' }}" name="{{ $key }}" value="{{ old($key, $defaults[$key] ?? '') }}" style="width:100%">
             </p>
         @endforeach
-        <button type="submit">Certificate save karen</button>
+        <button type="submit">سرٽيفڪيٽ محفوظ ڪريو</button>
     </form>
 @endsection

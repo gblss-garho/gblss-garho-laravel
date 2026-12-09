@@ -31,7 +31,7 @@
                 <td><a href="{{ route('admin.datesheets.show', $s->id, false) }}">Kholein</a></td>
             </tr>
         @empty
-            <tr><td colspan="4">Abhi koi date sheet nahi.</td></tr>
+            <tr><td colspan="4">اڃا ڪا ڊيٽ شيٽ ناهي.</td></tr>
         @endforelse
     </table>
     </div>

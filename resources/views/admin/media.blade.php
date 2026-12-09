@@ -13,14 +13,14 @@
     <form method="POST" action="{{ route('admin.media.gallery.add', [], false) }}" enctype="multipart/form-data">
         @csrf
         <p>Photo: <input type="file" name="image" accept="image/*"> ya link: <input name="url" placeholder="https://..."></p>
-        <p><input name="caption" placeholder="Caption"> <button type="submit">Photo add karein</button></p>
+        <p><input name="caption" placeholder="Caption"> <button type="submit">فوٽو شامل ڪريو</button></p>
     </form>
     <div style="display:flex;flex-wrap:wrap;gap:10px">
         @forelse ($gallery as $g)
             <div style="width:140px">
                 <img src="{{ $g->url }}" alt="" style="width:140px;height:100px;object-fit:cover">
                 <div style="font-size:12px">{{ $g->caption }}</div>
-                <form method="POST" action="{{ route('admin.media.gallery.delete', $g->id, false) }}" onsubmit="return confirm('Ye photo hatani hai?')">
+                <form method="POST" action="{{ route('admin.media.gallery.delete', $g->id, false) }}" onsubmit="return confirm('هي فوٽو هٽائڻو آهي؟')">
                     @csrf @method('DELETE')<button type="submit">Delete</button>
                 </form>
             </div>
@@ -36,7 +36,7 @@
         <input name="subject" placeholder="Subject" required>
         <input name="book_name" placeholder="Kitaab ka naam" required>
         <input name="book_url" placeholder="https://drive.google.com/... يا ڪو به PDF لنڪ" required>
-        <button type="submit">Add karein</button>
+        <button type="submit">شامل ڪريو</button>
     </form>
     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:10px">
         <tr><th>Class</th><th>Subject</th><th>Kitaab</th><th></th></tr>
@@ -44,7 +44,7 @@
             <tr>
                 <td>{{ $t->class_name }}</td><td>{{ $t->subject }}</td>
                 <td><a href="{{ $t->book_url }}" target="_blank">{{ $t->book_name }}</a></td>
-                <td><form method="POST" action="{{ route('admin.media.textbook.delete', $t->id, false) }}" onsubmit="return confirm('Ye kitaab hatani hai?')">
+                <td><form method="POST" action="{{ route('admin.media.textbook.delete', $t->id, false) }}" onsubmit="return confirm('هي ڪتاب هٽائڻو آهي؟')">
                     @csrf @method('DELETE')<button type="submit">Delete</button></form></td>
             </tr>
         @empty
@@ -58,7 +58,7 @@
         @forelse ($feedback as $f)
             <tr>
                 <td>{{ $f->name }}</td><td>{{ $f->rating }}</td><td>{{ $f->message }}</td>
-                <td><form method="POST" action="{{ route('admin.media.feedback.delete', $f->id, false) }}" onsubmit="return confirm('Ye feedback hatana hai?')">
+                <td><form method="POST" action="{{ route('admin.media.feedback.delete', $f->id, false) }}" onsubmit="return confirm('هي feedback هٽائڻو آهي؟')">
                     @csrf @method('DELETE')<button type="submit">Delete</button></form></td>
             </tr>
         @empty

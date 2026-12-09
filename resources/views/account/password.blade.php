@@ -17,14 +17,14 @@
             <label for="current_password">Maujooda password / PIN</label>
             <input id="current_password" type="password" name="current_password" required autocomplete="current-password">
 
-            <label for="password">Naya password (kam az kam 8 harf)</label>
+            <label for="password">نئون پاسورڊ (گهٽ ۾ گهٽ 8 اکر)</label>
             <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
 
-            <label for="password_confirmation">Naya password dobara</label>
+            <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
 
             <div class="btn-row"><button type="submit">Password badlein</button></div>
         </form>
-        <p style="font-size:13px;color:#555;margin-top:10px">Password aisa rakhein jo koi aur na jaanta ho. Kisi ke saath share na karein.</p>
+        <p style="font-size:13px;color:#555;margin-top:10px">اهڙو پاسورڊ رکو جيڪو ٻيو ڪو نه ڄاڻي. ڪنهن سان شيئر نه ڪريو.</p>
     </div>
 @endsection

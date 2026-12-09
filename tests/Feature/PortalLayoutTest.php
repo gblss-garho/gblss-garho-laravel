@@ -45,7 +45,7 @@ class PortalLayoutTest extends TestCase
             $this->get($url)->assertOk()->assertSee('site-head', false)->assertSee('Logout');
         }
 
-        $this->get('/teacher/dashboard')->assertSee('Chehra Enroll Karen')->assertSee('QR Attendance');
+        $this->get('/teacher/dashboard')->assertSee('چهرو رجسٽر ڪريو')->assertSee('QR Attendance');
     }
 
     public function test_admin_dashboard_renders(): void

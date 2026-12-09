@@ -5,11 +5,11 @@
 @section('content')
     <h1>Student &amp; Teacher of the Month</h1>
     @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
-    <p class="sd sd-note">Mahine ke aakhir mein sab se regular aur punctual student aur teacher khud chun liya jata hai aur home page par dikhta hai. Yahan se doosra naam chun sakte hain ya chhupa sakte hain.</p>
+    <p class="sd sd-note">مهيني جي آخر ۾ سڀ کان باقاعدي ۽ وقت جو پابند شاگرد ۽ استاد پاڻ چونڊجي ٿو ۽ home page تي ڏسجي ٿو. هتان ٻيو نالو چونڊي يا لڪائي سگهو ٿا.</p>
     <form method="GET" action="{{ route('admin.awards', [], false) }}" style="margin:8px 0">
         <label>Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
     </form>
-    <p style="font-size:13px">Hisab: hazri % minus 1.5 number har late din ka. Kam az kam {{ $min }} din ki hazri chahiye. Leave ko absent nahi ginta.</p>
+    <p style="font-size:13px">حساب: حاضري % مائنس 1.5 نمبر هر دير وارو ڏينهن. گهٽ ۾ گهٽ {{ $min }} ڏينهن جي حاضري گهربل آهي. Leave کي absent نٿو ڳڻجي.</p>
 
     @foreach (['student' => 'Student of the Month', 'teacher' => 'Teacher of the Month'] as $kind => $title)
         <div class="lk-card" style="margin:12px 0">
@@ -19,7 +19,7 @@
                 <p><b>{{ $cur->name }}</b> ({{ $cur->label }}) {{ $cur->manual ? '— aap ne chuna' : '— khud chuna gaya' }} {{ $cur->hidden ? '— HOME PAR CHHUPA HAI' : '' }}</p>
                 <form method="POST" action="{{ route('admin.awards.hide', [], false) }}" style="display:inline">@csrf <input type="hidden" name="month" value="{{ $month }}"><input type="hidden" name="kind" value="{{ $kind }}"><button type="submit" class="ghost">{{ $cur->hidden ? 'Dobara dikhayen' : 'Home se chhupayen' }}</button></form>
             @else
-                <p>Is mahine ke liye koi nahi (hazri ka data kam hai).</p>
+                <p>هن مهيني لاءِ ڪو ناهي (حاضري جو ڊيٽا گهٽ آهي).</p>
             @endif
             @if ($cand[$kind])
                 <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px">
@@ -34,5 +34,5 @@
             @endif
         </div>
     @endforeach
-    <form method="POST" action="{{ route('admin.awards.recompute', [], false) }}" onsubmit="return confirm('Is mahine ke dono winner dobara nikalen? (aap ke chune hue bhi hat jayenge)')">@csrf <input type="hidden" name="month" value="{{ $month }}"><button type="submit" class="ghost">Dobara hisab karen</button></form>
+    <form method="POST" action="{{ route('admin.awards.recompute', [], false) }}" onsubmit="return confirm('هن مهيني جا ٻئي winner ٻيهر ڪڍڻا آهن؟ (توهان جا چونڊيل به هٽي ويندا)')">@csrf <input type="hidden" name="month" value="{{ $month }}"><button type="submit" class="ghost">ٻيهر حساب ڪريو</button></form>
 @endsection

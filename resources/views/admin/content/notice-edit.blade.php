@@ -14,8 +14,8 @@
         <p>Type: <input name="type" list="ntypes" value="{{ old('type', $notice->type) }}">
             <datalist id="ntypes"><option value="info"><option value="urgent"><option value="holiday"></datalist></p>
         <p>Date: <input type="date" name="date" value="{{ old('date', substr($notice->date, 0, 10)) }}" required></p>
-        <p>Khatam hone ki tareekh (khali = hamesha): <input type="date" name="expires_on" value="{{ old('expires_on', $notice->expires_on ? substr($notice->expires_on, 0, 10) : '') }}"></p>
-        <p><label><input type="checkbox" name="pinned" value="1" @checked(old('pinned', $notice->pinned))> Pin (sab se upar)</label></p>
-        <button type="submit">Save karein</button>
+        <p>ختم ٿيڻ جي تاريخ (خالي = هميشه): <input type="date" name="expires_on" value="{{ old('expires_on', $notice->expires_on ? substr($notice->expires_on, 0, 10) : '') }}"></p>
+        <p><label><input type="checkbox" name="pinned" value="1" @checked(old('pinned', $notice->pinned))> Pin (سڀ کان مٿي)</label></p>
+        <button type="submit">محفوظ ڪريو</button>
     </form>
 @endsection

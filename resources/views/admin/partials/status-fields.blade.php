@@ -14,5 +14,5 @@
     <p>Removal class<br><input name="removal_class" value="{{ old('removal_class', $gr->removal_class ?? '') }}"></p>
     <p>Wajah (cause)<br><input name="removal_cause" value="{{ old('removal_cause', $gr->removal_cause ?? '') }}"></p>
     <p>Remarks<br><input name="remarks" value="{{ old('remarks', $gr->remarks ?? '') }}"></p>
-    <small>Active chunne par student wapas active list mein aa jata hai aur removal details saaf ho jati hain.</small>
+    <small>Active چونڊڻ تي شاگرد واپس active لسٽ ۾ اچي وڃي ٿو ۽ هٽائڻ جي تفصيل صاف ٿي وڃي ٿي.</small>
 </fieldset>

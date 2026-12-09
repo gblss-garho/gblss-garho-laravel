@@ -25,7 +25,7 @@
             @if ($mode === 'month')
                 <label class="cr-wide">Mahina <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
             @else
-                <label class="cr-wide">Hafta (koi bhi din) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
+                <label class="cr-wide">هفتو (ڪو به ڏينهن) <input type="date" name="week" value="{{ $from->toDateString() }}" onchange="this.form.submit()"></label>
             @endif
         </form>
 
@@ -43,13 +43,13 @@
         @if ($tab === 'students')
             @php $t = $students['total']; @endphp
             <div class="cr-stats ao-stats">
-                <div><strong>{{ $t['pct'] !== null ? $t['pct'].'%' : '—' }}</strong><small>HAZRI</small></div>
+                <div><strong>{{ $t['pct'] !== null ? $t['pct'].'%' : '—' }}</strong><small>حاضري</small></div>
                 <div><strong>{{ $t['p'] }}</strong><small>PRESENT</small></div>
                 <div><strong>{{ $t['a'] }}</strong><small>ABSENT</small></div>
                 <div><strong>{{ $t['l'] }}</strong><small>LEAVE</small></div>
             </div>
             @if (count($students['rows']) === 0)
-                <p class="cr-note">Koi active student nahi mila.</p>
+                <p class="cr-note">ڪو فعال شاگرد نه مليو.</p>
             @else
                 <div class="ao-scroll"><table class="ao-t">
                     <thead><tr><th>Class</th><th>Students</th><th>Din</th><th>Present</th><th>Absent</th><th>Leave</th><th>%</th></tr></thead>
@@ -67,18 +67,18 @@
                     @endforeach
                     </tbody>
                 </table></div>
-                <p class="cr-note">Class ke naam par dabayen: us class ke har bachay ka din-ba-din record khulega. "Din" = jitne din us class ki hazri lagi.</p>
+                <p class="cr-note">ڪلاس جي نالي تي دٻايو: ان ڪلاس جي هر ٻار جو ڏينهن به ڏينهن رڪارڊ کلندو. "ڏينهن" = جيترا ڏينهن ان ڪلاس جي حاضري لڳي.</p>
             @endif
         @else
             @php $s = $staff['sum']; @endphp
             <div class="cr-stats ao-stats">
-                <div><strong>{{ $s['pct'] !== null ? $s['pct'].'%' : '—' }}</strong><small>HAZRI</small></div>
+                <div><strong>{{ $s['pct'] !== null ? $s['pct'].'%' : '—' }}</strong><small>حاضري</small></div>
                 <div><strong>{{ $s['present'] }}</strong><small>PRESENT</small></div>
                 <div><strong>{{ $s['absent'] }}</strong><small>ABSENT</small></div>
                 <div><strong>{{ $s['late'] }}</strong><small>LATE</small></div>
             </div>
             @if ($staff['staff'] === 0)
-                <p class="cr-note">Koi staff record nahi mila.</p>
+                <p class="cr-note">ڪو اسٽاف رڪارڊ نه مليو.</p>
             @else
                 <div class="ao-scroll"><table class="ao-t ao-g">
                     <thead><tr>
@@ -102,8 +102,8 @@
                 </table></div>
                 <div class="cr-legend">
                     <span><i class="p"></i>P = Present</span><span><i class="t"></i>T = Late</span>
-                    <span><i class="l"></i>L = Chhutti manzoor</span><span><i class="a"></i>A = Absent</span>
-                    <small>Late par ungli rakhein to minute dikhte hain. Jumma/Hafte ki chhutti wale din khali hain.</small>
+                    <span><i class="l"></i>L = موڪل منظور</span><span><i class="a"></i>A = Absent</span>
+                    <small>Late تي آڱر رکو ته منٽ ڏسجن ٿا. جمعي/هفتيوار موڪل وارا ڏينهن خالي آهن.</small>
                 </div>
             @endif
         @endif

@@ -81,7 +81,7 @@
 
     <div class="card">
         <h2>Marks Entry — Class {{ $class }} · {{ $subject }}</h2>
-        <p style="margin:0 0 6px;font-size:13px;color:#475569">{{ $examType }} {{ $academicYear }} &middot; {{ $existingScores->count() }} / {{ $students->count() }} students ke marks save hain. Subject ya exam badalne par list khud reload hoti hai.</p>
+        <p style="margin:0 0 6px;font-size:13px;color:#475569">{{ $examType }} {{ $academicYear }} &middot; {{ $existingScores->count() }} / {{ $students->count() }} شاگردن جا مارڪس محفوظ آهن. مضمون يا امتحان بدلائڻ تي لسٽ پاڻ ريلوڊ ٿيندي.</p>
         <form method="POST" action="{{ route('results.marks.save') }}">
             @csrf
             <input type="hidden" name="class" value="{{ $class }}">

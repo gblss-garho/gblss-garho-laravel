@@ -7,7 +7,7 @@
     <h1>Teachers</h1>
     <p class="sd sd-note">اسٽاف جو رڪارڊ ۽ پورٽل PIN.</p>
     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
-    <p><a href="{{ route('admin.teachers.create') }}">+ Naya teacher</a></p>
+    <p><a href="{{ route('admin.teachers.create') }}">+ نئون استاد</a></p>
 
     <div style="overflow-x:auto">
     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">

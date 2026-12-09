@@ -63,7 +63,7 @@ class GenderAwardsWordTest extends TestCase
         $s = Student::create(['id' => 's9', 'gr_number' => '9', 'name' => 'Qwerty', 'class' => 'Five', 'passed_out' => 0, 'admission_date' => '2024-04-01']);
         $admin = $this->user('admin', 'a@example.test');
         $this->actingAs($this->user('teacher', 'tx@example.test'))->get('/admin/gender-check')->assertForbidden();
-        $this->actingAs($admin)->get('/admin/gender-check?class=Five')->assertOk()->assertSee('Qwerty')->assertSee('pehchana nahi gaya');
+        $this->actingAs($admin)->get('/admin/gender-check?class=Five')->assertOk()->assertSee('Qwerty')->assertSee('سڃاتو نه ويو');
         $this->post('/admin/gender-check', ['class' => 'Five', 'gender' => ['s9' => 'F']])->assertRedirect();
         $this->assertSame('F', $s->fresh()->gender);
         $this->actingAs($admin)->post('/admin/students/s9', ['_method' => 'PUT', 'gr_number' => '9', 'name' => 'Qwerty', 'class' => 'Five', 'gender' => 'M', 'status_choice' => 'active'])->assertRedirect(route('admin.students.index'));
