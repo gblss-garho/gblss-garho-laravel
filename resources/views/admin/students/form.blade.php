@@ -20,7 +20,16 @@
                 return old($k, $v);
             };
         @endphp
-        <p>GR number<br><input name="gr_number" value="{{ $student ? $f('gr_number') : old('gr_number', $nextGr ?? '') }}" required inputmode="numeric"></p>
+        @if (! $student)
+            <p><label><input type="checkbox" name="provisional" value="1" id="prov" @checked(old('provisional'))> <span class="sd">دستاويز پورا ناهن — اڃا GR نه ڏيو (عارضي)</span></label><br><small class="sd">عارضي شاگرد Marks Entry ۽ نتيجي ۾ ايندو، پر General Register ۾ نه. دستاويز پورا ٿيڻ تي Edit مان "GR ڏيو" دٻايو.</small></p>
+        @elseif ($student->isProvisional())
+            <p class="sd" style="background:#FFF7E0;border:1px solid #E6D08A;border-radius:10px;padding:8px 12px">⏳ عارضي شاگرد ({{ $student->gr_number }}) — اڃا General Register ۾ ناهي.</p>
+        @endif
+        @if ($student && $student->isProvisional())
+            <input type="hidden" name="gr_number" value="{{ $student->gr_number }}">
+        @else
+            <p id="grBox">GR number<br><input name="gr_number" value="{{ $student ? $f('gr_number') : old('gr_number', $nextGr ?? '') }}" inputmode="numeric" @if (! $student) data-req @else required @endif></p>
+        @endif
         <p>Naam<br><input name="name" value="{{ $f('name') }}" required></p>
         <p>پيءُ جو نالو<br><input name="father_name" value="{{ $f('father_name') }}"></p>
         <p>Date of birth<br><input type="date" name="dob" value="{{ $f('dob') }}"></p>
@@ -39,9 +48,26 @@
             <p>فوٽو اپلوڊ ڪريو (jpg/png)<br><input type="file" name="photo_file" accept="image/*"></p>
             <p>يا فوٽو جو لنڪ<br><input name="photo_link" value="{{ old('photo_link') }}" placeholder="https://..." style="width:100%"></p>
         </div>
-        @if ($student)
+        @if ($student && ! $student->isProvisional())
             @include('admin.partials.status-fields', ['student' => $student, 'gr' => \Illuminate\Support\Facades\Schema::hasTable('gr_register') ? \Illuminate\Support\Facades\DB::table('gr_register')->where('reg_no', (int) $student->gr_number)->first() : null])
         @endif
         <button type="submit">Save</button>
     </form>
+    @if ($student && $student->isProvisional())
+        <form method="POST" action="{{ route('admin.students.enroll', $student) }}" style="margin-top:18px;border:1px solid #CFE3D6;background:#F1F8F4;border-radius:12px;padding:12px 14px">
+            @csrf
+            <p class="sd" style="margin:0 0 6px"><b>دستاويز پورا ٿي ويا؟</b> GR نمبر ڏيو ۽ General Register ۾ داخل ڪريو. نتيجو ساڳيو رهندو.</p>
+            <p style="margin:0 0 8px">GR number <input name="gr_number" value="{{ old('gr_number', $nextGr ?? app(\App\Http\Controllers\AdminStudentController::class)->peekNextGr()) }}" inputmode="numeric" style="width:120px"></p>
+            <button type="submit">GR ڏيو (Enroll)</button>
+        </form>
+    @endif
+    <script>
+        (function () {
+            var c = document.getElementById('prov'), b = document.getElementById('grBox');
+            if (!c || !b) { return; }
+            var i = b.querySelector('input');
+            function sync() { b.style.display = c.checked ? 'none' : ''; i.required = !c.checked; }
+            c.addEventListener('change', sync); sync();
+        })();
+    </script>
 @endsection

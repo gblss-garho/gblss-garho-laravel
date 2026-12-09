@@ -22,7 +22,7 @@ class SeatNumbers
             return ['assigned' => 0, 'overflow' => 0];
         }
         $students = Student::query()->where('passed_out', false)->where('class', $class)
-            ->orderByRaw('CAST(gr_number AS UNSIGNED)')->orderBy('name')->orderBy('id')->get();
+            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')->orderBy('name')->orderBy('id')->get();
 
         if ($reset) {
             $students->each(fn ($s) => $s->forceFill(['seat_no' => null])->saveQuietly());
@@ -41,7 +41,12 @@ class SeatNumbers
                 $overflow++;
                 continue;
             }
-            $s->forceFill(['seat_no' => $next++])->saveQuietly();
+            $fill = ['seat_no' => $next];
+            if ($s->isProvisional()) {
+                $fill['gr_number'] = 'P-'.$next;   // a provisional student's temporary number follows his seat number
+            }
+            $s->forceFill($fill)->saveQuietly();
+            $next++;
             $assigned++;
         }
 

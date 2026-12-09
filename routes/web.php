@@ -104,6 +104,9 @@ Route::get('/teacher/absentees', [\App\Http\Controllers\TeacherAbsenteesControll
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('parents-notice', [\App\Http\Controllers\AdminParentsNoticeController::class, 'index'])->name('parents-notice');
     Route::get('students-contacts', [\App\Http\Controllers\AdminContactsController::class, 'download'])->name('students.contacts');
+    Route::get('students/provisional', [\App\Http\Controllers\AdminStudentController::class, 'bulkProvisionalForm'])->name('students.provisional');
+    Route::post('students/provisional', [\App\Http\Controllers\AdminStudentController::class, 'bulkProvisionalStore'])->name('students.provisional.store');
+    Route::post('students/{student}/enroll', [\App\Http\Controllers\AdminStudentController::class, 'enroll'])->name('students.enroll');
     Route::resource('students', \App\Http\Controllers\AdminStudentController::class)->except(['show']);
     Route::get('results', [\App\Http\Controllers\AdminResultController::class, 'index'])->name('results.index');
 });

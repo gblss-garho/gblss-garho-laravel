@@ -69,6 +69,11 @@ class AdminStudentController extends Controller
     }
 
     /** Next free GR number: one above the highest in the students table or the GR register. */
+    public function peekNextGr(): int
+    {
+        return $this->nextGr();
+    }
+
     private function nextGr(): int
     {
         $max = (int) DB::table('students')->max(DB::raw('CAST(gr_number AS UNSIGNED)'));
@@ -79,6 +84,56 @@ class AdminStudentController extends Controller
         return $max + 1;
     }
 
+    /** Several provisional students at once (one per line: name | father's name), taking the next free seat numbers in order. */
+    public function bulkProvisionalForm(Request $request)
+    {
+        $class = trim((string) $request->query('class', 'VI'));
+
+        return view('admin.students.provisional-bulk', ['class' => $class, 'nextSeat' => $this->nextSeatFor($class), 'unseated' => $this->unseatedCount($class)]);
+    }
+
+    private function nextSeatFor(string $class): ?int
+    {
+        $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
+
+        return $base === null ? null : max($base, (int) Student::where('class', $class)->max('seat_no')) + 1;
+    }
+
+    private function unseatedCount(string $class): int
+    {
+        return Student::where('class', $class)->where('passed_out', false)->where(fn ($q) => $q->whereNull('seat_no')->orWhere('seat_no', ''))->count();
+    }
+
+    public function bulkProvisionalStore(Request $request)
+    {
+        $data = $request->validate(['class' => ['required', 'string', 'max:50'], 'lines' => ['required', 'string', 'max:5000']]);
+        $class = trim($data['class']);
+        $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
+        if ($base === null) {
+            return back()->withInput()->withErrors(['class' => 'Class VI, VII ya VIII chunein.']);
+        }
+        if ($this->unseatedCount($class) > 0) {
+            return back()->withInput()->withErrors(['lines' => 'Pehle is class ke maujooda students ko seat number dein (Admit Cards > "Seat No lagayen"), warna seat numbers takra jayenge.']);
+        }
+        $rows = collect(preg_split('/\r\n|\r|\n/', $data['lines']))->map(fn ($l) => trim($l))->filter()->values();
+        $seat = $this->nextSeatFor($class);
+        if ($seat + $rows->count() - 1 > $base + \App\Services\SeatNumbers::MAX_PER_CLASS) {
+            return back()->withInput()->withErrors(['lines' => 'Itne seat numbers is class mein nahi bachay.']);
+        }
+        DB::transaction(function () use ($rows, $class, &$seat) {
+            foreach ($rows as $line) {
+                [$name, $father] = array_pad(array_map('trim', explode('|', $line, 2)), 2, null);
+                Student::create([
+                    'id' => str_replace('-', '', (string) Str::uuid()), 'gr_number' => 'P-'.$seat, 'name' => $name,
+                    'father_name' => $father ?: null, 'class' => $class, 'seat_no' => $seat, 'passed_out' => 0,
+                ]);
+                $seat++;
+            }
+        });
+
+        return redirect(route('admin.students.index', ['q' => 'P-'], false))->with('ok', $rows->count().' عارضي students add ho gaye (seat '.($seat - $rows->count()).' se '.($seat - 1).').');
+    }
+
     public function create(Request $request)
     {
         $gr = (int) $request->query('gr', 0);
@@ -86,10 +141,58 @@ class AdminStudentController extends Controller
         return view('admin.students.form', ['student' => null, 'nextGr' => $gr > 0 ? $gr : $this->nextGr()]);
     }
 
+    /** Next temporary number for a student whose documents are incomplete (P-1, P-2 ...). */
+    private function nextProvisional(): string
+    {
+        $max = 0;
+        foreach (DB::table('students')->where('gr_number', 'like', 'P-%')->pluck('gr_number') as $g) {
+            $max = max($max, (int) substr((string) $g, 2));
+        }
+
+        return 'P-'.($max + 1);
+    }
+
+    /** Documents are now complete: give the student a real GR number and enter him in the General Register. Results stay attached. */
+    public function enroll(Request $request, Student $student)
+    {
+        abort_unless($student->isProvisional(), 404);
+        $gr = (int) $request->input('gr_number', 0) ?: $this->nextGr();
+        $hasReg = Schema::hasTable('gr_register');
+        if (DB::table('students')->where('gr_number', (string) $gr)->exists() || ($hasReg && DB::table('gr_register')->where('reg_no', $gr)->exists())) {
+            return back()->withErrors(['gr_number' => "GR {$gr} pehle se maujood hai. Doosra GR number likhein."]);
+        }
+        DB::transaction(function () use ($student, $gr, $hasReg) {
+            $student->update(['gr_number' => (string) $gr]);
+            if ($hasReg) {
+                DB::table('gr_register')->insert([
+                    'reg_no' => $gr, 'name' => $student->name, 'father_name' => $student->father_name,
+                    'dob' => $student->dob, 'address' => $student->address,
+                    'admission_date' => $student->admission_date ?? now()->toDateString(), 'admission_class' => $student->class,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
+
+        return redirect(route('admin.gr-register', ['q' => $gr], false))->with('ok', "Student ko GR {$gr} mil gaya aur General Register mein darj ho gaya. Result pehle jaisa hi rahega.");
+    }
+
     public function store(Request $request)
     {
+        $seat = null;
+        if ($request->boolean('provisional')) {
+            // The temporary number is "P-" + the exam seat number (P-601 ...), so the seat number doubles as the student's ID until a GR is given.
+            $class = trim((string) $request->input('class'));
+            $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
+            if ($base !== null) {
+                $next = max($base, (int) Student::where('class', $class)->max('seat_no')) + 1;
+                if ($next <= $base + \App\Services\SeatNumbers::MAX_PER_CLASS && ! Student::where('gr_number', 'P-'.$next)->exists()) {
+                    $seat = $next;
+                }
+            }
+            $request->merge(['gr_number' => $seat ? 'P-'.$seat : $this->nextProvisional()]);
+        }
         $data = $request->validate($this->rules());
-        $reg = ctype_digit(trim($data['gr_number'])) ? (int) $data['gr_number'] : null;
+        $reg = ctype_digit(trim($data['gr_number'])) ? (int) $data['gr_number'] : null;   // provisional (P-n) students stay out of the register
         $hasReg = Schema::hasTable('gr_register');
         if ($reg && $hasReg && DB::table('gr_register')->where('reg_no', $reg)->exists()) {
             return back()->withInput()->withErrors(['gr_number' => "GR {$reg} General Register me pehle se maujood hai (purana/left student). Naya GR number likhein."]);
@@ -97,6 +200,9 @@ class AdminStudentController extends Controller
         $data['id'] = str_replace('-', '', (string) Str::uuid());   // students.id is varchar(32)
         $data = $this->applyPhoto($request, $data, $data['id']);
         $data['passed_out'] = 0;
+        if ($seat) {
+            $data['seat_no'] = $seat;
+        }
         DB::transaction(function () use ($data, $reg, $hasReg) {
             Student::create($data);
             if ($reg && $hasReg) {
@@ -109,7 +215,7 @@ class AdminStudentController extends Controller
             }
         });
 
-        return redirect()->route('admin.gr-register', ['q' => $data['gr_number']])->with('ok', 'Naya student add ho gaya aur GR register me darj ho gaya (GR '.$data['gr_number'].').');
+        return redirect()->route('admin.gr-register', ['q' => $data['gr_number']])->with('ok', $reg ? 'Naya student add ho gaya aur GR register me darj ho gaya (GR '.$data['gr_number'].').' : 'Student add ho gaya (abhi GR nahi, number '.$data['gr_number'].'). Marks entry aur result mein aa jayega; documents poore hon to Edit mein "GR dein" dabayen.');
     }
 
     public function edit(Student $student)
@@ -119,11 +225,13 @@ class AdminStudentController extends Controller
 
     public function update(Request $request, Student $student)
     {
-        $data = $request->validate($this->rules($student) + \App\Services\StudentStatusService::rules());
+        $data = $request->validate($this->rules($student) + ($student->isProvisional() ? [] : \App\Services\StudentStatusService::rules()));
         $data = $this->applyPhoto($request, $data, $student->id, $student->photo_url);
         $status = \Illuminate\Support\Arr::only($data, array_keys(\App\Services\StudentStatusService::rules()));
         $student->update(\Illuminate\Support\Arr::except($data, array_keys($status)));
-        app(\App\Services\StudentStatusService::class)->apply((int) $student->gr_number, $student->fresh(), $status);
+        if (! $student->isProvisional()) {
+            app(\App\Services\StudentStatusService::class)->apply((int) $student->gr_number, $student->fresh(), $status);
+        }
 
         return redirect()->route('admin.students.index')->with('ok', 'Student update ho gaya.');
     }

@@ -28,6 +28,12 @@ class Student extends Model
         ];
     }
 
+    /** Admitted to sit exams but not yet in the General Register (documents incomplete): GR number is a temporary "P-n". */
+    public function isProvisional(): bool
+    {
+        return str_starts_with((string) $this->gr_number, 'P-');
+    }
+
     public function results()
     {
         return $this->hasMany(StudentResult::class);

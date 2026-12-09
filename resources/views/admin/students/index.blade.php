@@ -45,6 +45,7 @@
         <button type="submit">Talaash</button>
         <a href="{{ route('admin.students.create') }}">+ نئون شاگرد</a>
         <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 کان)</a>
+        <a href="{{ route('admin.students.provisional', [], false) }}">+ عارضي شاگرد (گڏ)</a>
         <a href="{{ route('admin.students.contacts', [], false) }}">&#128222; Parents Contacts (Excel)</a>
         <a href="{{ route('admin.parents-notice', [], false) }}">&#128226; والدين کي نوٽيس</a>
     </form>
@@ -53,7 +54,7 @@
         <tr><th>GR</th><th>Name</th><th>Father</th><th>Class</th><th>Phone</th><th></th></tr>
         @forelse ($students as $s)
             <tr>
-                <td>{{ $s->gr_number }}</td>
+                <td>{{ $s->gr_number }}@if ($s->isProvisional()) <small class="sd" style="background:#FDF3D8;color:#8B7B1E;border-radius:8px;padding:1px 6px">عارضي</small>@endif</td>
                 <td>{{ $s->name }}</td>
                 <td>{{ $s->father_name }}</td>
                 <td>{{ $s->class }}{{ $s->section ? '-'.$s->section : '' }}</td>

@@ -64,7 +64,7 @@ class ResultsController extends Controller
             ->where(function ($q) {
                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
             })
-            ->orderByRaw('CAST(gr_number AS UNSIGNED)')
+            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')
             ->orderBy('id')
             ->get();
 
@@ -175,7 +175,7 @@ class ResultsController extends Controller
             ->where(function ($q) {
                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
             })
-            ->orderByRaw('CAST(gr_number AS UNSIGNED)')
+            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')
             ->orderBy('id')
             ->get();
 
