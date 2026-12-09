@@ -24,7 +24,7 @@
     @endphp
     @if ($papers->isNotEmpty())
         <div class="pane">
-            <div class="pane-h"><span class="ico">📝</span><div><b>Aane wale papers</b><small>{{ $myC ? 'Class '.implode(', ', $myC) : 'Sab classes' }}</small></div></div>
+            <div class="pane-h"><span class="ico">📝</span><div><b class="sd">ايندڙ پيپر</b><small>{{ $myC ? 'Class '.implode(', ', $myC) : 'سڀ ڪلاس' }}</small></div></div>
             <div class="pane-b">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => count($myC) !== 1])</div>
         </div>
     @endif

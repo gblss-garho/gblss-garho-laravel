@@ -57,7 +57,7 @@
         @forelse ($words as $w)
             <div class="dc-card">
                 <div class="dc-top"><b>{{ $w->en }}</b><span class="dc-tag">{{ $w->cat }}</span></div>
-                <div class="dc-ur">{{ $w->ur }}</div>
+                <div class="dc-ur ur" dir="rtl">{{ $w->ur }}</div>
                 @if ($w->sd !== '')<div class="dc-sd">{{ $w->sd }}</div>@endif
             </div>
         @empty

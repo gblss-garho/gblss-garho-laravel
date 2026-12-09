@@ -81,7 +81,7 @@ class DateSheetVisibilityTest extends TestCase
         $t = User::forceCreate(['name' => 'T', 'email' => 't@example.test', 'password' => bcrypt('x'), 'role' => 'teacher', 'is_active' => 1]);
 
         $this->actingAs($t)->get('/teacher/dashboard')->assertOk()
-            ->assertSee('Aane wale papers')->assertSee('Mathematics-VII')->assertSee('Science-VIII')->assertDontSee('Old-Paper-VII');
+            ->assertSee('ايندڙ پيپر')->assertSee('Mathematics-VII')->assertSee('Science-VIII')->assertDontSee('Old-Paper-VII');
     }
 
     public function test_new_sheet_is_public_by_default_and_publish_toggle_works(): void

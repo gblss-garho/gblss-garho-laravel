@@ -25,7 +25,7 @@
         /* Sindhi text uses CustomSindhi (the home-page hero look). Its ڄ looks like ڃ, so words containing ڄ get Noto Naskh Arabic (.sd-j, added by script below). */
         .sd-j { font-family: 'Noto Naskh Arabic', serif !important; }
         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
-        .ur, .sd.ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
+        .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
         .sd, .err, .ok { unicode-bidi: plaintext; }
         .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif !important; font-size: 1.08em; line-height: 1.9; }
         .sd-note { color: var(--muted); }
@@ -517,14 +517,14 @@
         });
     }
     // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
-    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
+    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067D\u067A\u067B\u067F\u0680\u0684\u0683\u0686\u068A\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BE-\u06BF\u06C7]/;
     function markUrdu(root) {
         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
         while ((n = w.nextNode())) {
             var el = n.parentNode;
             if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(el.nodeName) || el.classList.contains('ur')) { continue; }
             if (URDU.test(n.nodeValue) && !SINDHI.test(n.nodeValue)) { el.classList.add('ur'); }
-            else if (/[\u0600-\u06FF]/.test(n.nodeValue) && !el.classList.contains('sd')) { el.classList.add('sd'); }
+            else if (/[\u0600-\u06FF]/.test(n.nodeValue) && !el.classList.contains('sd') && !el.closest('.ur,.dc-ur,.dc-sd')) { el.classList.add('sd'); }
         }
     }
     document.addEventListener('DOMContentLoaded', function () {
