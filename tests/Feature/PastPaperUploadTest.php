@@ -69,6 +69,6 @@ class PastPaperUploadTest extends TestCase
         $f = PaperFormat::first();
         $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'f:'.$f->id])->assertRedirect();
         $this->assertSame(1, GeneratedPaper::count());
-        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('Purana paper upload karen')->assertSee('paper_file', false);
+        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('پراڻو پيپر upload ڪريو')->assertSee('paper_file', false);
     }
 }

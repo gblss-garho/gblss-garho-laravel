@@ -116,7 +116,7 @@ class PaperFormatTest extends TestCase
     {
         PaperFormat::create(['name' => 'Mera Format', 'created_by' => 1, 'counts' => ['mcq' => 4, 'short' => 2]]);
         $this->actingAs($this->user())->get('/papers')->assertOk()
-            ->assertSee('Naya paper: aasaan tareeqa')->assertSee('Monthly Test')->assertSee('Mera Format')->assertSee('4 MCQ + 2 Short');
+            ->assertSee('نئون پيپر: آسان طريقو')->assertSee('Monthly Test')->assertSee('Mera Format')->assertSee('4 MCQ + 2 Short');
     }
 
     public function test_print_page_has_the_save_format_box(): void
@@ -124,6 +124,6 @@ class PaperFormatTest extends TestCase
         $this->bank();
         $t = $this->user();
         $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:class_test']);
-        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()->assertSee('Format save karen');
+        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()->assertSee('Format محفوظ ڪريو');
     }
 }

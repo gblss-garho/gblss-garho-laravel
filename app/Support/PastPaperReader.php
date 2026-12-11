@@ -312,7 +312,7 @@ class PastPaperReader
         }
         $finishGroup();
 
-        return ['items' => $items, 'groups' => $groups, 'meta' => $meta, 'errors' => ($items || $groups) ? [] : ['Is paper mein se sawal nahi pehchane.']];
+        return ['items' => $items, 'groups' => $groups, 'meta' => $meta, 'errors' => ($items || $groups) ? [] : ['هن پيپر مان سوال نه سڃاتا ويا.']];
     }
 
     /** Old flat parser: questions under section headings, no Q1/Q2 groups. */
@@ -381,6 +381,6 @@ class PastPaperReader
         }
         $flush();
 
-        return ['items' => $items, 'groups' => [], 'meta' => [], 'errors' => $items ? [] : ['Is paper mein se sawal nahi pehchane. Sawal 1. 2. 3. ke number se likhe hon aur section ke naam (jaise "Short Questions") maujood hon.']];
+        return ['items' => $items, 'groups' => [], 'meta' => [], 'errors' => $items ? [] : ['هن پيپر مان سوال نه سڃاتا ويا. سوال 1. 2. 3. نمبرن سان لکيل هجن ۽ section جا نالا (مثال "Short Questions") موجود هجن.']];
     }
 }

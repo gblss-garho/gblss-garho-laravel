@@ -80,7 +80,7 @@ class ResultSheetTest extends TestCase
 
         // the page opens on the teacher's subject, never "All"
         $this->actingAs($u)->get('/marks-entry?class=VI&subject=All')->assertOk()->assertSee('value="Urdu" selected', false)->assertDontSee('>All<', false)
-            ->assertSee('Mere subjects')->assertSee('Baqi subjects')->assertSee('English</option>', false);   // other subjects stay available
+            ->assertSee('منهنجا مضمون')->assertSee('باقي مضمون')->assertSee('English</option>', false);   // other subjects stay available
 
         $post = ['class' => 'VI', 'academic_year' => '2026-2027', 'exam_type' => 'Terminal Examination', 'scores' => ['a' => 54]];
         $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'All'])->assertSessionHas('error');

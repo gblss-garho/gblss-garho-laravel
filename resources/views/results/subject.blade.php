@@ -30,14 +30,14 @@
 <body>
     <div class="tools">
         <button class="btn" onclick="window.print()">Print / Save PDF</button>
-        <a class="btn" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
+        <a class="btn" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">منهنجا نتيجا</a>
         <form method="GET" action="{{ route('results.subject') }}" style="margin:6px 0">
             @foreach (['class', 'subject', 'academic_year', 'exam_type'] as $k)
                 @if (request()->filled($k))<input type="hidden" name="{{ $k }}" value="{{ request($k) }}">@endif
             @endforeach
             <label>Total marks <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:70px" onchange="this.form.submit()"></label>
         </form>
-        @if (empty($sheets))<p>Abhi kisi subject ke marks enter nahi hue.</p>@endif
+        @if (empty($sheets))<p>اڃا ڪنهن مضمون جون مارڪون داخل نه ٿيون آهن.</p>@endif
     </div>
 
     @foreach ($sheets as $s)

@@ -18,7 +18,7 @@
             <option value="">-- ڪلاس چونڊيو --</option>
             @foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach
         </select>
-        <button type="submit">Dikhayen</button>
+        <button type="submit">ڏيکاريو</button>
     </form>
 
     @if ($class !== '')
@@ -30,13 +30,13 @@
             <input type="hidden" name="class" value="{{ $class }}">
             <input type="hidden" name="exam" value="{{ $exam }}">
             <input type="hidden" name="year" value="{{ $year }}">
-            Status: <b>{{ $ps === 'published' ? 'Published (parents ko nazar aata hai)' : 'Draft (chhupa hua)' }}</b>
-            <button type="submit">{{ $ps === 'published' ? 'Unpublish karein' : 'Publish karein' }}</button>
+            Status: <b>{{ $ps === 'published' ? 'Published (والدين کي نظر اچي ٿو)' : 'Draft (لڪل)' }}</b>
+            <button type="submit">{{ $ps === 'published' ? 'Unpublish ڪريو' : 'Publish ڪريو' }}</button>
         </form>
         @php $pq = ['class' => $class, 'academic_year' => $year, 'exam_type' => $exam]; @endphp
         <p style="display:flex;gap:8px;flex-wrap:wrap">
-            <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (sab subjects)</a>
-            <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">Subject-wise print</a>
+            <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (سڀ مضمون)</a>
+            <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">مضمون وار print</a>
         </p>
     @endif
 
@@ -54,11 +54,11 @@
                 <tr><td>{{ $a }}</td><td>{{ $b }}</td><td>{{ $n }}</td></tr>
             @endforeach
         </table>
-        <form method="POST" action="{{ route('admin.results.relabel') }}" onsubmit="return confirm('{{ $year }} ke results naye session aur class mein muntaqil honge. Pehle CSV download kar li hai?')">
+        <form method="POST" action="{{ route('admin.results.relabel') }}" onsubmit="return confirm('{{ $year }} جا نتيجا نئين session ۽ ڪلاس ۾ منتقل ٿيندا. پهريان CSV download ڪئي آهي؟')">
             @csrf
             <input type="hidden" name="from" value="{{ $year }}">
             نئون سيشن: <input name="to" value="{{ $prevYear }}" style="width:120px">
-            <input name="confirm" placeholder="FIX likhein" autocomplete="off" style="width:110px">
+            <input name="confirm" placeholder="FIX لکو" autocomplete="off" style="width:110px">
             <button type="submit">درست ڪريو</button>
         </form>
     </details>
@@ -67,10 +67,10 @@
         <summary><b>Archive &amp; Reset Marks</b> ({{ $exam }} {{ $year }})</summary>
         <p class="sd-note">پهريان CSV download ڪريو، پوءِ ئي reset ڪريو. Reset انهن مارڪس کي هميشه لاءِ هٽائي ڇڏي ٿو.</p>
         <p><a href="{{ route('admin.results.archive', ['year' => $year, 'exam' => $exam]) }}">⬇ Marks CSV download</a></p>
-        <form method="POST" action="{{ route('admin.results.reset') }}" onsubmit="return confirm('{{ $exam }} {{ $year }} ke SAB marks hata diye jayenge. Pakka?')">
+        <form method="POST" action="{{ route('admin.results.reset') }}" onsubmit="return confirm('{{ $exam }} {{ $year }} جون سڀ مارڪون هٽايون وينديون. پڪ آهي؟')">
             @csrf
             <input type="hidden" name="year" value="{{ $year }}"><input type="hidden" name="exam" value="{{ $exam }}">
-            <input name="confirm" placeholder="RESET likhein" autocomplete="off" style="width:140px">
+            <input name="confirm" placeholder="RESET لکو" autocomplete="off" style="width:140px">
             <button type="submit" style="background:#b00020;color:#fff">Reset marks</button>
         </form>
     </details>
@@ -101,7 +101,7 @@
             </div>
         @endif
     @elseif ($class === '')
-        <p>Class chun kar "Dikhayen" dabayein.</p>
+        <p>ڪلاس چونڊي "ڏيکاريو" دٻايو.</p>
     @elseif ($rows->isEmpty())
         <p class="sd">هن ڪلاس لاءِ ڪو اسٽوڊنٽ رڪارڊ ناهي.</p>
     @elseif ($tab === 'subjects')

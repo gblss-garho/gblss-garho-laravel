@@ -40,7 +40,7 @@ class QuestionImporter
                 } elseif (preg_match('/^\(?([a-dA-D])[\)\.\:]\s*(.+)$/u', $line, $m) && ($text || $options)) {
                     $options[strtolower($m[1])] = trim($m[2]);
                 } elseif ($options) {
-                    $errors[] = "Sawal {$n}: option ke baad ye line samajh nahi aayi: ".mb_substr($line, 0, 40);
+                    $errors[] = "سوال {$n}: option کان پوءِ هي سٽ سمجهه ۾ نه آئي: ".mb_substr($line, 0, 40);
                     continue 2;
                 } else {
                     $text[] = preg_replace('/^(?:Q\s*\d*\s*[:.\)\-]|\d+\s*[.\)])\s*/iu', '', $line);
@@ -49,19 +49,19 @@ class QuestionImporter
 
             $q = trim(implode(' ', $text));
             if ($q === '') {
-                $errors[] = "Sawal {$n}: sawal ka matan nahi mila.";
+                $errors[] = "سوال {$n}: سوال جو متن نه مليو.";
                 continue;
             }
 
             if ($options) {
                 $letters = array_keys($options);
                 if (count($options) < 2 || $letters !== array_slice(['a', 'b', 'c', 'd'], 0, count($options))) {
-                    $errors[] = "Sawal {$n}: options a, b, c, d ki tarteeb mein hon (kam az kam 2).";
+                    $errors[] = "سوال {$n}: ترتيب a, b, c, d ۾ options هجن (گهٽ ۾ گهٽ 2).";
                     continue;
                 }
                 $correct = $ans !== null ? array_search(strtolower(mb_substr($ans, 0, 1)), $letters, true) : false;
                 if ($correct === false) {
-                    $errors[] = "Sawal {$n}: MCQ ka sahi jawab 'Ans: a' ki tarah likhein.";
+                    $errors[] = "سوال {$n}: صحيح جواب هيئن لکو 'Ans: a' (MCQ لاءِ).";
                     continue;
                 }
                 $items[] = ['text' => $q, 'options' => array_values($options), 'correct' => (int) $correct, 'answer' => null];

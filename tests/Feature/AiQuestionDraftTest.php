@@ -97,6 +97,6 @@ class AiQuestionDraftTest extends TestCase
 
     public function test_page_shows_the_ai_card(): void
     {
-        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('AI se sawal ka draft');
+        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('سوالن جو AI draft');
     }
 }

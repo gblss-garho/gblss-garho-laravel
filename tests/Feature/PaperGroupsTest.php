@@ -90,7 +90,7 @@ class PaperGroupsTest extends TestCase
         // no per-question marks on the MCQs, but 3/4/4/4 shown in the passage group
         $this->assertStringNotContainsString('(2 marks)', $h);
         $this->assertStringContainsString('(4 marks)', $h);
-        $this->assertStringNotContainsString('Marks ka hisab', $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent());
+        $this->assertStringNotContainsString('مارڪن جو حساب', $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent());
     }
 
     public function test_page_x_of_y_and_long_date_and_header_fields(): void
@@ -121,7 +121,7 @@ class PaperGroupsTest extends TestCase
         $this->actingAs($t)->put("/papers/{$p->id}", [
             'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VII', 'subject' => 'English', 'duration' => '45 Minutes', 'medium' => 'english', 'total_marks' => 80,
         ])->assertRedirect();
-        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Marks ka hisab')->assertSee('100');
+        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('مارڪن جو حساب')->assertSee('100');
         $this->assertSame(80.0, (float) $p->fresh()->total_marks);
 
         $this->actingAs($t)->put("/papers/{$p->id}", [
@@ -136,7 +136,7 @@ class PaperGroupsTest extends TestCase
         $p = $this->paper($t);
         $item = $p->items->first(fn ($i) => $i->group_key === 'g2');
         $this->actingAs($t)->put("/papers/{$p->id}/items/{$item->id}", ['question_text' => $item->question->question_text, 'marks' => 5, 'type' => 'short'])->assertRedirect();
-        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Q.2: heading mein 15 marks');
+        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Q.2: heading ۾ 15 مارڪون');
     }
 
     public function test_sets_keep_passage_and_shuffle_word_box(): void
@@ -164,7 +164,7 @@ class PaperGroupsTest extends TestCase
         $this->assertSame('g8', last($p->layout['groups'])['key']);
         // the old paper's printed total (100) is kept, and the page warns that the questions now add up to 106
         $this->assertSame(100.0, (float) $p->total_marks);
-        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Marks ka hisab')->assertSee('106');
+        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('مارڪن جو حساب')->assertSee('106');
         $h = $this->sheet($t, $p);
         $this->assertStringContainsString('Read and answer (Attempt any 2)', $h);
         $this->actingAs($t)->post("/papers/{$p->id}/groups/g8/move", ['dir' => 'up'])->assertRedirect();

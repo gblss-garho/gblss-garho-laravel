@@ -111,7 +111,7 @@ class ResultsController extends Controller
         ]);
 
         if (! $this->classSubjects($data['class'])->contains($data['subject'])) {
-            return back()->withInput()->with('error', 'Ye subject is class ka nahi hai: '.$data['subject'].'. Upar se subject chun kar dobara try karen.');
+            return back()->withInput()->with('error', 'هي مضمون هن ڪلاس جو ناهي: '.$data['subject'].'. مٿان مضمون چونڊي ٻيهر ڪوشش ڪريو.');
         }
 
         $now = now();

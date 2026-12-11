@@ -134,8 +134,8 @@ class PaperReferenceTest extends TestCase
     {
         $t = $this->teacher();
         $paper = $this->importAndMake($t);
-        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('Purane paper se shuru karen')->assertSee('Isi jaisa paper banayen');
-        $this->actingAs($t)->get("/papers/{$paper->id}/print")->assertOk()->assertSee('Badlen')->assertSee('Save karen')->assertSee('Bank se');
+        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('پراڻي پيپر مان شروع ڪريو')->assertSee('اهڙو ئي پيپر ٺاهيو');
+        $this->actingAs($t)->get("/papers/{$paper->id}/print")->assertOk()->assertSee('بدلايو')->assertSee('محفوظ ڪريو')->assertSee('بينڪ مان');
 
         auth()->logout();
         $item = $paper->items->first();

@@ -48,10 +48,10 @@ class ResultSessionFix
     public static function apply(string $from, string $to): int
     {
         if ($from === $to) {
-            throw new \InvalidArgumentException('Naya session purane se mukhtalif hona chahiye.');
+            throw new \InvalidArgumentException('نئون session پراڻي کان مختلف هجڻ گهرجي.');
         }
         if (StudentResult::where('academic_year', $to)->exists()) {
-            throw new \InvalidArgumentException("{$to} mein pehle se results maujood hain; mix hone se bachane ke liye ruk gaya.");
+            throw new \InvalidArgumentException("اڳ ۾ ئي {$to} ۾ نتيجا موجود آهن؛ ملي وڃڻ کان بچائڻ لاءِ ڪم روڪيو ويو.");
         }
 
         return DB::transaction(function () use ($from, $to) {

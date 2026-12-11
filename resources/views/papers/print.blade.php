@@ -25,6 +25,7 @@
             direction: {{ $paper->direction }}; text-align: {{ $start }};
         }
         .no-print { direction: ltr; text-align: left; font-family: system-ui, sans-serif; }
+        .no-print label, .no-print summary, .no-print b, .no-print .flash div { unicode-bidi: plaintext; }
         .tools { margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .btn { padding: 7px 12px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; font-size: 14px; border-radius: 6px; font-family: system-ui, sans-serif; }
         .box { border: 1px solid #999; border-radius: 8px; padding: 10px; background: #fafafa; margin-bottom: 10px; max-width: 760px; }
@@ -84,49 +85,49 @@
     @if($errors->any())<div class="no-print flash" style="background:#fee2e2;border:1px solid #dc2626">{{ $errors->first() }}</div>@endif
 
     <details class="no-print box">
-        <summary style="cursor:pointer;font-weight:700">Paper ki settings edit karen (title, time, date, zaban, sections)</summary>
+        <summary style="cursor:pointer;font-weight:700">پيپر جون settings بدلايو (title, time, date, ٻولي, sections)</summary>
         <form method="POST" action="{{ route('papers.update', $paper->id) }}">
             @csrf @method('PUT')
             <div class="row">
-                <div><label>Exam ka naam</label><input type="text" name="exam_title" value="{{ $paper->exam_title }}" required></div>
+                <div><label>امتحان جو نالو</label><input type="text" name="exam_title" value="{{ $paper->exam_title }}" required></div>
                 <div><label>Set / version</label><input type="text" name="version_label" value="{{ $paper->version_label }}" required></div>
                 <div><label>Class</label><select name="class_name">@foreach(['VI', 'VII', 'VIII'] as $c)<option value="{{ $c }}" @selected($paper->class_name === $c)>{{ $c }}</option>@endforeach</select></div>
                 <div><label>Subject</label><input type="text" name="subject" value="{{ $paper->subject }}" required></div>
                 <div><label>Time</label><input type="text" name="duration" value="{{ $paper->duration }}" required></div>
-                <div><label>Tareekh</label><input type="date" name="exam_date" value="{{ $paper->exam_date?->format('Y-m-d') }}"></div>
-                <div><label>Zaban</label><select name="medium">@foreach(['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'] as $k => $v)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $v }}</option>@endforeach</select></div>
-                <div><label>Total marks (khali = sawalon ka jod)</label><input type="number" step="0.5" name="total_marks" value="{{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}"></div>
+                <div><label>تاريخ</label><input type="date" name="exam_date" value="{{ $paper->exam_date?->format('Y-m-d') }}"></div>
+                <div><label>ٻولي</label><select name="medium">@foreach(['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'] as $k => $v)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $v }}</option>@endforeach</select></div>
+                <div><label>ڪل مارڪون (خالي = سوالن جو جوڙ)</label><input type="number" step="0.5" name="total_marks" value="{{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}"></div>
             </div>
             <div class="row">
-                <div><label>Section ke naam</label><select name="scheme"><option value="classic" @selected(($lay['scheme'] ?? 'classic') === 'classic')>Objective / Short / Long</option><option value="board" @selected(($lay['scheme'] ?? '') === 'board')>MCQs / CRQs / ERQs (board style)</option></select></div>
-                <div><label>Paper ka banner (upar bara naam, jaise MONTHLY TEST OCTOBER 2026)</label><input type="text" name="banner" dir="auto" value="{{ $lay['banner'] ?? '' }}"></div>
+                <div><label>Section جا نالا</label><select name="scheme"><option value="classic" @selected(($lay['scheme'] ?? 'classic') === 'classic')>Objective / Short / Long</option><option value="board" @selected(($lay['scheme'] ?? '') === 'board')>MCQs / CRQs / ERQs (board style)</option></select></div>
+                <div><label>پيپر جو banner (مٿي وڏو نالو، مثال MONTHLY TEST OCTOBER 2026)</label><input type="text" name="banner" dir="auto" value="{{ $lay['banner'] ?? '' }}"></div>
             </div>
-            <label>Header mein kaun se khane chhapen</label>
+            <label>Header ۾ ڪهڙا خانا ڇپجن</label>
             <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">
                 @php $on = \App\Support\PaperLayout::fields($lay); @endphp
                 @foreach(\App\Support\PaperLayout::FIELDS as $fk => $fl)<label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="fields[]" value="{{ $fk }}" @checked(in_array($fk, $on, true))> {{ $fl }}</label>@endforeach
-                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="long_date" value="1" @checked(! empty($lay['long_date']))> Lambi tareekh (Monday, 19 October 2026)</label>
-                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="answer_lines" value="1" @checked(! empty($lay['answer_lines']))> Short/Long ke neeche marks ke hisab se jawab ki lines</label>
+                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="long_date" value="1" @checked(! empty($lay['long_date']))> ڊگهي تاريخ (Monday, 19 October 2026)</label>
+                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="answer_lines" value="1" @checked(! empty($lay['answer_lines']))> جواب لاءِ سٽون: Short/Long هيٺان مارڪن جي حساب سان</label>
             </div>
-            <label>Hidayat (instructions)</label><textarea name="instructions" rows="2" dir="auto">{{ $paper->instructions }}</textarea>
+            <label>هدايتون (instructions)</label><textarea name="instructions" rows="2" dir="auto">{{ $paper->instructions }}</textarea>
             @foreach(['objective' => 'Section A (objective)', 'short' => 'Section B (short)', 'long' => 'Section C (long)'] as $k => $lab)
                 <div class="row">
-                    <div><label>{{ $lab }}: heading</label><input type="text" name="titles[{{ $k }}]" dir="auto" value="{{ $lay['titles'][$k] ?? '' }}" placeholder="khali = tayyar naam"></div>
-                    <div><label>{{ $lab }}: hidayat</label><input type="text" name="notes[{{ $k }}]" dir="auto" value="{{ $lay['notes'][$k] ?? '' }}" placeholder="jaise: Sab sawal hal karen"></div>
+                    <div><label>{{ $lab }}: heading</label><input type="text" name="titles[{{ $k }}]" dir="auto" value="{{ $lay['titles'][$k] ?? '' }}" placeholder="خالي = تيار نالو"></div>
+                    <div><label>{{ $lab }}: هدايت</label><input type="text" name="notes[{{ $k }}]" dir="auto" value="{{ $lay['notes'][$k] ?? '' }}" placeholder="مثال: سڀ سوال حل ڪريو"></div>
                 </div>
             @endforeach
-            <div style="margin-top:8px"><button type="submit" class="btn">Settings save karen</button></div>
+            <div style="margin-top:8px"><button type="submit" class="btn">Settings محفوظ ڪريو</button></div>
         </form>
         <form method="POST" action="{{ route('papers.format.save', $paper->id) }}" style="display:flex;gap:6px;margin:10px 0 0">
             @csrf
-            <input type="text" name="name" placeholder="Is paper ka format naam" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px;flex:1">
-            <button type="submit" class="btn">Format save karen</button>
+            <input type="text" name="name" placeholder="هن پيپر جي format جو نالو" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px;flex:1">
+            <button type="submit" class="btn">Format محفوظ ڪريو</button>
         </form>
     </details>
 
     @if(! empty($built['warnings']))
         <div class="no-print flash" style="background:#fef3c7;border:1px solid #d97706;max-width:760px">
-            <b>Marks ka hisab:</b>
+            <b>مارڪن جو حساب:</b>
             @foreach($built['warnings'] as $w)<div>&bull; {{ $w }}</div>@endforeach
         </div>
     @endif
@@ -200,26 +201,26 @@
                         @endif
                         <div class="no-print q-tools">
                             <form method="POST" action="{{ route('papers.items.move', [$paper->id, $item->id]) }}" style="margin:0;display:flex;gap:3px">@csrf
-                                <button type="submit" name="dir" value="up" class="btn" title="Upar">&uarr;</button><button type="submit" name="dir" value="down" class="btn" title="Neeche">&darr;</button>
+                                <button type="submit" name="dir" value="up" class="btn" title="مٿي">&uarr;</button><button type="submit" name="dir" value="down" class="btn" title="هيٺ">&darr;</button>
                             </form>
-                            <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="Bank se isi qisam ka doosra sawal">Badlen</button></form>
-                            <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('Ye sawal paper se hata den?')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Hatayen</button></form>
+                            <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="بينڪ مان ساڳي قسم جو ٻيو سوال">بدلايو</button></form>
+                            <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('هي سوال پيپر مان هٽايون؟')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">هٽايو</button></form>
                             <details>
                                 <summary class="btn" style="display:inline-block">Edit</summary>
                                 <form method="POST" action="{{ route('papers.items.update', [$paper->id, $item->id]) }}" class="q-edit">
                                     @csrf @method('PUT')
-                                    <label>Qisam</label>
+                                    <label>قسم</label>
                                     <select name="type" style="width:auto;padding:5px">@foreach(\App\Support\PaperFormats::TYPES as $tk => $tl)<option value="{{ $tk }}" @selected($q->type === $tk)>{{ $tl }}</option>@endforeach</select>
-                                    <label>Kis group (Q) mein</label>
-                                    <select name="group_key" style="width:auto;padding:5px"><option value="">Khud-ba-khud (qisam ke hisab se)</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}" @selected($item->group_key === $go['key'])>{{ $go['label'] }}</option>@endforeach</select>
-                                    <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
-                                    <label>MCQ ho to options (warna khali chhor den)</label>
+                                    <label>ڪهڙي group (Q) ۾</label>
+                                    <select name="group_key" style="width:auto;padding:5px"><option value="">پاڻمرادو (قسم جي حساب سان)</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}" @selected($item->group_key === $go['key'])>{{ $go['label'] }}</option>@endforeach</select>
+                                    <label>سوال</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
+                                    <label>جيڪڏهن MCQ آهي ته options (نه ته خالي ڇڏيو)</label>
                                     @foreach(['a', 'b', 'c', 'd'] as $k)
                                         <input type="text" name="options[{{ $k }}]" dir="auto" value="{{ $q->options[$k] ?? '' }}" placeholder="Option {{ strtoupper($k) }}">
                                     @endforeach
-                                    <label>Sahi jawab / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
+                                    <label>صحيح جواب / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
                                     <label>Marks</label><input type="text" name="marks" value="{{ $fmt($item->marks) }}" style="width:80px">
-                                    <div style="margin-top:6px"><button type="submit" class="btn">Save karen</button></div>
+                                    <div style="margin-top:6px"><button type="submit" class="btn">محفوظ ڪريو</button></div>
                                 </form>
                             </details>
                         </div>
@@ -231,16 +232,16 @@
                 @if(! $b['auto'])
                     <div class="no-print g-tools">
                         <form method="POST" action="{{ route('papers.groups.move', [$paper->id, $b['key']]) }}" style="margin:0;display:flex;gap:3px">@csrf
-                            <button type="submit" name="dir" value="up" class="btn" title="Group upar">&uarr; Q</button><button type="submit" name="dir" value="down" class="btn" title="Group neeche">&darr; Q</button>
+                            <button type="submit" name="dir" value="up" class="btn" title="Group مٿي">&uarr; Q</button><button type="submit" name="dir" value="down" class="btn" title="Group هيٺ">&darr; Q</button>
                         </form>
                         <details>
                             <summary class="btn" style="display:inline-block">Q{{ $b['no'] }} edit</summary>
                             <form method="POST" action="{{ route('papers.groups.update', [$paper->id, $b['key']]) }}" class="q-edit">
                                 @csrf @method('PUT')
                                 @include('papers._group-fields', ['g' => $b])
-                                <div style="margin-top:6px"><button type="submit" class="btn">Group save karen</button></div>
+                                <div style="margin-top:6px"><button type="submit" class="btn">Group محفوظ ڪريو</button></div>
                             </form>
-                            <form method="POST" action="{{ route('papers.groups.destroy', [$paper->id, $b['key']]) }}" style="margin-top:6px" onsubmit="return confirm('Ye group hata den? (sawal paper mein rahenge)')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Group hatayen</button></form>
+                            <form method="POST" action="{{ route('papers.groups.destroy', [$paper->id, $b['key']]) }}" style="margin-top:6px" onsubmit="return confirm('هي group هٽايون؟ (سوال پيپر ۾ رهندا)')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Group هٽايو</button></form>
                         </details>
                     </div>
                 @endif
@@ -251,34 +252,34 @@
     <div class="no-print box" style="margin-top:14px">
         <form method="POST" action="{{ route('papers.items.add', $paper->id) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             @csrf
-            <b>Bank se sawal shamil karen:</b>
+            <b>بينڪ مان سوال شامل ڪريو:</b>
             <select name="type" style="padding:6px;width:auto">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
-            <select name="group_key" style="padding:6px;width:auto"><option value="">Khud-ba-khud</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select>
+            <select name="group_key" style="padding:6px;width:auto"><option value="">پاڻمرادو</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select>
             <button type="submit" class="btn">+ Add</button>
         </form>
         <details style="margin-top:10px">
-            <summary style="cursor:pointer;font-weight:700">+ Naya group (Q): passage, word box, "any ONE", lines</summary>
+            <summary style="cursor:pointer;font-weight:700">+ نئون group (Q): passage, word box, "any ONE", lines</summary>
             <form method="POST" action="{{ route('papers.groups.store', $paper->id) }}" class="q-edit" style="width:100%">
                 @csrf
                 @include('papers._group-fields', ['g' => ['section' => 'short', 'heading' => '', 'instruction' => '', 'passage' => '', 'words' => [], 'attempt' => null, 'marks' => null, 'lines' => 0, 'choice' => false]])
-                <div style="margin-top:6px"><button type="submit" class="btn">Group banayen</button></div>
+                <div style="margin-top:6px"><button type="submit" class="btn">Group ٺاهيو</button></div>
             </form>
         </details>
         <details style="margin-top:10px">
-            <summary style="cursor:pointer;font-weight:700">+ Apna naya sawal likh kar shamil karen</summary>
+            <summary style="cursor:pointer;font-weight:700">+ پنهنجو نئون سوال لکي شامل ڪريو</summary>
             <form method="POST" action="{{ route('papers.items.own', $paper->id) }}">
                 @csrf
                 <div class="row">
-                    <div><label>Qisam</label><select name="type">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></div>
+                    <div><label>قسم</label><select name="type">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></div>
                     <div><label>Marks</label><input type="text" name="marks" value="1"></div>
-                    <div><label>Group</label><select name="group_key"><option value="">Khud-ba-khud</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select></div>
+                    <div><label>Group</label><select name="group_key"><option value="">پاڻمرادو</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select></div>
                 </div>
-                <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required></textarea>
+                <label>سوال</label><textarea name="question_text" rows="3" dir="auto" required></textarea>
                 <div class="row">
-                    @foreach(['a', 'b', 'c', 'd'] as $k)<div><label>Option {{ strtoupper($k) }} (sirf MCQ)</label><input type="text" name="options[{{ $k }}]" dir="auto"></div>@endforeach
+                    @foreach(['a', 'b', 'c', 'd'] as $k)<div><label>Option {{ strtoupper($k) }} (رڳو MCQ)</label><input type="text" name="options[{{ $k }}]" dir="auto"></div>@endforeach
                 </div>
-                <label>Sahi jawab / key (optional)</label><input type="text" name="correct_answer" dir="auto">
-                <div style="margin-top:8px"><button type="submit" class="btn">Sawal shamil karen</button></div>
+                <label>صحيح جواب / key (optional)</label><input type="text" name="correct_answer" dir="auto">
+                <div style="margin-top:8px"><button type="submit" class="btn">سوال شامل ڪريو</button></div>
             </form>
         </details>
     </div>
@@ -307,9 +308,9 @@
                 }
                 var el = document.getElementById('pg-info');
                 if (el) {
-                    el.textContent = 'A4 · ' + n + ' page' + (n > 1 ? 's' : '') + ' (max ' + MAX_PAGES + ')' + (fs < 1 ? ' · text chhota kiya' : '');
+                    el.textContent = 'A4 · ' + n + ' page' + (n > 1 ? 's' : '') + ' (max ' + MAX_PAGES + ')' + (fs < 1 ? ' · text ننڍو ڪيو ويو' : '');
                     el.style.color = n > MAX_PAGES ? '#b91c1c' : '#166534';
-                    if (n > MAX_PAGES) { el.textContent += ' — paper lamba hai, kuch sawal hatayen'; }
+                    if (n > MAX_PAGES) { el.textContent += ' — پيپر ڊگهو آهي، ڪجهه سوال هٽايو'; }
                 }
             }
             if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); } else { window.addEventListener('load', fit); }

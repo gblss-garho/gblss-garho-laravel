@@ -29,7 +29,7 @@ TXT;
     {
         $cfg = config('ai_tutor');
         if (! $cfg['api_key']) {
-            throw new \RuntimeException('AI abhi configure nahi hua: admin ko server par ANTHROPIC_API_KEY set karni hogi.');
+            throw new \RuntimeException('اڃا AI configure ناهي ٿيل: admin کي server تي ANTHROPIC_API_KEY set ڪرڻي پوندي.');
         }
 
         $kind = ['short' => 'short-answer questions', 'long' => 'long (descriptive) questions', 'fill_blank' => 'fill-in-the-blank questions (use ____ for the blank)', 'true_false' => 'true/false statements (answer is True or False)'][$writtenKind] ?? 'short-answer questions';
@@ -48,11 +48,11 @@ TXT;
                 ]);
         } catch (\Throwable $e) {
             report($e);
-            throw new \RuntimeException('AI se connect nahi ho saka. Thodi der baad koshish karein.');
+            throw new \RuntimeException('رابطو نه ٿي سگهيو (AI). ٿوري دير کان پوءِ ڪوشش ڪريو.');
         }
         if (! $resp->successful()) {
             \Log::warning('AI draft API error', ['status' => $resp->status()]);
-            throw new \RuntimeException('AI abhi jawab nahi de saka. Thodi der baad koshish karein.');
+            throw new \RuntimeException('هن وقت AI جواب نه ڏئي سگهي. ٿوري دير کان پوءِ ڪوشش ڪريو.');
         }
 
         $raw = trim(collect($resp->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
@@ -68,7 +68,7 @@ TXT;
         $items = ($start !== false && $end !== false && $end > $start)
             ? json_decode(substr($raw, $start, $end - $start + 1), true) : null;
         if (! is_array($items)) {
-            throw new \RuntimeException('AI ka jawab samajh nahi aaya. Dobara koshish karein.');
+            throw new \RuntimeException('جواب سمجهه ۾ نه آيو (AI). ٻيهر ڪوشش ڪريو.');
         }
 
         $blocks = [];
@@ -102,7 +102,7 @@ TXT;
         }
 
         if (! $blocks) {
-            throw new \RuntimeException('AI se koi theek sawal nahi mila. Dobara koshish karein.');
+            throw new \RuntimeException('ڪو صحيح سوال نه مليو (AI). ٻيهر ڪوشش ڪريو.');
         }
 
         return ['text' => implode("\n\n", $blocks), 'count' => count($blocks), 'skipped' => $skipped];

@@ -1,32 +1,32 @@
 @extends('layouts.portal')
 
-@section('title', 'Mere Results')
+@section('title', 'منهنجا نتيجا')
 
 @section('content')
-    <h1>{{ $own ? 'Mere Results' : 'Subject-wise Results' }}</h1>
+    <h1>{{ $own ? 'منهنجا نتيجا' : 'مضمون وار نتيجا' }}</h1>
 
     <form method="GET" action="{{ route('results.mine') }}">
         <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
         <input name="academic_year" value="{{ $academicYear }}" size="10" onchange="this.form.submit()">
-        <button type="submit">Dikhayen</button>
+        <button type="submit">ڏيکاريو</button>
     </form>
 
     @if (! $own && auth()->user()->role === 'teacher')
-        <p>Aap ke naam par koi subject assign nahi, is liye sab subjects dikhaye gaye hain. Admin se Timetable assignments mein apne subjects add karwayen.</p>
+        <p>توهان جي نالي ڪو مضمون مقرر ناهي، تنهن ڪري سڀ مضمون ڏيکاريا ويا آهن. پنهنجا مضمون Timetable assignments ۾ admin کان شامل ڪرايو.</p>
     @endif
 
-    <p><a href="{{ route('results.subject', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}"><b>🖨 {{ $own ? 'Mere sab subjects' : 'Sab subjects' }} ek sath print</b></a></p>
+    <p><a href="{{ route('results.subject', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}"><b>🖨 {{ $own ? 'منهنجا سڀ مضمون' : 'سڀ مضمون' }} گڏ print ڪريو</b></a></p>
 
     <div style="overflow-x:auto">
         <table border="1" cellpadding="8" style="border-collapse:collapse;width:100%">
-            <tr><th>Class</th><th>Subject</th><th>Marks</th><th></th></tr>
+            <tr><th>ڪلاس</th><th>مضمون</th><th>مارڪون</th><th></th></tr>
             @foreach ($list as $x)
                 @php $q = ['class' => $x['class'], 'subject' => $x['subject'], 'academic_year' => $academicYear, 'exam_type' => $examType]; @endphp
                 <tr>
                     <td>{{ $x['class'] }}</td>
                     <td>{{ $x['subject'] }}</td>
                     <td>{{ $x['done'] }} / {{ $x['of'] }}</td>
-                    <td><a href="{{ route('results.index', $q) }}">Marks likhen</a> · <a href="{{ route('results.subject', $q) }}">Print</a></td>
+                    <td><a href="{{ route('results.index', $q) }}">مارڪون لکو</a> · <a href="{{ route('results.subject', $q) }}">Print</a></td>
                 </tr>
             @endforeach
         </table>

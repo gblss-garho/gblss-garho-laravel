@@ -31,7 +31,7 @@ class AdminResultArchiveController extends Controller
         $data = $request->validate([
             'from' => ['required', 'string', 'max:20'], 'to' => ['required', 'regex:/^\d{4}-\d{4}$/'],
             'confirm' => ['required', 'in:FIX'],
-        ], ['confirm.in' => 'Tasdeeq ke liye box mein FIX likhein (capital letters).', 'to.regex' => 'Session aise likhein: 2025-2026']);
+        ], ['confirm.in' => 'تصديق لاءِ خاني ۾ FIX لکو (capital letters).', 'to.regex' => 'هيئن لکو session: 2025-2026']);
 
         try {
             $n = \App\Services\ResultSessionFix::apply($data['from'], $data['to']);
@@ -40,7 +40,7 @@ class AdminResultArchiveController extends Controller
         }
 
         return redirect()->route('admin.results.index', ['year' => $data['to']])
-            ->with('ok', "{$n} results {$data['from']} se {$data['to']} mein muntaqil ho gaye aur classes sahi ho gayin.");
+            ->with('ok', "{$n} نتيجا {$data['from']} مان {$data['to']} ۾ منتقل ٿيا ۽ ڪلاس صحيح ٿي ويا.");
     }
 
     public function reset(Request $request)
@@ -48,7 +48,7 @@ class AdminResultArchiveController extends Controller
         $data = $request->validate([
             'year' => ['required', 'string', 'max:20'], 'exam' => ['required', 'string', 'max:60'],
             'confirm' => ['required', 'in:RESET'],
-        ], ['confirm.in' => 'Reset ke liye box mein RESET likhein (capital letters).']);
+        ], ['confirm.in' => 'خاني ۾ RESET لکو (capital letters).']);
 
         $n = DB::transaction(function () use ($data) {
             $count = StudentResult::where('academic_year', $data['year'])->where('exam_type', $data['exam'])->delete();
@@ -58,6 +58,6 @@ class AdminResultArchiveController extends Controller
         });
 
         return redirect()->route('admin.results.index', ['year' => $data['year'], 'exam' => $data['exam']])
-            ->with('ok', "{$n} marks entries hata di gayin ({$data['exam']} {$data['year']}). Pehle download ki hui CSV mehfooz rakhein.");
+            ->with('ok', "{$n} مارڪن جون entries هٽايون ويون ({$data['exam']} {$data['year']}). اڳ download ڪيل CSV محفوظ رکو.");
     }
 }

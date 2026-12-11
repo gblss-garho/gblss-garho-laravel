@@ -120,7 +120,7 @@ class PaperToolsTest extends TestCase
     public function test_papers_page_lists_questions_and_import_form(): void
     {
         $this->bank();
-        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('MCQ easy 1')->assertSee('Import karen');
+        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('MCQ easy 1')->assertSee('Import ڪريو');
     }
 
     public function test_subject_match_ignores_case_and_spaces(): void

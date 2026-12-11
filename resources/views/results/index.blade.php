@@ -57,10 +57,10 @@
                     <label>Subject</label>
                     <select name="subject" onchange="this.form.submit()">
                         @if($mine->isNotEmpty())
-                            <optgroup label="Mere subjects">
+                            <optgroup label="منهنجا مضمون">
                                 @foreach($mine as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
                             </optgroup>
-                            <optgroup label="Baqi subjects">
+                            <optgroup label="باقي مضمون">
                                 @foreach($others as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
                             </optgroup>
                         @else
@@ -74,8 +74,8 @@
                 <a class="btn btn-sec" href="{{ route('results.gazette', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">
                     Print Class Gazette
                 </a>
-                <a class="btn btn-sec" href="{{ route('results.subject', ['class' => $class, 'subject' => $subject, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Is Subject ka Print</a>
-                <a class="btn btn-sec" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
+                <a class="btn btn-sec" href="{{ route('results.subject', ['class' => $class, 'subject' => $subject, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">هن مضمون جو print</a>
+                <a class="btn btn-sec" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">منهنجا نتيجا</a>
                 <a class="btn btn-sec" href="{{ route('papers.index') }}">Auto Paper Generator</a>
             </div>
         </form>

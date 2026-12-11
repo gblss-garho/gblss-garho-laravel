@@ -128,7 +128,7 @@ class PaperLayout
                 $marks = $b['items']->map(fn ($i) => round((float) $i->marks, 2))->unique();
                 $b['each'] = ($n > 1 && ! (int) ($b['attempt'] ?? 0) && ! $b['choice'] && $marks->count() === 1) ? (float) $marks->first() : null;
                 if ((float) ($b['marks'] ?? 0) > 0 && $n > 0 && ! (int) ($b['attempt'] ?? 0) && abs((float) $b['marks'] - $sum) > 0.01) {
-                    $warnings[] = $L['q'].$qNo.': heading mein '.self::fmt($b['marks']).' marks hain lekin sawalon ke marks ka jod '.self::fmt($sum).' hai.';
+                    $warnings[] = $L['q'].$qNo.': heading ۾ '.self::fmt($b['marks']).' مارڪون آهن پر سوالن جي مارڪن جو جوڙ '.self::fmt($sum).' آهي.';
                 }
                 $total += $b['counted'];
                 $rows[] = $b;
@@ -141,7 +141,7 @@ class PaperLayout
         }
 
         if (! empty($lay['total_manual']) && (float) $paper->total_marks > 0 && abs((float) $paper->total_marks - $total) > 0.01) {
-            array_unshift($warnings, 'Header mein Total Marks '.self::fmt($paper->total_marks).' likha hai lekin sawalon ke marks ka jod '.self::fmt($total).' hai. Marks theek karen ya Total khali chhor den.');
+            array_unshift($warnings, 'لکيل Total Marks (header ۾) '.self::fmt($paper->total_marks).' آهن پر سوالن جي مارڪن جو جوڙ '.self::fmt($total).' آهي. مارڪون ٺيڪ ڪريو يا Total خالي ڇڏيو.');
         }
 
         return ['sections' => $sections, 'warnings' => $warnings, 'total' => $total];

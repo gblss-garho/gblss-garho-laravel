@@ -47,7 +47,7 @@
             <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
             <input name="academic_year" value="{{ $academicYear }}" size="9" onchange="this.form.submit()">
             <label>Marks per subject <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:60px" onchange="this.form.submit()"></label>
-            <label><input type="checkbox" name="entered" value="1" @checked($onlyEntered) onchange="this.form.submit()"> Sirf marks wale subjects</label>
+            <label><input type="checkbox" name="entered" value="1" @checked($onlyEntered) onchange="this.form.submit()"> رڳو مارڪن وارا مضمون</label>
         </form>
         @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
         @if (empty($sheet['columns']))
@@ -91,7 +91,7 @@
                             <td>{{ str_pad($r['sr'], 2, '0', STR_PAD_LEFT) }}</td>
                             <td>{{ $st->seat_no ?: '-' }}</td>
                             <td>{{ $st->gr_number ?: '-' }}</td>
-                            <td class="name">{{ $st->name }} {{ in_array(strtolower((string) $st->gender), ['f', 'female']) ? 'D/o' : 'S/o' }} {{ $st->father_name }}</td>
+                            <td class="name">{{ $st->name }} {{ filled($st->father_name) ? (in_array(strtolower((string) $st->gender), ['f', 'female']) ? 'D/o ' : 'S/o ').$st->father_name : '' }}</td>
                             @foreach ($r['cells'] as $v)
                                 <td>{{ $v === null ? 'A' : ($v === '' ? '' : RS::fmt($v)) }}</td>
                             @endforeach

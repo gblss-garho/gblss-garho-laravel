@@ -183,12 +183,12 @@ class PaperGeneratorController extends Controller
                 foreach ($counts as $type => $n) {
                     $picked = $this->pickBalanced($pool->where('type', $type)->values(), $n);
                     if ($picked->count() < $n) {
-                        $warnings[] = strtoupper($type).': '.$n.' chahiye the, bank mein sirf '.$picked->count().' mile.';
+                        $warnings[] = strtoupper($type).': '.$n.' گهربل هئا، بينڪ ۾ رڳو '.$picked->count().' مليا.';
                     }
                     $selected = $selected->merge($picked);
                 }
                 if ($selected->isEmpty()) {
-                    return back()->withInput()->withErrors(['generate' => 'In ginti ke mutabiq bank mein koi sawal nahi mila.']);
+                    return back()->withInput()->withErrors(['generate' => 'ان انگ مطابق بينڪ ۾ ڪو سوال نه مليو.']);
                 }
                 $data['total_marks'] = (float) $selected->sum(fn ($q) => (float) $q->default_marks);
             } else {
@@ -302,7 +302,7 @@ class PaperGeneratorController extends Controller
 
         $back = redirect()->route('papers.print', $first->id);
         if ($sets > 1) {
-            $back->with('success', $sets.' sets ban gaye (Set A se Set '.chr(64 + $sets).'). Baqi sets "Recent Generated Papers" mein hain.');
+            $back->with('success', $sets.' sets ٺهي ويا (Set A کان Set '.chr(64 + $sets).' تائين). باقي sets "Recent Generated Papers" ۾ آهن.');
         }
 
         return $warnings ? $back->with('warnings', $warnings) : $back;
@@ -347,7 +347,7 @@ class PaperGeneratorController extends Controller
                 ? PaperQuestion::whereIn('id', $ref->question_ids)->get()->sortBy(fn ($q) => array_search($q->id, $ref->question_ids, true))->values()
                 : collect();
             if (! $ref || $questions->isEmpty()) {
-                return back()->withInput()->withErrors(['generate' => 'Ye purana paper ya uske sawal nahi mile (shayad hata diye gaye). Dobara upload karen.']);
+                return back()->withInput()->withErrors(['generate' => 'هي پراڻو پيپر يا ان جا سوال نه مليا (شايد هٽايا ويا). ٻيهر upload ڪريو.']);
             }
             $this->reference = $questions;
             $this->refLayout = ! empty($ref->layout['groups']) ? (array) $ref->layout : null;
@@ -363,7 +363,7 @@ class PaperGeneratorController extends Controller
 
         $f = PaperFormats::resolve((string) $d['format']);
         if (! $f) {
-            return back()->withInput()->withErrors(['generate' => 'Ye format nahi mila. Dobara chunen.']);
+            return back()->withInput()->withErrors(['generate' => 'هي format نه مليو. ٻيهر چونڊيو.']);
         }
 
         $merge = [
@@ -394,7 +394,7 @@ class PaperGeneratorController extends Controller
         ]);
         $counts = $this->countsFrom($d);
         if (! $counts) {
-            return back()->withInput()->withErrors(['format' => 'Kam az kam ek qisam ke sawal ki ginti likhen.']);
+            return back()->withInput()->withErrors(['format' => 'گهٽ ۾ گهٽ هڪ قسم جي سوالن جو انگ لکو.']);
         }
         PaperFormat::create([
             'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => trim($d['exam_title']),
@@ -402,7 +402,7 @@ class PaperGeneratorController extends Controller
             'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'counts' => $counts,
         ]);
 
-        return back()->with('success', 'Format save ho gaya. Ab "Aasaan tareeqa" mein ye format dikhega.');
+        return back()->with('success', 'محفوظ ٿي ويو. هاڻي "آسان طريقو" ۾ هي format ڏسبو.');
     }
 
     /** Remember the layout of a paper that was already made (counts per type, time, title, language). */
@@ -418,7 +418,7 @@ class PaperGeneratorController extends Controller
             }
         }
         if (! $counts) {
-            return back()->withErrors(['format' => 'Is paper mein koi sawal nahi.']);
+            return back()->withErrors(['format' => 'هن پيپر ۾ ڪو سوال ناهي.']);
         }
         $lay = (array) $paper->layout;
         $ids = null;
@@ -452,16 +452,16 @@ class PaperGeneratorController extends Controller
             'question_ids' => $ids, 'layout' => $saved,
         ]);
 
-        return back()->with('success', 'Is paper ka format "'.trim($d['name']).'" naam se save ho gaya.');
+        return back()->with('success', 'هن پيپر جو format "'.trim($d['name']).'" نالي سان محفوظ ٿي ويو.');
     }
 
     public function destroyFormat(Request $request, PaperFormat $format)
     {
         $u = $request->user();
-        abort_unless($u->role === 'admin' || (int) $format->created_by === (int) $u->id, 403, 'Ye format kisi aur ne banaya hai.');
+        abort_unless($u->role === 'admin' || (int) $format->created_by === (int) $u->id, 403, 'هي format ڪنهن ٻئي ٺاهيو آهي.');
         $format->delete();
 
-        return back()->with('success', 'Format hata diya gaya.');
+        return back()->with('success', 'هٽايو ويو format.');
     }
 
     /** @return array<string,int> */
@@ -493,7 +493,7 @@ class PaperGeneratorController extends Controller
 
         $parsed = QuestionImporter::parse($meta['text']);
         if (count($parsed['items']) > 200) {
-            return back()->withInput()->withErrors(['import' => 'Ek baar mein 200 se zyada sawal nahi. Do hisson mein daalen.']);
+            return back()->withInput()->withErrors(['import' => 'هڪ ڀيري ۾ 200 کان وڌيڪ سوال نه. ٻن حصن ۾ وجهو.']);
         }
 
         foreach ($parsed['items'] as $it) {
@@ -516,7 +516,7 @@ class PaperGeneratorController extends Controller
             ]);
         }
 
-        $msg = count($parsed['items']).' sawal bank mein save hue.';
+        $msg = count($parsed['items']).' سوال بينڪ ۾ محفوظ ٿيا.';
         if (filled($meta['format_name'] ?? null) && $parsed['items']) {
             $counts = [];
             foreach ($parsed['items'] as $it) {
@@ -527,7 +527,7 @@ class PaperGeneratorController extends Controller
                 'name' => trim($meta['format_name']), 'created_by' => $request->user()->id, 'exam_title' => trim($meta['format_name']),
                 'duration' => '1 Hour', 'counts' => $counts,
             ]);
-            $msg .= ' Is purane paper ka format "'.trim($meta['format_name']).'" naam se bhi save ho gaya.';
+            $msg .= ' هن پراڻي پيپر جو format "'.trim($meta['format_name']).'" نالي سان به محفوظ ٿي ويو.';
         }
         $back = back()->with('success', $msg);
 
@@ -548,20 +548,20 @@ class PaperGeneratorController extends Controller
         if ($request->hasFile('paper_file')) {
             $read = PastPaperReader::textFrom($request->file('paper_file'));
             if ($read === null) {
-                return back()->withInput()->withErrors(['past' => 'File padhi nahi gayi. Word (.docx) ya .txt file den, ya paper ka matn neeche paste karen.']);
+                return back()->withInput()->withErrors(['past' => 'فائل پڙهي نه سگهي. Word (.docx) يا .txt فائل ڏيو، يا پيپر جو متن هيٺ paste ڪريو.']);
             }
             $text = $read;
         }
         if (trim($text) === '') {
-            return back()->withInput()->withErrors(['past' => 'Paper ki file den ya uska matn paste karen.']);
+            return back()->withInput()->withErrors(['past' => 'پيپر جي فائل ڏيو يا ان جو متن paste ڪريو.']);
         }
 
         $parsed = PastPaperReader::parse($text);
         if (! $parsed['items']) {
-            return back()->withInput()->withErrors(['past' => $parsed['errors'][0] ?: 'Is paper mein sawal nahi mile.']);
+            return back()->withInput()->withErrors(['past' => $parsed['errors'][0] ?: 'هن پيپر ۾ سوال نه مليا.']);
         }
         if (count($parsed['items']) > 200) {
-            return back()->withInput()->withErrors(['past' => 'Ek baar mein 200 se zyada sawal nahi.']);
+            return back()->withInput()->withErrors(['past' => 'هڪ ڀيري ۾ 200 کان وڌيڪ سوال نه.']);
         }
 
         $subject = trim($d['subject']);
@@ -611,7 +611,7 @@ class PaperGeneratorController extends Controller
 
         $extra = $parsed['groups'] ? ' ('.count($parsed['groups']).' groups: passage, word box, "any ONE/FOUR" waghera pehchane gaye)' : '';
 
-        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye'.$extra.' aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
+        return back()->with('success', count($parsed['items']).' سوال بينڪ ۾ اچي ويا'.$extra.' ۽ format "'.$format->name.'" ('.$format->summary().') ٺهي ويو. هاڻي مٿي "نئون پيپر" ۾ "پراڻي پيپر مان شروع ڪريو" چونڊي پيپر ٺاهيو، پوءِ print صفحي تي سوال بدلايو يا edit ڪريو. MCQ جو صحيح جواب edit ۾ پاڻ لکڻو پوندو.');
     }
 
     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
@@ -628,14 +628,14 @@ class PaperGeneratorController extends Controller
             'language' => 'required|in:English,Sindhi,Urdu',
         ]);
         if ($d['mcq_count'] + $d['written_count'] < 1) {
-            return back()->withInput()->withErrors(['ai' => 'Kam az kam ek sawal likhwana hai.']);
+            return back()->withInput()->withErrors(['ai' => 'گهٽ ۾ گهٽ هڪ سوال لکرائڻو آهي.']);
         }
 
         // Each AI call costs money: cap per user per day.
         $key = 'ai-draft:'.$request->user()->id.':'.now()->toDateString();
         $limit = (int) config('ai_tutor.draft_daily_limit');
         if ((int) Cache::get($key, 0) >= $limit) {
-            return back()->withInput()->withErrors(['ai' => "Aaj ki $limit AI koshishein poori ho gayin. Kal dobara karein."]);
+            return back()->withInput()->withErrors(['ai' => "اڄ جون $limit AI ڪوششون پوريون ٿي ويون. سڀاڻي ٻيهر ڪريو."]);
         }
 
         try {
@@ -648,21 +648,21 @@ class PaperGeneratorController extends Controller
         Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfDay());
 
         return back()->withInput()->with('draft_text', $out['text'])
-            ->with('success', $out['count'].' sawal ka draft neeche "Bohat saare sawal" ke dabbe mein hai'.($out['skipped'] ? " ({$out['skipped']} kharab sawal chhor diye)" : '').'. Parh kar theek karen, phir Import dabayen.');
+            ->with('success', $out['count'].' سوالن جو draft هيٺ "گهڻا سوال" واري خاني ۾ آهي'.($out['skipped'] ? " ({$out['skipped']} خراب سوال ڇڏيا ويا)" : '').'. پڙهي ٺيڪ ڪريو، پوءِ Import دٻايو.');
     }
 
     public function destroyQuestion(PaperQuestion $question)
     {
         $question->delete();
 
-        return back()->with('success', 'Sawal hata diya gaya.');
+        return back()->with('success', 'سوال هٽايو ويو.');
     }
 
     public function destroyPaper(GeneratedPaper $paper)
     {
         $paper->delete();
 
-        return redirect()->route('papers.index')->with('success', 'Paper delete ho gaya.');
+        return redirect()->route('papers.index')->with('success', 'پيپر delete ٿي ويو.');
     }
 
     // ---------- change a made paper: swap / edit / remove / add a question ----------
@@ -697,12 +697,12 @@ class PaperGeneratorController extends Controller
         $type = $it->question?->type;
         $new = $type ? $this->spare($paper, $type)->shuffle()->first() : null;
         if (! $new) {
-            return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila. Pehle bank mein naye sawal daalen.']);
+            return back()->withErrors(['paper' => 'بينڪ ۾ هن قسم جو ٻيو ڪو سوال نه مليو. پهريان بينڪ ۾ نوان سوال وجهو.']);
         }
         $it->update(['paper_question_id' => $new->id, 'marks' => $new->default_marks]);
         $this->refreshTotal($paper);
 
-        return back()->with('success', 'Sawal badal diya gaya.');
+        return back()->with('success', 'سوال بدلايو ويو.');
     }
 
     public function removeItem(GeneratedPaper $paper, int $item)
@@ -710,7 +710,7 @@ class PaperGeneratorController extends Controller
         $this->itemOf($paper, $item)->delete();
         $this->refreshTotal($paper);
 
-        return back()->with('success', 'Sawal paper se hata diya (bank mein maujood hai).');
+        return back()->with('success', 'سوال پيپر مان هٽايو ويو (بينڪ ۾ موجود آهي).');
     }
 
     /** Edit the wording / options / key / marks. The bank (and the saved past paper) keep the original; a changed question becomes a new bank copy. */
@@ -742,7 +742,7 @@ class PaperGeneratorController extends Controller
                 }
             }
             if (count($opts) < 2) {
-                return back()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
+                return back()->withErrors(['paper' => 'گهٽ ۾ گهٽ 2 options گهرجن (MCQ لاءِ).']);
             }
         }
         $text = trim($d['question_text']);
@@ -761,7 +761,7 @@ class PaperGeneratorController extends Controller
         }
         $this->refreshTotal($paper);
 
-        return back()->with('success', 'Sawal theek ho gaya.');
+        return back()->with('success', 'سوال ٺيڪ ٿي ويو.');
     }
 
     public function addItem(Request $request, GeneratedPaper $paper)
@@ -769,7 +769,7 @@ class PaperGeneratorController extends Controller
         $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES), 'group_key' => 'nullable|string|max:20']);
         $new = $this->spare($paper, $d['type'])->shuffle()->first();
         if (! $new) {
-            return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila.']);
+            return back()->withErrors(['paper' => 'بينڪ ۾ هن قسم جو ٻيو ڪو سوال نه مليو.']);
         }
         GeneratedPaperItem::create([
             'generated_paper_id' => $paper->id, 'paper_question_id' => $new->id,
@@ -778,7 +778,7 @@ class PaperGeneratorController extends Controller
         ]);
         $this->refreshTotal($paper);
 
-        return back()->with('success', 'Bank se ek aur sawal shamil ho gaya.');
+        return back()->with('success', 'بينڪ مان هڪ ٻيو سوال شامل ٿي ويو.');
     }
 
     /** Edit the paper itself: title, class, subject, time, date, language, instructions, total marks, section headings and notes. */
@@ -832,7 +832,7 @@ class PaperGeneratorController extends Controller
             $this->refreshTotal($paper);
         }
 
-        return back()->with('success', 'Paper ki settings save ho gayin.');
+        return back()->with('success', 'پيپر جون settings محفوظ ٿي ويون.');
     }
 
     private function validGroup(GeneratedPaper $paper, ?string $key): ?string
@@ -883,7 +883,7 @@ class PaperGeneratorController extends Controller
         $groups[] = $g;
         $this->saveGroups($paper, $groups);
 
-        return back()->with('success', 'Naya group (sawal ka hissa) ban gaya. Ab sawal ke "Edit" mein usay is group mein daalen.');
+        return back()->with('success', 'نئون group (سوال جو حصو) ٺهي ويو. هاڻي سوال جي "Edit" ۾ ان کي هن group ۾ وجهو.');
     }
 
     public function updateGroup(Request $request, GeneratedPaper $paper, string $key)
@@ -900,7 +900,7 @@ class PaperGeneratorController extends Controller
         abort_unless($found, 404);
         $this->saveGroups($paper, $groups);
 
-        return back()->with('success', 'Group theek ho gaya.');
+        return back()->with('success', 'ٺيڪ ٿي ويو group.');
     }
 
     public function destroyGroup(GeneratedPaper $paper, string $key)
@@ -909,7 +909,7 @@ class PaperGeneratorController extends Controller
         GeneratedPaperItem::where('generated_paper_id', $paper->id)->where('group_key', $key)->update(['group_key' => null]);
         $this->saveGroups($paper, $groups);
 
-        return back()->with('success', 'Group hata diya gaya (uske sawal paper mein baqi hain).');
+        return back()->with('success', 'هٽايو ويو group (ان جا سوال پيپر ۾ باقي آهن).');
     }
 
     public function moveGroup(Request $request, GeneratedPaper $paper, string $key)
@@ -972,7 +972,7 @@ class PaperGeneratorController extends Controller
                 }
             }
             if (count($opts) < 2) {
-                return back()->withInput()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
+                return back()->withInput()->withErrors(['paper' => 'گهٽ ۾ گهٽ 2 options گهرجن (MCQ لاءِ).']);
             }
         }
         $q = PaperQuestion::create([
@@ -987,7 +987,7 @@ class PaperGeneratorController extends Controller
         ]);
         $this->refreshTotal($paper);
 
-        return back()->with('success', 'Aapka sawal paper mein shamil ho gaya.');
+        return back()->with('success', 'توهان جو سوال پيپر ۾ شامل ٿي ويو.');
     }
 
     public function printView(GeneratedPaper $paper, Request $request)
