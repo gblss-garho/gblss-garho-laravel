@@ -74,6 +74,8 @@
                 <a class="btn btn-sec" href="{{ route('results.gazette', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">
                     Print Class Gazette
                 </a>
+                <a class="btn btn-sec" href="{{ route('results.subject', ['class' => $class, 'subject' => $subject, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Is Subject ka Print</a>
+                <a class="btn btn-sec" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
                 <a class="btn btn-sec" href="{{ route('papers.index') }}">Auto Paper Generator</a>
             </div>
         </form>

@@ -36,6 +36,7 @@
             <div class="tiles">
                 <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
 <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+<a class="tile" href="{{ route('results.mine', [], false) }}"><b>Mere Results</b><span>Subject-wise result print</span></a>
 <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
 <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>

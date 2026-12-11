@@ -67,17 +67,33 @@ class ResultSheet
     }
 
     /**
+     * Roll order: General Register numbers first (1, 2, 3 ...), then the provisional ones (P-1, P-2 ... P-10).
+     */
+    public static function sortStudents(Collection $students): Collection
+    {
+        $key = function ($s) {
+            $gr = trim((string) ($s->gr_number ?? ''));
+            preg_match('/\d+/', $gr, $m);
+
+            return [str_starts_with(strtoupper($gr), 'P') ? 1 : 0, isset($m[0]) ? (int) $m[0] : PHP_INT_MAX, (string) ($s->name ?? ''), (string) ($s->id ?? '')];
+        };
+
+        return $students->sort(fn ($a, $b) => $key($a) <=> $key($b))->values();
+    }
+
+    /**
      * @param Collection $students  active students of the class, in the order they must be printed
      * @param Collection $results   student_results rows of this class / year / exam
      * @return array{columns:array,rows:array,stats:array,max:float,pending:array}
      */
-    public static function build(Collection $students, Collection $results, float $perSubject = 100): array
+    public static function build(Collection $students, Collection $results, float $perSubject = 100, array $allSubjects = []): array
     {
         $results = $results->filter(fn ($r) => self::isReal($r->subject))->values();
 
         // one column per subject; two spellings of the same subject share a column
         $columns = [];
-        foreach ($results->pluck('subject')->unique() as $subject) {
+        // $allSubjects adds a column for a class subject even before its marks are entered
+        foreach ($results->pluck('subject')->merge($allSubjects)->unique() as $subject) {
             $key = self::key($subject);
             if (! isset($columns[$key])) {
                 [$order, $label] = self::label($subject);
@@ -88,7 +104,9 @@ class ResultSheet
         $columns = array_values($columns);
 
         $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy(fn ($r) => self::key($r->subject)));
-        $max = $perSubject * count($columns);
+        // a subject with no marks at all is printed as an empty column and is not counted in the total
+        $entered = $results->map(fn ($r) => self::key($r->subject))->unique()->flip();
+        $max = $perSubject * count($entered);
 
         $rows = [];
         foreach ($students as $i => $st) {
@@ -97,7 +115,8 @@ class ResultSheet
             $total = 0.0;
             foreach ($columns as $c) {
                 $row = $marks->get($c['key']);
-                $cells[] = $row ? (float) $row->score : null;      // null = absent / not entered
+                // null = absent in this subject, '' = nobody's marks entered yet
+                $cells[] = $row ? (float) $row->score : ($entered->has($c['key']) ? null : '');
                 $total += $row ? (float) $row->score : 0;
             }
             $appeared = $marks->isNotEmpty();

@@ -64,9 +64,8 @@ class ResultsController extends Controller
             ->where(function ($q) {
                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
             })
-            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')
-            ->orderBy('id')
             ->get();
+        $students = ResultSheet::sortStudents($students);
 
         // everybody may enter any subject (the teachers share the work); a teacher's own subjects are listed first
         $subjects = $this->classSubjects($class);
@@ -175,9 +174,8 @@ class ResultsController extends Controller
             ->where(function ($q) {
                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
             })
-            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')
-            ->orderBy('id')
             ->get();
+        $students = ResultSheet::sortStudents($students);
 
         $results = DB::table('student_results')
             ->where('class', $class)
@@ -185,11 +183,122 @@ class ResultsController extends Controller
             ->where('exam_type', $examType)
             ->get();
 
-        $sheet = ResultSheet::build($students, $results, $perSubject);
+        $onlyEntered = $request->boolean('entered');
+        $all = $onlyEntered || $results->isEmpty() ? [] : $this->classSubjects($class)->all();
+        $sheet = ResultSheet::build($students, $results, $perSubject, $all);
 
         $examTypes = $this->examTypes($examType);
         $classes = $this->classes;
 
-        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes'));
+        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes', 'perSubject', 'onlyEntered'));
+    }
+
+    /** Year and exam from the link, otherwise those of the latest marks entered. */
+    private function period(Request $request): array
+    {
+        $latest = DB::table('student_results')->orderByDesc('updated_at')->orderByDesc('id')->first();
+
+        return [
+            (string) $request->get('academic_year', $latest->academic_year ?? self::currentYear()),
+            (string) $request->get('exam_type', $latest->exam_type ?? 'Terminal Examination'),
+        ];
+    }
+
+    private function activeStudents(string $class): \Illuminate\Support\Collection
+    {
+        return ResultSheet::sortStudents(\App\Models\Student::where('class', $class)
+            ->where(function ($q) {
+                $q->whereNull('passed_out')->orWhere('passed_out', 0);
+            })->get());
+    }
+
+    /** One entry per class + subject: a teacher's own assignments, or every class subject for admin / no assignment. */
+    private function paperList(): array
+    {
+        $list = [];
+        foreach ($this->classes as $class) {
+            foreach ($this->mySubjects($class) as $subject) {
+                $list[] = ['class' => $class, 'subject' => $subject];
+            }
+        }
+        if ($list) {
+            return [$list, true];
+        }
+        foreach ($this->classes as $class) {
+            foreach ($this->classSubjects($class) as $subject) {
+                $list[] = ['class' => $class, 'subject' => $subject];
+            }
+        }
+
+        return [$list, false];
+    }
+
+    /** "Mere Results": every class + subject with its progress and its own print button. */
+    public function myResults(Request $request)
+    {
+        [$academicYear, $examType] = $this->period($request);
+        [$list, $own] = $this->paperList();
+
+        $done = DB::table('student_results')->where('academic_year', $academicYear)->where('exam_type', $examType)->get()
+            ->groupBy('class');
+        $roll = [];
+        foreach ($list as &$item) {
+            $class = $item['class'];
+            $roll[$class] ??= $this->activeStudents($class)->pluck('id')->flip();
+            $key = ResultSheet::key($item['subject']);
+            $item['done'] = ($done[$class] ?? collect())
+                ->filter(fn ($r) => ResultSheet::key($r->subject) === $key && $roll[$class]->has($r->student_id))
+                ->pluck('student_id')->unique()->count();
+            $item['of'] = $roll[$class]->count();
+        }
+        unset($item);
+
+        $examTypes = $this->examTypes($examType);
+
+        return view('results.mine', compact('list', 'own', 'academicYear', 'examType', 'examTypes'));
+    }
+
+    /** Printable result of one class + subject, or (without them) of all the teacher's subjects, one after another. */
+    public function printSubject(Request $request)
+    {
+        [$academicYear, $examType] = $this->period($request);
+        $perSubject = max(1, (float) $request->get('max', 100));
+        $class = (string) $request->get('class', '');
+        $subject = (string) $request->get('subject', '');
+
+        if ($class !== '' && $subject !== '') {
+            abort_unless(in_array($class, $this->classes, true) && $this->classSubjects($class)->contains($subject), 404);
+            $list = [['class' => $class, 'subject' => $subject]];
+        } else {
+            [$list] = $this->paperList();
+            if ($class !== '') {
+                $list = array_values(array_filter($list, fn ($x) => $x['class'] === $class));
+            }
+        }
+
+        $sheets = [];
+        foreach ($list as $item) {
+            $key = ResultSheet::key($item['subject']);
+            $scores = DB::table('student_results')->where('class', $item['class'])
+                ->where('academic_year', $academicYear)->where('exam_type', $examType)->orderBy('updated_at')->get()
+                ->filter(fn ($r) => ResultSheet::isReal($r->subject) && ResultSheet::key($r->subject) === $key)
+                ->pluck('score', 'student_id');
+            $students = $this->activeStudents($item['class']);
+            $mine = $students->filter(fn ($s) => $scores->has($s->id));
+            // printing everything: leave out subjects that have no marks yet
+            if (count($list) > 1 && $mine->isEmpty()) {
+                continue;
+            }
+            $passed = $mine->filter(fn ($s) => (float) $scores[$s->id] / $perSubject * 100 >= ResultSheet::PASS_PERCENT)->count();
+            $teacher = \App\Models\TeachingAssignment::with('teacher:id,name')->where('class_name', $item['class'])->get()
+                ->first(fn ($a) => ResultSheet::key($a->subject) === $key)?->teacher?->name;
+
+            $sheets[] = $item + [
+                'students' => $students, 'scores' => $scores, 'teacher' => $teacher,
+                'appeared' => $mine->count(), 'passed' => $passed,
+            ];
+        }
+
+        return view('results.subject', compact('sheets', 'academicYear', 'examType', 'perSubject'));
     }
 }

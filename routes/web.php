@@ -341,4 +341,6 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::get('/marks-entry', [$rc, 'index'])->name('results.index');
     Route::post('/marks-entry/save', [$rc, 'saveMarks'])->name('results.marks.save');
     Route::get('/marks-entry/gazette', [$rc, 'printGazette'])->name('results.gazette');
+    Route::get('/marks-entry/my-results', [$rc, 'myResults'])->name('results.mine');
+    Route::get('/marks-entry/subject-sheet', [$rc, 'printSubject'])->name('results.subject');
 });

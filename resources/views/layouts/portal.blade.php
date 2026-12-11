@@ -251,6 +251,7 @@
         $nav = [
             ['Dashboard', route('teacher.dashboard', [], false), 'teacher/dashboard*'],
             ['Marks Entry', route('results.index', [], false), 'marks-entry*'],
+            ['Mere Results', route('results.mine', [], false), 'marks-entry/my-results*'],
             ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*'],
             ['Auto Paper', route('papers.index', [], false), 'papers*'],
             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
@@ -425,6 +426,7 @@
                 ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
+                ['Mere Results', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
                 ['Auto Paper', route('papers.index', [], false), 'papers*', '📄'],
                 ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*', '✅'],

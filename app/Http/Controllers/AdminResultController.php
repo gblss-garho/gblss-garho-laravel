@@ -27,7 +27,9 @@ class AdminResultController extends Controller
                 'student' => $g->first()->student,
                 'scores' => $g->pluck('score', 'subject'),
                 'total' => $g->sum('score'),
-            ])->sortBy(fn ($r) => (int) ($r['student']->gr_number ?? 0))->values();
+            ]);
+            $order = \App\Support\ResultSheet::sortStudents($rows->pluck('student')->filter())->pluck('id')->flip();
+            $rows = $rows->sortBy(fn ($r) => $order[$r['student']->id ?? ''] ?? PHP_INT_MAX)->values();
         }
 
         // Subject averages for the selected class (numeric scores only).

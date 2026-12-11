@@ -33,6 +33,11 @@
             Status: <b>{{ $ps === 'published' ? 'Published (parents ko nazar aata hai)' : 'Draft (chhupa hua)' }}</b>
             <button type="submit">{{ $ps === 'published' ? 'Unpublish karein' : 'Publish karein' }}</button>
         </form>
+        @php $pq = ['class' => $class, 'academic_year' => $year, 'exam_type' => $exam]; @endphp
+        <p style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (sab subjects)</a>
+            <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">Subject-wise print</a>
+        </p>
     @endif
 
     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
