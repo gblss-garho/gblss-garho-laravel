@@ -289,13 +289,19 @@ class ResultsController extends Controller
             if (count($list) > 1 && $mine->isEmpty()) {
                 continue;
             }
-            $passed = $mine->filter(fn ($s) => (float) $scores[$s->id] / $perSubject * 100 >= ResultSheet::PASS_PERCENT)->count();
+            $passedMarks = [];
+            foreach ($mine as $s) {
+                if ((float) $scores[$s->id] / $perSubject * 100 >= ResultSheet::SUBJECT_PASS_PERCENT) {
+                    $passedMarks[$s->id] = $scores[$s->id];
+                }
+            }
+            $passed = count($passedMarks);
             $teacher = \App\Models\TeachingAssignment::with('teacher:id,name')->where('class_name', $item['class'])->get()
                 ->first(fn ($a) => ResultSheet::key($a->subject) === $key)?->teacher?->name;
 
             $sheets[] = $item + [
                 'students' => $students, 'scores' => $scores, 'teacher' => $teacher,
-                'appeared' => $mine->count(), 'passed' => $passed,
+                'appeared' => $mine->count(), 'passed' => $passed, 'ranks' => ResultSheet::topRanks($passedMarks),
             ];
         }
 

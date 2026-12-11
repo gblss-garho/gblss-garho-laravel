@@ -12,6 +12,38 @@ class ResultSheet
 {
     public const PASS_PERCENT = 33.0;
 
+    /** Pass mark of a single subject's result (25 out of 100). */
+    public const SUBJECT_PASS_PERCENT = 25.0;
+
+    /**
+     * Positions 1-3 by marks; equal marks share a position (1, 1, 3), as on the class gazette.
+     *
+     * @param array $marks  student id => marks, only those who passed
+     * @return array        student id => 1, 2 or 3
+     */
+    public static function topRanks(array $marks): array
+    {
+        $marks = array_map('floatval', $marks);
+        arsort($marks);
+        $ranks = [];
+        $rank = 0;
+        $n = 0;
+        $prev = null;
+        foreach ($marks as $id => $m) {
+            $n++;
+            if ($prev === null || $m < $prev) {
+                $rank = $n;
+            }
+            $prev = $m;
+            if ($rank > 3) {
+                break;
+            }
+            $ranks[$id] = $rank;
+        }
+
+        return $ranks;
+    }
+
     /** Column order and short heading of the printed sheet; words are matched against the saved subject name. */
     private const SUBJECTS = [
         ['English', ['english']],

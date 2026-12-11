@@ -52,7 +52,7 @@
             </div>
             <table>
                 <thead>
-                    <tr><th>Sr</th><th>Seat No.</th><th>GR No.</th><th>Student's Name</th><th>Father's Name</th><th>Total</th><th>Obtained</th><th>Pass / Fail</th></tr>
+                    <tr><th>Sr</th><th>Seat No.</th><th>GR No.</th><th>Student's Name</th><th>Father's Name</th><th>Total</th><th>Obtained</th><th>Pass / Fail</th><th>Rank</th></tr>
                 </thead>
                 <tbody>
                     @foreach ($s['students'] as $st)
@@ -66,7 +66,8 @@
                             <td>{{ \App\Support\ResultSheet::fmt($perSubject) }}</td>
                             {{-- nothing entered at all: left blank to be written by hand --}}
                             <td>{{ $v !== null ? \App\Support\ResultSheet::fmt($v) : ($s['appeared'] ? 'A' : '') }}</td>
-                            <td>{{ $v !== null ? ((float) $v / $perSubject * 100 >= \App\Support\ResultSheet::PASS_PERCENT ? 'Pass' : 'Fail') : '' }}</td>
+                            <td>{{ $v !== null ? ((float) $v / $perSubject * 100 >= \App\Support\ResultSheet::SUBJECT_PASS_PERCENT ? 'Pass' : 'Fail') : '' }}</td>
+                            <td><b>{{ $s['ranks'][$st->id] ?? '' }}</b></td>
                         </tr>
                     @endforeach
                 </tbody>
