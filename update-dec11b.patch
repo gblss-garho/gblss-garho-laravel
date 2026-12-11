@@ -1,0 +1,1393 @@
+diff --git a/app/Http/Controllers/AdminResultArchiveController.php b/app/Http/Controllers/AdminResultArchiveController.php
+index 50f25b2..75f81a6 100644
+--- a/app/Http/Controllers/AdminResultArchiveController.php
++++ b/app/Http/Controllers/AdminResultArchiveController.php
+@@ -31,7 +31,7 @@ class AdminResultArchiveController extends Controller
+         $data = $request->validate([
+             'from' => ['required', 'string', 'max:20'], 'to' => ['required', 'regex:/^\d{4}-\d{4}$/'],
+             'confirm' => ['required', 'in:FIX'],
+-        ], ['confirm.in' => 'Tasdeeq ke liye box mein FIX likhein (capital letters).', 'to.regex' => 'Session aise likhein: 2025-2026']);
++        ], ['confirm.in' => 'تصديق لاءِ خاني ۾ FIX لکو (capital letters).', 'to.regex' => 'هيئن لکو session: 2025-2026']);
+ 
+         try {
+             $n = \App\Services\ResultSessionFix::apply($data['from'], $data['to']);
+@@ -40,7 +40,7 @@ class AdminResultArchiveController extends Controller
+         }
+ 
+         return redirect()->route('admin.results.index', ['year' => $data['to']])
+-            ->with('ok', "{$n} results {$data['from']} se {$data['to']} mein muntaqil ho gaye aur classes sahi ho gayin.");
++            ->with('ok', "{$n} نتيجا {$data['from']} مان {$data['to']} ۾ منتقل ٿيا ۽ ڪلاس صحيح ٿي ويا.");
+     }
+ 
+     public function reset(Request $request)
+@@ -48,7 +48,7 @@ class AdminResultArchiveController extends Controller
+         $data = $request->validate([
+             'year' => ['required', 'string', 'max:20'], 'exam' => ['required', 'string', 'max:60'],
+             'confirm' => ['required', 'in:RESET'],
+-        ], ['confirm.in' => 'Reset ke liye box mein RESET likhein (capital letters).']);
++        ], ['confirm.in' => 'خاني ۾ RESET لکو (capital letters).']);
+ 
+         $n = DB::transaction(function () use ($data) {
+             $count = StudentResult::where('academic_year', $data['year'])->where('exam_type', $data['exam'])->delete();
+@@ -58,6 +58,6 @@ class AdminResultArchiveController extends Controller
+         });
+ 
+         return redirect()->route('admin.results.index', ['year' => $data['year'], 'exam' => $data['exam']])
+-            ->with('ok', "{$n} marks entries hata di gayin ({$data['exam']} {$data['year']}). Pehle download ki hui CSV mehfooz rakhein.");
++            ->with('ok', "{$n} مارڪن جون entries هٽايون ويون ({$data['exam']} {$data['year']}). اڳ download ڪيل CSV محفوظ رکو.");
+     }
+ }
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 16cdbc6..9463dd4 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -183,12 +183,12 @@ class PaperGeneratorController extends Controller
+                 foreach ($counts as $type => $n) {
+                     $picked = $this->pickBalanced($pool->where('type', $type)->values(), $n);
+                     if ($picked->count() < $n) {
+-                        $warnings[] = strtoupper($type).': '.$n.' chahiye the, bank mein sirf '.$picked->count().' mile.';
++                        $warnings[] = strtoupper($type).': '.$n.' گهربل هئا، بينڪ ۾ رڳو '.$picked->count().' مليا.';
+                     }
+                     $selected = $selected->merge($picked);
+                 }
+                 if ($selected->isEmpty()) {
+-                    return back()->withInput()->withErrors(['generate' => 'In ginti ke mutabiq bank mein koi sawal nahi mila.']);
++                    return back()->withInput()->withErrors(['generate' => 'ان انگ مطابق بينڪ ۾ ڪو سوال نه مليو.']);
+                 }
+                 $data['total_marks'] = (float) $selected->sum(fn ($q) => (float) $q->default_marks);
+             } else {
+@@ -302,7 +302,7 @@ class PaperGeneratorController extends Controller
+ 
+         $back = redirect()->route('papers.print', $first->id);
+         if ($sets > 1) {
+-            $back->with('success', $sets.' sets ban gaye (Set A se Set '.chr(64 + $sets).'). Baqi sets "Recent Generated Papers" mein hain.');
++            $back->with('success', $sets.' sets ٺهي ويا (Set A کان Set '.chr(64 + $sets).' تائين). باقي sets "Recent Generated Papers" ۾ آهن.');
+         }
+ 
+         return $warnings ? $back->with('warnings', $warnings) : $back;
+@@ -347,7 +347,7 @@ class PaperGeneratorController extends Controller
+                 ? PaperQuestion::whereIn('id', $ref->question_ids)->get()->sortBy(fn ($q) => array_search($q->id, $ref->question_ids, true))->values()
+                 : collect();
+             if (! $ref || $questions->isEmpty()) {
+-                return back()->withInput()->withErrors(['generate' => 'Ye purana paper ya uske sawal nahi mile (shayad hata diye gaye). Dobara upload karen.']);
++                return back()->withInput()->withErrors(['generate' => 'هي پراڻو پيپر يا ان جا سوال نه مليا (شايد هٽايا ويا). ٻيهر upload ڪريو.']);
+             }
+             $this->reference = $questions;
+             $this->refLayout = ! empty($ref->layout['groups']) ? (array) $ref->layout : null;
+@@ -363,7 +363,7 @@ class PaperGeneratorController extends Controller
+ 
+         $f = PaperFormats::resolve((string) $d['format']);
+         if (! $f) {
+-            return back()->withInput()->withErrors(['generate' => 'Ye format nahi mila. Dobara chunen.']);
++            return back()->withInput()->withErrors(['generate' => 'هي format نه مليو. ٻيهر چونڊيو.']);
+         }
+ 
+         $merge = [
+@@ -394,7 +394,7 @@ class PaperGeneratorController extends Controller
+         ]);
+         $counts = $this->countsFrom($d);
+         if (! $counts) {
+-            return back()->withInput()->withErrors(['format' => 'Kam az kam ek qisam ke sawal ki ginti likhen.']);
++            return back()->withInput()->withErrors(['format' => 'گهٽ ۾ گهٽ هڪ قسم جي سوالن جو انگ لکو.']);
+         }
+         PaperFormat::create([
+             'name' => trim($d['name']), 'created_by' => $request->user()->id, 'exam_title' => trim($d['exam_title']),
+@@ -402,7 +402,7 @@ class PaperGeneratorController extends Controller
+             'instructions' => filled($d['instructions'] ?? null) ? trim($d['instructions']) : null, 'counts' => $counts,
+         ]);
+ 
+-        return back()->with('success', 'Format save ho gaya. Ab "Aasaan tareeqa" mein ye format dikhega.');
++        return back()->with('success', 'محفوظ ٿي ويو. هاڻي "آسان طريقو" ۾ هي format ڏسبو.');
+     }
+ 
+     /** Remember the layout of a paper that was already made (counts per type, time, title, language). */
+@@ -418,7 +418,7 @@ class PaperGeneratorController extends Controller
+             }
+         }
+         if (! $counts) {
+-            return back()->withErrors(['format' => 'Is paper mein koi sawal nahi.']);
++            return back()->withErrors(['format' => 'هن پيپر ۾ ڪو سوال ناهي.']);
+         }
+         $lay = (array) $paper->layout;
+         $ids = null;
+@@ -452,16 +452,16 @@ class PaperGeneratorController extends Controller
+             'question_ids' => $ids, 'layout' => $saved,
+         ]);
+ 
+-        return back()->with('success', 'Is paper ka format "'.trim($d['name']).'" naam se save ho gaya.');
++        return back()->with('success', 'هن پيپر جو format "'.trim($d['name']).'" نالي سان محفوظ ٿي ويو.');
+     }
+ 
+     public function destroyFormat(Request $request, PaperFormat $format)
+     {
+         $u = $request->user();
+-        abort_unless($u->role === 'admin' || (int) $format->created_by === (int) $u->id, 403, 'Ye format kisi aur ne banaya hai.');
++        abort_unless($u->role === 'admin' || (int) $format->created_by === (int) $u->id, 403, 'هي format ڪنهن ٻئي ٺاهيو آهي.');
+         $format->delete();
+ 
+-        return back()->with('success', 'Format hata diya gaya.');
++        return back()->with('success', 'هٽايو ويو format.');
+     }
+ 
+     /** @return array<string,int> */
+@@ -493,7 +493,7 @@ class PaperGeneratorController extends Controller
+ 
+         $parsed = QuestionImporter::parse($meta['text']);
+         if (count($parsed['items']) > 200) {
+-            return back()->withInput()->withErrors(['import' => 'Ek baar mein 200 se zyada sawal nahi. Do hisson mein daalen.']);
++            return back()->withInput()->withErrors(['import' => 'هڪ ڀيري ۾ 200 کان وڌيڪ سوال نه. ٻن حصن ۾ وجهو.']);
+         }
+ 
+         foreach ($parsed['items'] as $it) {
+@@ -516,7 +516,7 @@ class PaperGeneratorController extends Controller
+             ]);
+         }
+ 
+-        $msg = count($parsed['items']).' sawal bank mein save hue.';
++        $msg = count($parsed['items']).' سوال بينڪ ۾ محفوظ ٿيا.';
+         if (filled($meta['format_name'] ?? null) && $parsed['items']) {
+             $counts = [];
+             foreach ($parsed['items'] as $it) {
+@@ -527,7 +527,7 @@ class PaperGeneratorController extends Controller
+                 'name' => trim($meta['format_name']), 'created_by' => $request->user()->id, 'exam_title' => trim($meta['format_name']),
+                 'duration' => '1 Hour', 'counts' => $counts,
+             ]);
+-            $msg .= ' Is purane paper ka format "'.trim($meta['format_name']).'" naam se bhi save ho gaya.';
++            $msg .= ' هن پراڻي پيپر جو format "'.trim($meta['format_name']).'" نالي سان به محفوظ ٿي ويو.';
+         }
+         $back = back()->with('success', $msg);
+ 
+@@ -548,20 +548,20 @@ class PaperGeneratorController extends Controller
+         if ($request->hasFile('paper_file')) {
+             $read = PastPaperReader::textFrom($request->file('paper_file'));
+             if ($read === null) {
+-                return back()->withInput()->withErrors(['past' => 'File padhi nahi gayi. Word (.docx) ya .txt file den, ya paper ka matn neeche paste karen.']);
++                return back()->withInput()->withErrors(['past' => 'فائل پڙهي نه سگهي. Word (.docx) يا .txt فائل ڏيو، يا پيپر جو متن هيٺ paste ڪريو.']);
+             }
+             $text = $read;
+         }
+         if (trim($text) === '') {
+-            return back()->withInput()->withErrors(['past' => 'Paper ki file den ya uska matn paste karen.']);
++            return back()->withInput()->withErrors(['past' => 'پيپر جي فائل ڏيو يا ان جو متن paste ڪريو.']);
+         }
+ 
+         $parsed = PastPaperReader::parse($text);
+         if (! $parsed['items']) {
+-            return back()->withInput()->withErrors(['past' => $parsed['errors'][0] ?: 'Is paper mein sawal nahi mile.']);
++            return back()->withInput()->withErrors(['past' => $parsed['errors'][0] ?: 'هن پيپر ۾ سوال نه مليا.']);
+         }
+         if (count($parsed['items']) > 200) {
+-            return back()->withInput()->withErrors(['past' => 'Ek baar mein 200 se zyada sawal nahi.']);
++            return back()->withInput()->withErrors(['past' => 'هڪ ڀيري ۾ 200 کان وڌيڪ سوال نه.']);
+         }
+ 
+         $subject = trim($d['subject']);
+@@ -611,7 +611,7 @@ class PaperGeneratorController extends Controller
+ 
+         $extra = $parsed['groups'] ? ' ('.count($parsed['groups']).' groups: passage, word box, "any ONE/FOUR" waghera pehchane gaye)' : '';
+ 
+-        return back()->with('success', count($parsed['items']).' sawal bank mein aa gaye'.$extra.' aur format "'.$format->name.'" ('.$format->summary().') ban gaya. Ab upar "Naya paper" mein "Purane paper se shuru karen" chun kar paper banayen, phir print page par sawal badlen/edit karen. MCQ ka sahi jawab edit mein khud likhna hoga.');
++        return back()->with('success', count($parsed['items']).' سوال بينڪ ۾ اچي ويا'.$extra.' ۽ format "'.$format->name.'" ('.$format->summary().') ٺهي ويو. هاڻي مٿي "نئون پيپر" ۾ "پراڻي پيپر مان شروع ڪريو" چونڊي پيپر ٺاهيو، پوءِ print صفحي تي سوال بدلايو يا edit ڪريو. MCQ جو صحيح جواب edit ۾ پاڻ لکڻو پوندو.');
+     }
+ 
+     /** Teacher asks the AI for draft questions; the result lands in the import box for review, nothing is saved yet. */
+@@ -628,14 +628,14 @@ class PaperGeneratorController extends Controller
+             'language' => 'required|in:English,Sindhi,Urdu',
+         ]);
+         if ($d['mcq_count'] + $d['written_count'] < 1) {
+-            return back()->withInput()->withErrors(['ai' => 'Kam az kam ek sawal likhwana hai.']);
++            return back()->withInput()->withErrors(['ai' => 'گهٽ ۾ گهٽ هڪ سوال لکرائڻو آهي.']);
+         }
+ 
+         // Each AI call costs money: cap per user per day.
+         $key = 'ai-draft:'.$request->user()->id.':'.now()->toDateString();
+         $limit = (int) config('ai_tutor.draft_daily_limit');
+         if ((int) Cache::get($key, 0) >= $limit) {
+-            return back()->withInput()->withErrors(['ai' => "Aaj ki $limit AI koshishein poori ho gayin. Kal dobara karein."]);
++            return back()->withInput()->withErrors(['ai' => "اڄ جون $limit AI ڪوششون پوريون ٿي ويون. سڀاڻي ٻيهر ڪريو."]);
+         }
+ 
+         try {
+@@ -648,21 +648,21 @@ class PaperGeneratorController extends Controller
+         Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfDay());
+ 
+         return back()->withInput()->with('draft_text', $out['text'])
+-            ->with('success', $out['count'].' sawal ka draft neeche "Bohat saare sawal" ke dabbe mein hai'.($out['skipped'] ? " ({$out['skipped']} kharab sawal chhor diye)" : '').'. Parh kar theek karen, phir Import dabayen.');
++            ->with('success', $out['count'].' سوالن جو draft هيٺ "گهڻا سوال" واري خاني ۾ آهي'.($out['skipped'] ? " ({$out['skipped']} خراب سوال ڇڏيا ويا)" : '').'. پڙهي ٺيڪ ڪريو، پوءِ Import دٻايو.');
+     }
+ 
+     public function destroyQuestion(PaperQuestion $question)
+     {
+         $question->delete();
+ 
+-        return back()->with('success', 'Sawal hata diya gaya.');
++        return back()->with('success', 'سوال هٽايو ويو.');
+     }
+ 
+     public function destroyPaper(GeneratedPaper $paper)
+     {
+         $paper->delete();
+ 
+-        return redirect()->route('papers.index')->with('success', 'Paper delete ho gaya.');
++        return redirect()->route('papers.index')->with('success', 'پيپر delete ٿي ويو.');
+     }
+ 
+     // ---------- change a made paper: swap / edit / remove / add a question ----------
+@@ -697,12 +697,12 @@ class PaperGeneratorController extends Controller
+         $type = $it->question?->type;
+         $new = $type ? $this->spare($paper, $type)->shuffle()->first() : null;
+         if (! $new) {
+-            return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila. Pehle bank mein naye sawal daalen.']);
++            return back()->withErrors(['paper' => 'بينڪ ۾ هن قسم جو ٻيو ڪو سوال نه مليو. پهريان بينڪ ۾ نوان سوال وجهو.']);
+         }
+         $it->update(['paper_question_id' => $new->id, 'marks' => $new->default_marks]);
+         $this->refreshTotal($paper);
+ 
+-        return back()->with('success', 'Sawal badal diya gaya.');
++        return back()->with('success', 'سوال بدلايو ويو.');
+     }
+ 
+     public function removeItem(GeneratedPaper $paper, int $item)
+@@ -710,7 +710,7 @@ class PaperGeneratorController extends Controller
+         $this->itemOf($paper, $item)->delete();
+         $this->refreshTotal($paper);
+ 
+-        return back()->with('success', 'Sawal paper se hata diya (bank mein maujood hai).');
++        return back()->with('success', 'سوال پيپر مان هٽايو ويو (بينڪ ۾ موجود آهي).');
+     }
+ 
+     /** Edit the wording / options / key / marks. The bank (and the saved past paper) keep the original; a changed question becomes a new bank copy. */
+@@ -742,7 +742,7 @@ class PaperGeneratorController extends Controller
+                 }
+             }
+             if (count($opts) < 2) {
+-                return back()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
++                return back()->withErrors(['paper' => 'گهٽ ۾ گهٽ 2 options گهرجن (MCQ لاءِ).']);
+             }
+         }
+         $text = trim($d['question_text']);
+@@ -761,7 +761,7 @@ class PaperGeneratorController extends Controller
+         }
+         $this->refreshTotal($paper);
+ 
+-        return back()->with('success', 'Sawal theek ho gaya.');
++        return back()->with('success', 'سوال ٺيڪ ٿي ويو.');
+     }
+ 
+     public function addItem(Request $request, GeneratedPaper $paper)
+@@ -769,7 +769,7 @@ class PaperGeneratorController extends Controller
+         $d = $request->validate(['type' => 'required|in:'.implode(',', self::TYPES), 'group_key' => 'nullable|string|max:20']);
+         $new = $this->spare($paper, $d['type'])->shuffle()->first();
+         if (! $new) {
+-            return back()->withErrors(['paper' => 'Bank mein is qisam ka koi aur sawal nahi mila.']);
++            return back()->withErrors(['paper' => 'بينڪ ۾ هن قسم جو ٻيو ڪو سوال نه مليو.']);
+         }
+         GeneratedPaperItem::create([
+             'generated_paper_id' => $paper->id, 'paper_question_id' => $new->id,
+@@ -778,7 +778,7 @@ class PaperGeneratorController extends Controller
+         ]);
+         $this->refreshTotal($paper);
+ 
+-        return back()->with('success', 'Bank se ek aur sawal shamil ho gaya.');
++        return back()->with('success', 'بينڪ مان هڪ ٻيو سوال شامل ٿي ويو.');
+     }
+ 
+     /** Edit the paper itself: title, class, subject, time, date, language, instructions, total marks, section headings and notes. */
+@@ -832,7 +832,7 @@ class PaperGeneratorController extends Controller
+             $this->refreshTotal($paper);
+         }
+ 
+-        return back()->with('success', 'Paper ki settings save ho gayin.');
++        return back()->with('success', 'پيپر جون settings محفوظ ٿي ويون.');
+     }
+ 
+     private function validGroup(GeneratedPaper $paper, ?string $key): ?string
+@@ -883,7 +883,7 @@ class PaperGeneratorController extends Controller
+         $groups[] = $g;
+         $this->saveGroups($paper, $groups);
+ 
+-        return back()->with('success', 'Naya group (sawal ka hissa) ban gaya. Ab sawal ke "Edit" mein usay is group mein daalen.');
++        return back()->with('success', 'نئون group (سوال جو حصو) ٺهي ويو. هاڻي سوال جي "Edit" ۾ ان کي هن group ۾ وجهو.');
+     }
+ 
+     public function updateGroup(Request $request, GeneratedPaper $paper, string $key)
+@@ -900,7 +900,7 @@ class PaperGeneratorController extends Controller
+         abort_unless($found, 404);
+         $this->saveGroups($paper, $groups);
+ 
+-        return back()->with('success', 'Group theek ho gaya.');
++        return back()->with('success', 'ٺيڪ ٿي ويو group.');
+     }
+ 
+     public function destroyGroup(GeneratedPaper $paper, string $key)
+@@ -909,7 +909,7 @@ class PaperGeneratorController extends Controller
+         GeneratedPaperItem::where('generated_paper_id', $paper->id)->where('group_key', $key)->update(['group_key' => null]);
+         $this->saveGroups($paper, $groups);
+ 
+-        return back()->with('success', 'Group hata diya gaya (uske sawal paper mein baqi hain).');
++        return back()->with('success', 'هٽايو ويو group (ان جا سوال پيپر ۾ باقي آهن).');
+     }
+ 
+     public function moveGroup(Request $request, GeneratedPaper $paper, string $key)
+@@ -972,7 +972,7 @@ class PaperGeneratorController extends Controller
+                 }
+             }
+             if (count($opts) < 2) {
+-                return back()->withInput()->withErrors(['paper' => 'MCQ mein kam az kam 2 options chahiye.']);
++                return back()->withInput()->withErrors(['paper' => 'گهٽ ۾ گهٽ 2 options گهرجن (MCQ لاءِ).']);
+             }
+         }
+         $q = PaperQuestion::create([
+@@ -987,7 +987,7 @@ class PaperGeneratorController extends Controller
+         ]);
+         $this->refreshTotal($paper);
+ 
+-        return back()->with('success', 'Aapka sawal paper mein shamil ho gaya.');
++        return back()->with('success', 'توهان جو سوال پيپر ۾ شامل ٿي ويو.');
+     }
+ 
+     public function printView(GeneratedPaper $paper, Request $request)
+diff --git a/app/Http/Controllers/ResultsController.php b/app/Http/Controllers/ResultsController.php
+index dee27e4..5f4012a 100644
+--- a/app/Http/Controllers/ResultsController.php
++++ b/app/Http/Controllers/ResultsController.php
+@@ -111,7 +111,7 @@ class ResultsController extends Controller
+         ]);
+ 
+         if (! $this->classSubjects($data['class'])->contains($data['subject'])) {
+-            return back()->withInput()->with('error', 'Ye subject is class ka nahi hai: '.$data['subject'].'. Upar se subject chun kar dobara try karen.');
++            return back()->withInput()->with('error', 'هي مضمون هن ڪلاس جو ناهي: '.$data['subject'].'. مٿان مضمون چونڊي ٻيهر ڪوشش ڪريو.');
+         }
+ 
+         $now = now();
+diff --git a/app/Services/QuestionDrafter.php b/app/Services/QuestionDrafter.php
+index e05c027..2c7ac4b 100644
+--- a/app/Services/QuestionDrafter.php
++++ b/app/Services/QuestionDrafter.php
+@@ -29,7 +29,7 @@ TXT;
+     {
+         $cfg = config('ai_tutor');
+         if (! $cfg['api_key']) {
+-            throw new \RuntimeException('AI abhi configure nahi hua: admin ko server par ANTHROPIC_API_KEY set karni hogi.');
++            throw new \RuntimeException('اڃا AI configure ناهي ٿيل: admin کي server تي ANTHROPIC_API_KEY set ڪرڻي پوندي.');
+         }
+ 
+         $kind = ['short' => 'short-answer questions', 'long' => 'long (descriptive) questions', 'fill_blank' => 'fill-in-the-blank questions (use ____ for the blank)', 'true_false' => 'true/false statements (answer is True or False)'][$writtenKind] ?? 'short-answer questions';
+@@ -48,11 +48,11 @@ TXT;
+                 ]);
+         } catch (\Throwable $e) {
+             report($e);
+-            throw new \RuntimeException('AI se connect nahi ho saka. Thodi der baad koshish karein.');
++            throw new \RuntimeException('رابطو نه ٿي سگهيو (AI). ٿوري دير کان پوءِ ڪوشش ڪريو.');
+         }
+         if (! $resp->successful()) {
+             \Log::warning('AI draft API error', ['status' => $resp->status()]);
+-            throw new \RuntimeException('AI abhi jawab nahi de saka. Thodi der baad koshish karein.');
++            throw new \RuntimeException('هن وقت AI جواب نه ڏئي سگهي. ٿوري دير کان پوءِ ڪوشش ڪريو.');
+         }
+ 
+         $raw = trim(collect($resp->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+@@ -68,7 +68,7 @@ TXT;
+         $items = ($start !== false && $end !== false && $end > $start)
+             ? json_decode(substr($raw, $start, $end - $start + 1), true) : null;
+         if (! is_array($items)) {
+-            throw new \RuntimeException('AI ka jawab samajh nahi aaya. Dobara koshish karein.');
++            throw new \RuntimeException('جواب سمجهه ۾ نه آيو (AI). ٻيهر ڪوشش ڪريو.');
+         }
+ 
+         $blocks = [];
+@@ -102,7 +102,7 @@ TXT;
+         }
+ 
+         if (! $blocks) {
+-            throw new \RuntimeException('AI se koi theek sawal nahi mila. Dobara koshish karein.');
++            throw new \RuntimeException('ڪو صحيح سوال نه مليو (AI). ٻيهر ڪوشش ڪريو.');
+         }
+ 
+         return ['text' => implode("\n\n", $blocks), 'count' => count($blocks), 'skipped' => $skipped];
+diff --git a/app/Services/ResultSessionFix.php b/app/Services/ResultSessionFix.php
+index d6e6d8b..a9e16c0 100644
+--- a/app/Services/ResultSessionFix.php
++++ b/app/Services/ResultSessionFix.php
+@@ -48,10 +48,10 @@ class ResultSessionFix
+     public static function apply(string $from, string $to): int
+     {
+         if ($from === $to) {
+-            throw new \InvalidArgumentException('Naya session purane se mukhtalif hona chahiye.');
++            throw new \InvalidArgumentException('نئون session پراڻي کان مختلف هجڻ گهرجي.');
+         }
+         if (StudentResult::where('academic_year', $to)->exists()) {
+-            throw new \InvalidArgumentException("{$to} mein pehle se results maujood hain; mix hone se bachane ke liye ruk gaya.");
++            throw new \InvalidArgumentException("اڳ ۾ ئي {$to} ۾ نتيجا موجود آهن؛ ملي وڃڻ کان بچائڻ لاءِ ڪم روڪيو ويو.");
+         }
+ 
+         return DB::transaction(function () use ($from, $to) {
+diff --git a/app/Support/PaperLayout.php b/app/Support/PaperLayout.php
+index 2afb639..8c3a207 100644
+--- a/app/Support/PaperLayout.php
++++ b/app/Support/PaperLayout.php
+@@ -128,7 +128,7 @@ class PaperLayout
+                 $marks = $b['items']->map(fn ($i) => round((float) $i->marks, 2))->unique();
+                 $b['each'] = ($n > 1 && ! (int) ($b['attempt'] ?? 0) && ! $b['choice'] && $marks->count() === 1) ? (float) $marks->first() : null;
+                 if ((float) ($b['marks'] ?? 0) > 0 && $n > 0 && ! (int) ($b['attempt'] ?? 0) && abs((float) $b['marks'] - $sum) > 0.01) {
+-                    $warnings[] = $L['q'].$qNo.': heading mein '.self::fmt($b['marks']).' marks hain lekin sawalon ke marks ka jod '.self::fmt($sum).' hai.';
++                    $warnings[] = $L['q'].$qNo.': heading ۾ '.self::fmt($b['marks']).' مارڪون آهن پر سوالن جي مارڪن جو جوڙ '.self::fmt($sum).' آهي.';
+                 }
+                 $total += $b['counted'];
+                 $rows[] = $b;
+@@ -141,7 +141,7 @@ class PaperLayout
+         }
+ 
+         if (! empty($lay['total_manual']) && (float) $paper->total_marks > 0 && abs((float) $paper->total_marks - $total) > 0.01) {
+-            array_unshift($warnings, 'Header mein Total Marks '.self::fmt($paper->total_marks).' likha hai lekin sawalon ke marks ka jod '.self::fmt($total).' hai. Marks theek karen ya Total khali chhor den.');
++            array_unshift($warnings, 'لکيل Total Marks (header ۾) '.self::fmt($paper->total_marks).' آهن پر سوالن جي مارڪن جو جوڙ '.self::fmt($total).' آهي. مارڪون ٺيڪ ڪريو يا Total خالي ڇڏيو.');
+         }
+ 
+         return ['sections' => $sections, 'warnings' => $warnings, 'total' => $total];
+diff --git a/app/Support/PastPaperReader.php b/app/Support/PastPaperReader.php
+index 86bd101..e5ebafb 100644
+--- a/app/Support/PastPaperReader.php
++++ b/app/Support/PastPaperReader.php
+@@ -312,7 +312,7 @@ class PastPaperReader
+         }
+         $finishGroup();
+ 
+-        return ['items' => $items, 'groups' => $groups, 'meta' => $meta, 'errors' => ($items || $groups) ? [] : ['Is paper mein se sawal nahi pehchane.']];
++        return ['items' => $items, 'groups' => $groups, 'meta' => $meta, 'errors' => ($items || $groups) ? [] : ['هن پيپر مان سوال نه سڃاتا ويا.']];
+     }
+ 
+     /** Old flat parser: questions under section headings, no Q1/Q2 groups. */
+@@ -381,6 +381,6 @@ class PastPaperReader
+         }
+         $flush();
+ 
+-        return ['items' => $items, 'groups' => [], 'meta' => [], 'errors' => $items ? [] : ['Is paper mein se sawal nahi pehchane. Sawal 1. 2. 3. ke number se likhe hon aur section ke naam (jaise "Short Questions") maujood hon.']];
++        return ['items' => $items, 'groups' => [], 'meta' => [], 'errors' => $items ? [] : ['هن پيپر مان سوال نه سڃاتا ويا. سوال 1. 2. 3. نمبرن سان لکيل هجن ۽ section جا نالا (مثال "Short Questions") موجود هجن.']];
+     }
+ }
+diff --git a/app/Support/QuestionImporter.php b/app/Support/QuestionImporter.php
+index ed44bb8..3d3b10a 100644
+--- a/app/Support/QuestionImporter.php
++++ b/app/Support/QuestionImporter.php
+@@ -40,7 +40,7 @@ class QuestionImporter
+                 } elseif (preg_match('/^\(?([a-dA-D])[\)\.\:]\s*(.+)$/u', $line, $m) && ($text || $options)) {
+                     $options[strtolower($m[1])] = trim($m[2]);
+                 } elseif ($options) {
+-                    $errors[] = "Sawal {$n}: option ke baad ye line samajh nahi aayi: ".mb_substr($line, 0, 40);
++                    $errors[] = "سوال {$n}: option کان پوءِ هي سٽ سمجهه ۾ نه آئي: ".mb_substr($line, 0, 40);
+                     continue 2;
+                 } else {
+                     $text[] = preg_replace('/^(?:Q\s*\d*\s*[:.\)\-]|\d+\s*[.\)])\s*/iu', '', $line);
+@@ -49,19 +49,19 @@ class QuestionImporter
+ 
+             $q = trim(implode(' ', $text));
+             if ($q === '') {
+-                $errors[] = "Sawal {$n}: sawal ka matan nahi mila.";
++                $errors[] = "سوال {$n}: سوال جو متن نه مليو.";
+                 continue;
+             }
+ 
+             if ($options) {
+                 $letters = array_keys($options);
+                 if (count($options) < 2 || $letters !== array_slice(['a', 'b', 'c', 'd'], 0, count($options))) {
+-                    $errors[] = "Sawal {$n}: options a, b, c, d ki tarteeb mein hon (kam az kam 2).";
++                    $errors[] = "سوال {$n}: ترتيب a, b, c, d ۾ options هجن (گهٽ ۾ گهٽ 2).";
+                     continue;
+                 }
+                 $correct = $ans !== null ? array_search(strtolower(mb_substr($ans, 0, 1)), $letters, true) : false;
+                 if ($correct === false) {
+-                    $errors[] = "Sawal {$n}: MCQ ka sahi jawab 'Ans: a' ki tarah likhein.";
++                    $errors[] = "سوال {$n}: صحيح جواب هيئن لکو 'Ans: a' (MCQ لاءِ).";
+                     continue;
+                 }
+                 $items[] = ['text' => $q, 'options' => array_values($options), 'correct' => (int) $correct, 'answer' => null];
+diff --git a/resources/views/admin/results/index.blade.php b/resources/views/admin/results/index.blade.php
+index 19d1250..3f4b37b 100644
+--- a/resources/views/admin/results/index.blade.php
++++ b/resources/views/admin/results/index.blade.php
+@@ -18,7 +18,7 @@
+             <option value="">-- ڪلاس چونڊيو --</option>
+             @foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach
+         </select>
+-        <button type="submit">Dikhayen</button>
++        <button type="submit">ڏيکاريو</button>
+     </form>
+ 
+     @if ($class !== '')
+@@ -30,13 +30,13 @@
+             <input type="hidden" name="class" value="{{ $class }}">
+             <input type="hidden" name="exam" value="{{ $exam }}">
+             <input type="hidden" name="year" value="{{ $year }}">
+-            Status: <b>{{ $ps === 'published' ? 'Published (parents ko nazar aata hai)' : 'Draft (chhupa hua)' }}</b>
+-            <button type="submit">{{ $ps === 'published' ? 'Unpublish karein' : 'Publish karein' }}</button>
++            Status: <b>{{ $ps === 'published' ? 'Published (والدين کي نظر اچي ٿو)' : 'Draft (لڪل)' }}</b>
++            <button type="submit">{{ $ps === 'published' ? 'Unpublish ڪريو' : 'Publish ڪريو' }}</button>
+         </form>
+         @php $pq = ['class' => $class, 'academic_year' => $year, 'exam_type' => $exam]; @endphp
+         <p style="display:flex;gap:8px;flex-wrap:wrap">
+-            <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (sab subjects)</a>
+-            <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">Subject-wise print</a>
++            <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (سڀ مضمون)</a>
++            <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">مضمون وار print</a>
+         </p>
+     @endif
+ 
+@@ -54,11 +54,11 @@
+                 <tr><td>{{ $a }}</td><td>{{ $b }}</td><td>{{ $n }}</td></tr>
+             @endforeach
+         </table>
+-        <form method="POST" action="{{ route('admin.results.relabel') }}" onsubmit="return confirm('{{ $year }} ke results naye session aur class mein muntaqil honge. Pehle CSV download kar li hai?')">
++        <form method="POST" action="{{ route('admin.results.relabel') }}" onsubmit="return confirm('{{ $year }} جا نتيجا نئين session ۽ ڪلاس ۾ منتقل ٿيندا. پهريان CSV download ڪئي آهي؟')">
+             @csrf
+             <input type="hidden" name="from" value="{{ $year }}">
+             نئون سيشن: <input name="to" value="{{ $prevYear }}" style="width:120px">
+-            <input name="confirm" placeholder="FIX likhein" autocomplete="off" style="width:110px">
++            <input name="confirm" placeholder="FIX لکو" autocomplete="off" style="width:110px">
+             <button type="submit">درست ڪريو</button>
+         </form>
+     </details>
+@@ -67,10 +67,10 @@
+         <summary><b>Archive &amp; Reset Marks</b> ({{ $exam }} {{ $year }})</summary>
+         <p class="sd-note">پهريان CSV download ڪريو، پوءِ ئي reset ڪريو. Reset انهن مارڪس کي هميشه لاءِ هٽائي ڇڏي ٿو.</p>
+         <p><a href="{{ route('admin.results.archive', ['year' => $year, 'exam' => $exam]) }}">⬇ Marks CSV download</a></p>
+-        <form method="POST" action="{{ route('admin.results.reset') }}" onsubmit="return confirm('{{ $exam }} {{ $year }} ke SAB marks hata diye jayenge. Pakka?')">
++        <form method="POST" action="{{ route('admin.results.reset') }}" onsubmit="return confirm('{{ $exam }} {{ $year }} جون سڀ مارڪون هٽايون وينديون. پڪ آهي؟')">
+             @csrf
+             <input type="hidden" name="year" value="{{ $year }}"><input type="hidden" name="exam" value="{{ $exam }}">
+-            <input name="confirm" placeholder="RESET likhein" autocomplete="off" style="width:140px">
++            <input name="confirm" placeholder="RESET لکو" autocomplete="off" style="width:140px">
+             <button type="submit" style="background:#b00020;color:#fff">Reset marks</button>
+         </form>
+     </details>
+@@ -101,7 +101,7 @@
+             </div>
+         @endif
+     @elseif ($class === '')
+-        <p>Class chun kar "Dikhayen" dabayein.</p>
++        <p>ڪلاس چونڊي "ڏيکاريو" دٻايو.</p>
+     @elseif ($rows->isEmpty())
+         <p class="sd">هن ڪلاس لاءِ ڪو اسٽوڊنٽ رڪارڊ ناهي.</p>
+     @elseif ($tab === 'subjects')
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index ded27c7..8d022a5 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -41,7 +41,7 @@
+     <div class="tiles">
+         <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+ <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+-<a class="tile" href="{{ route('results.mine', [], false) }}"><b>Mere Results</b><span>Subject-wise result print</span></a>
++<a class="tile" href="{{ route('results.mine', [], false) }}"><b>منهنجا نتيجا</b><span>مضمون وار نتيجي جو print</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+ <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
+         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index 06740cf..1db6126 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -36,7 +36,7 @@
+             <div class="tiles">
+                 <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+ <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+-<a class="tile" href="{{ route('results.mine', [], false) }}"><b>Mere Results</b><span>Subject-wise result print</span></a>
++<a class="tile" href="{{ route('results.mine', [], false) }}"><b>منهنجا نتيجا</b><span>مضمون وار نتيجي جو print</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+ <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
+                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 5c47421..531e621 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -251,7 +251,7 @@
+         $nav = [
+             ['Dashboard', route('teacher.dashboard', [], false), 'teacher/dashboard*'],
+             ['Marks Entry', route('results.index', [], false), 'marks-entry*'],
+-            ['Mere Results', route('results.mine', [], false), 'marks-entry/my-results*'],
++            ['منهنجا نتيجا', route('results.mine', [], false), 'marks-entry/my-results*'],
+             ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*'],
+             ['Auto Paper', route('papers.index', [], false), 'papers*'],
+             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
+@@ -426,7 +426,7 @@
+                 ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
+                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
+                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
+-                ['Mere Results', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
++                ['منهنجا نتيجا', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
+                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
+                 ['Auto Paper', route('papers.index', [], false), 'papers*', '📄'],
+                 ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*', '✅'],
+diff --git a/resources/views/papers/_group-fields.blade.php b/resources/views/papers/_group-fields.blade.php
+index cfca923..3915917 100644
+--- a/resources/views/papers/_group-fields.blade.php
++++ b/resources/views/papers/_group-fields.blade.php
+@@ -1,14 +1,14 @@
+ @php $w = is_array($g['words'] ?? null) ? implode(', ', $g['words']) : ($g['words'] ?? ''); @endphp
+-<label>Sawal ka unwan / hidayat (jaise "Fill in the blanks using the words in the box")</label>
++<label>سوال جو عنوان / هدايت (مثال "Fill in the blanks using the words in the box")</label>
+ <textarea name="heading" rows="2" dir="auto">{{ $g['heading'] ?? '' }}</textarea>
+-<label>Extra hidayat (optional)</label><input type="text" name="instruction" dir="auto" value="{{ $g['instruction'] ?? '' }}">
+-<label>Passage (parha hua matn, optional)</label><textarea name="passage" rows="3" dir="auto">{{ $g['passage'] ?? '' }}</textarea>
+-<label>Word box (comma se alag, optional)</label><input type="text" name="words" dir="auto" value="{{ $w }}">
++<label>اضافي هدايت (optional)</label><input type="text" name="instruction" dir="auto" value="{{ $g['instruction'] ?? '' }}">
++<label>Passage (پڙهڻ وارو متن، optional)</label><textarea name="passage" rows="3" dir="auto">{{ $g['passage'] ?? '' }}</textarea>
++<label>لفظن جو خانو (comma سان الڳ، optional)</label><input type="text" name="words" dir="auto" value="{{ $w }}">
+ <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+-    <div><label>Kitne hal karen (any N)</label><input type="text" name="attempt" value="{{ $g['attempt'] ?? '' }}" placeholder="khali = sab"></div>
+-    <div><label>Group ke marks</label><input type="text" name="marks" value="{{ ! empty($g['marks']) ? \App\Support\PaperLayout::fmt($g['marks']) : '' }}" placeholder="khali = jod"></div>
+-    <div><label>Khali numbered lines</label><input type="text" name="lines" value="{{ $g['lines'] ?? 0 }}"></div>
++    <div><label>ڪيترا حل ڪرڻا آهن (any N)</label><input type="text" name="attempt" value="{{ $g['attempt'] ?? '' }}" placeholder="خالي = سڀ"></div>
++    <div><label>Group جون مارڪون</label><input type="text" name="marks" value="{{ ! empty($g['marks']) ? \App\Support\PaperLayout::fmt($g['marks']) : '' }}" placeholder="خالي = جوڙ"></div>
++    <div><label>خالي نمبر واريون سٽون</label><input type="text" name="lines" value="{{ $g['lines'] ?? 0 }}"></div>
+ </div>
+-<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="choice" value="1" @checked(! empty($g['choice'])) style="width:auto"> A / B (OR) ka intekhab: sawalon ke beech "OR" likhen</label>
++<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="choice" value="1" @checked(! empty($g['choice'])) style="width:auto"> چونڊ A / B (OR): سوالن جي وچ ۾ "OR" لکيو</label>
+ <label>Section</label>
+ <select name="section" style="width:auto;padding:5px">@foreach(['objective' => 'Section A', 'short' => 'Section B', 'long' => 'Section C'] as $k => $l)<option value="{{ $k }}" @selected(($g['section'] ?? 'short') === $k)>{{ $l }}</option>@endforeach</select>
+diff --git a/resources/views/papers/index.blade.php b/resources/views/papers/index.blade.php
+index 33092b7..41e56a1 100644
+--- a/resources/views/papers/index.blade.php
++++ b/resources/views/papers/index.blade.php
+@@ -5,7 +5,9 @@
+     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+     <title>Auto Paper Generator - GBLSS Garho</title>
+     <style>
+-        body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
++        @font-face { font-family: 'SdUi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F; font-display: swap; }
++        h2, h3, p, label, summary, td, th, .alert-ok, .alert-err, .alert-err div { unicode-bidi: plaintext; text-align: start; }
++        body { font-family: SdUi, system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+         .container { max-width: 960px; margin: auto; }
+         .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+         h1, h2 { margin-top: 0; }
+@@ -35,7 +37,7 @@
+         <div class="alert-err" style="background:#fef9c3;border-color:#ca8a04">{{ $w }}</div>
+     @endforeach
+     @if(session('import_errors'))
+-        <div class="alert-err"><b>Ye sawal nahi liye gaye:</b>
++        <div class="alert-err"><b>هي سوال نه ورتا ويا:</b>
+             @foreach(session('import_errors') as $e)<div>{{ $e }}</div>@endforeach
+         </div>
+     @endif
+@@ -43,52 +45,52 @@
+     <!-- 1. Auto Generate Paper -->
+         <!-- 0. Easy way -->
+     <div class="card" style="border-color:#075C42">
+-        <h2>Naya paper: aasaan tareeqa</h2>
+-        <p style="font-size:13px;margin-top:0">Sirf class, subject aur format chunen, baaqi sab khud ho jayega. Sawal bank se mil kar aate hain.</p>
++        <h2>نئون پيپر: آسان طريقو</h2>
++        <p style="font-size:13px;margin-top:0">رڳو ڪلاس، مضمون ۽ format چونڊيو، باقي سڀ پاڻ ٿي ويندو. سوال بينڪ مان ملي ايندا آهن.</p>
+         <form method="POST" action="{{ route('papers.quick') }}" id="quick-form">
+             @csrf
+             @php $refs = $formats->filter(fn ($f) => $f->hasReference()); @endphp
+             @if($refs->isNotEmpty())
+                 <div style="margin-bottom:10px;padding:10px;background:#ecfdf5;border-radius:8px">
+-                    <label><b>Purane paper se shuru karen</b> (optional)</label>
++                    <label><b>پراڻي پيپر مان شروع ڪريو</b> (optional)</label>
+                     <select name="reference" id="quick-ref" onchange="quickRef(this)">
+-                        <option value="">-- Nahi, bank se naya paper --</option>
++                        <option value="">-- نه، بينڪ مان نئون پيپر --</option>
+                         @foreach($refs as $f)
+                             <option value="{{ $f->id }}" @selected((string) old('reference') === (string) $f->id)>{{ $f->name }} ({{ $f->class_name }} {{ $f->subject }}: {{ $f->summary() }})</option>
+                         @endforeach
+                     </select>
+-                    <div style="font-size:12px;margin-top:4px">Isse purane paper ke wahi sawal naye paper mein aa jayenge. Phir print page par har sawal "Badlen" (bank se doosra), "Edit" ya "Hatayen" kar sakte hain.</div>
++                    <div style="font-size:12px;margin-top:4px">ان سان پراڻي پيپر جا ساڳيا سوال نئين پيپر ۾ اچي ويندا. پوءِ print صفحي تي هر سوال کي "بدلايو" (بينڪ مان ٻيو)، "Edit" يا "هٽايو" ڪري سگهو ٿا.</div>
+                 </div>
+             @endif
+             <div class="grid" id="quick-fields">
+                 <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+-                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" placeholder="bank wala subject chunen" required></div>
+-                <div><label>Format (kitne sawal)</label>
++                <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" placeholder="بينڪ وارو مضمون چونڊيو" required></div>
++                <div><label>Format (ڪيترا سوال)</label>
+                     <select name="format" required>
+-                        <optgroup label="Tayyar formats">
++                        <optgroup label="تيار formats">
+                             @foreach(\App\Support\PaperFormats::PRESETS as $k => $p)
+                                 <option value="p:{{ $k }}" @selected(old('format') === 'p:'.$k)>{{ $p['name'] }}: {{ \App\Support\PaperFormats::describe($p['counts']) }}</option>
+                             @endforeach
+                         </optgroup>
+                         @if($formats->isNotEmpty())
+-                            <optgroup label="Hamare save kiye huye formats">
++                            <optgroup label="اسان جا محفوظ ڪيل formats">
+                                 @foreach($formats as $f)
+                                     <option value="f:{{ $f->id }}" @selected(old('format') === 'f:'.$f->id)>{{ $f->name }}: {{ $f->summary() }}</option>
+                                 @endforeach
+                             </optgroup>
+                         @endif
+                     </select></div>
+-                <div><label>Paper ki zaban</label>
++                <div><label>پيپر جي ٻولي</label>
+                     <select name="medium">
+-                        <option value="auto">Khud (subject se)</option>
++                        <option value="auto">پاڻ (مضمون مان)</option>
+                         <option value="sindhi">Sindhi</option>
+                         <option value="urdu">Urdu</option>
+                         <option value="english">English</option>
+                     </select></div>
+-                <div><label>Tareekh (optional)</label><input type="date" name="exam_date" value="{{ old('exam_date') }}"></div>
+-                <div><label>Kitne sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
++                <div><label>تاريخ (optional)</label><input type="date" name="exam_date" value="{{ old('exam_date') }}"></div>
++                <div><label>ڪيترا sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
+             </div>
+-            <button type="submit">Paper banayen</button>
++            <button type="submit">پيپر ٺاهيو</button>
+         </form>
+         <script>
+             function quickRef(sel) {
+@@ -102,77 +104,77 @@
+         </script>
+     </div>
+ 
+-    <!-- 0a. Purana paper upload -->
++    <!-- 0a. Past paper upload -->
+     <div class="card" style="border:2px solid #0f766e">
+-        <h2>Purana paper upload karen</h2>
+-        <p style="font-size:13px;margin-top:0">Purane paper ki Word (.docx) ya .txt file den (ya neeche matn paste karen). Sawal bank mein chale jayenge aur us paper ki shakal (kis qisam ke kitne sawal, time) ka <b>format</b> khud ban jayega. Phir upar "Naya paper" mein wo format chun kar usi shakal ka naya paper banayen.</p>
++        <h2>پراڻو پيپر upload ڪريو</h2>
++        <p style="font-size:13px;margin-top:0">پراڻي پيپر جي Word (.docx) يا .txt فائل ڏيو (يا هيٺ متن paste ڪريو). سوال بينڪ ۾ هليا ويندا ۽ ان پيپر جي بناوت (ڪهڙي قسم جا ڪيترا سوال، وقت) جو <b>format</b> پاڻ ٺهي ويندو. پوءِ مٿي "نئون پيپر" ۾ اهو format چونڊي ساڳي بناوت جو نئون پيپر ٺاهيو.</p>
+         <form method="POST" action="{{ route('papers.pastpaper') }}" enctype="multipart/form-data">
+             @csrf
+             <div class="grid">
+                 <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+                 <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
+-                <div><label>Format ka naam (optional)</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}" placeholder="Jaise: Annual 2025 VII"></div>
+-                <div><label>Paper ki file (.docx / .txt)</label><input type="file" name="paper_file" accept=".docx,.txt"></div>
++                <div><label>Format جو نالو (optional)</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}" placeholder="مثال: Annual 2025 VII"></div>
++                <div><label>پيپر جي فائل (.docx / .txt)</label><input type="file" name="paper_file" accept=".docx,.txt"></div>
+             </div>
+-            <div style="margin-top:10px"><label>Ya paper ka matn yahan paste karen</label><textarea name="text" rows="5" dir="auto">{{ old('text') }}</textarea></div>
+-            <button type="submit">Paper add karen</button>
++            <div style="margin-top:10px"><label>يا پيپر جو متن هتي paste ڪريو</label><textarea name="text" rows="5" dir="auto">{{ old('text') }}</textarea></div>
++            <button type="submit">پيپر شامل ڪريو</button>
+         </form>
+     </div>
+ 
+     <!-- 0b. Saved formats -->
+     <div class="card">
+-        <h2>Formats aur purane papers</h2>
+-        <p style="font-size:13px;margin-top:0">Format = kis qisam ke kitne sawal. Purana paper upar "Purana paper upload karen" se daalen to uska format khud ban jata hai. Kisi bane huye paper ke print page se bhi format save ho sakta hai.</p>
++        <h2>محفوظ formats ۽ پراڻا پيپر</h2>
++        <p style="font-size:13px;margin-top:0">مطلب: Format يعني ڪهڙي قسم جا ڪيترا سوال. پراڻو پيپر مٿي "پراڻو پيپر upload ڪريو" مان وجهو ته ان جو format پاڻ ٺهي ٿو. ڪنهن ٺهيل پيپر جي print صفحي تان به format محفوظ ٿي سگهي ٿو.</p>
+         <table>
+-            <thead><tr><th>Naam</th><th>Sawal</th><th>Time</th><th></th></tr></thead>
++            <thead><tr><th>نالو</th><th>سوال</th><th>Time</th><th></th></tr></thead>
+             <tbody>
+                 @forelse($formats as $f)
+                     <tr>
+-                        <td>{{ $f->name }}@if($f->hasReference())<br><small>{{ $f->class_name }} {{ $f->subject }} &middot; purana paper (reference)</small>@endif</td>
++                        <td>{{ $f->name }}@if($f->hasReference())<br><small>{{ $f->class_name }} {{ $f->subject }} &middot; پراڻو پيپر (reference)</small>@endif</td>
+                         <td>{{ $f->summary() }}</td>
+                         <td>{{ $f->duration }}</td>
+                         <td>
+                             @if($f->hasReference())
+                                 <form method="POST" action="{{ route('papers.quick') }}" style="margin:0 0 4px">
+                                     @csrf<input type="hidden" name="reference" value="{{ $f->id }}">
+-                                    <button type="submit" style="margin:0;padding:4px 8px">Isi jaisa paper banayen</button>
++                                    <button type="submit" style="margin:0;padding:4px 8px">اهڙو ئي پيپر ٺاهيو</button>
+                                 </form>
+                             @endif
+                             @if(auth()->user()->role === 'admin' || (int) $f->created_by === (int) auth()->id())
+-                                <form method="POST" action="{{ route('papers.formats.destroy', $f->id) }}" onsubmit="return confirm('Ye format hata den?')" style="margin:0">
+-                                    @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">Hatayen</button>
++                                <form method="POST" action="{{ route('papers.formats.destroy', $f->id) }}" onsubmit="return confirm('هي format هٽايون؟')" style="margin:0">
++                                    @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">هٽايو</button>
+                                 </form>
+                             @endif
+                         </td>
+                     </tr>
+                 @empty
+-                    <tr><td colspan="4">Abhi koi apna format save nahi. Upar ke tayyar formats istemal karen.</td></tr>
++                    <tr><td colspan="4">اڃا ڪو پنهنجو format محفوظ ناهي. مٿي ڏنل تيار formats استعمال ڪريو.</td></tr>
+                 @endforelse
+             </tbody>
+         </table>
+         <details style="margin-top:10px">
+-            <summary><b>+ Naya format haath se banayen</b></summary>
++            <summary><b>+ نئون format هٿ سان ٺاهيو</b></summary>
+             <form method="POST" action="{{ route('papers.formats.store') }}" style="margin-top:8px">
+                 @csrf
+                 <div class="grid">
+-                    <div><label>Format ka naam</label><input type="text" name="name" required maxlength="100" placeholder="Jaise: Mid Term VII"></div>
++                    <div><label>Format جو نالو</label><input type="text" name="name" required maxlength="100" placeholder="مثال: Mid Term VII"></div>
+                     <div><label>Exam title</label><input type="text" name="exam_title" value="Mid Term Examination" required></div>
+                     <div><label>Time</label><input type="text" name="duration" value="1 Hour" required></div>
+-                    <div><label>Zaban</label><select name="medium"><option value="">Khud (subject se)</option><option value="sindhi">Sindhi</option><option value="urdu">Urdu</option><option value="english">English</option></select></div>
++                    <div><label>ٻولي</label><select name="medium"><option value="">پاڻ (مضمون مان)</option><option value="sindhi">Sindhi</option><option value="urdu">Urdu</option><option value="english">English</option></select></div>
+                     <div><label>MCQ</label><input type="number" min="0" max="60" name="mcq_count" value="0"></div>
+                     <div><label>Fill in blank</label><input type="number" min="0" max="60" name="fill_blank_count" value="0"></div>
+                     <div><label>True / False</label><input type="number" min="0" max="60" name="true_false_count" value="0"></div>
+                     <div><label>Short</label><input type="number" min="0" max="60" name="short_count" value="0"></div>
+                     <div><label>Long</label><input type="number" min="0" max="60" name="long_count" value="0"></div>
+                 </div>
+-                <div style="margin-top:8px"><label>Hidayat (optional)</label><input type="text" name="instructions"></div>
+-                <button type="submit">Format save karen</button>
++                <div style="margin-top:8px"><label>هدايتون (optional)</label><input type="text" name="instructions"></div>
++                <button type="submit">Format محفوظ ڪريو</button>
+             </form>
+         </details>
+     </div>
+ 
+     <details style="margin-bottom:18px">
+-    <summary style="cursor:pointer;margin-bottom:8px"><b>Zyada options (purana tafseeli tareeqa)</b></summary>
++    <summary style="cursor:pointer;margin-bottom:8px"><b>وڌيڪ options (پراڻو تفصيلي طريقو)</b></summary>
+     <div class="card">
+         <h2>1. Generate Auto Paper</h2>
+         <form method="POST" action="{{ route('papers.generate') }}">
+@@ -195,9 +197,9 @@
+                     <input type="text" name="exam_title" value="Monthly Test" required>
+                 </div>
+                 <div>
+-                    <label>Paper ki zaban (header aur section ke alfaz)</label>
++                    <label>پيپر جي ٻولي (header ۽ section جا لفظ)</label>
+                     <select name="medium">
+-                        <option value="auto">Khud (subject se)</option>
++                        <option value="auto">پاڻ (مضمون مان)</option>
+                         <option value="sindhi">Sindhi</option>
+                         <option value="urdu">Urdu</option>
+                         <option value="english">English</option>
+@@ -238,15 +240,15 @@
+                     </select>
+                 </div>
+             </div>
+-            <h3 style="margin-bottom:4px">Kitne sawal chahiye (optional)</h3>
+-            <p style="margin:0 0 8px;font-size:13px">Agar yahan koi ginti likhen to paper isi hisaab se banega (Total Marks khud hisaab ho jayenge) aur sawal easy/medium/hard mila kar chune jayenge. Sab 0 chhorren to upar wale Total Marks tak random sawal liye jayenge.</p>
++            <h3 style="margin-bottom:4px">ڪيترا سوال گهرجن (optional)</h3>
++            <p style="margin:0 0 8px;font-size:13px">جيڪڏهن هتي ڪو انگ لکو ته پيپر ان حساب سان ٺهندو (Total Marks پاڻ ڳڻجي ويندا) ۽ سوال easy/medium/hard ملائي چونڊيا ويندا. سڀ 0 ڇڏيو ته مٿين Total Marks تائين بنا ترتيب سوال ورتا ويندا.</p>
+             <div class="grid">
+                 <div><label>MCQ</label><input type="number" min="0" max="60" name="mcq_count" value="0"></div>
+                 <div><label>Fill in blank</label><input type="number" min="0" max="60" name="fill_blank_count" value="0"></div>
+                 <div><label>True / False</label><input type="number" min="0" max="60" name="true_false_count" value="0"></div>
+                 <div><label>Short</label><input type="number" min="0" max="60" name="short_count" value="0"></div>
+                 <div><label>Long</label><input type="number" min="0" max="60" name="long_count" value="0"></div>
+-                <div><label>Kitne sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
++                <div><label>ڪيترا sets (A, B, C, D)</label><input type="number" min="1" max="4" name="sets" value="1"></div>
+             </div>
+             <div style="margin-top:10px;">
+                 <label>Instructions (Optional)</label>
+@@ -339,28 +341,28 @@
+ 
+     <!-- 2a. AI draft -->
+     <div class="card">
+-        <h2>2a. AI se sawal ka draft</h2>
+-        <p style="font-size:13px">Chapter ka matn ya topic likhen; AI sawal ka draft banayegi aur neeche "Bohat saare sawal" ke dabbe mein rakh degi. AI ghalti kar sakti hai, is liye <b>har sawal aur jawab khud parh kar</b> theek karen, phir Import dabayen.</p>
++        <h2>2a. سوالن جو AI draft</h2>
++        <p style="font-size:13px">سبق جو متن يا عنوان لکو؛ AI سوالن جو draft ٺاهي هيٺ "گهڻا سوال" واري خاني ۾ رکندي. AI غلطي ڪري سگهي ٿي، تنهن ڪري <b>هر سوال ۽ جواب پاڻ پڙهي</b> ٺيڪ ڪريو، پوءِ Import دٻايو.</p>
+         <form method="POST" action="{{ route('papers.ai-draft') }}">
+             @csrf
+             <div class="grid">
+                 <div><label>Class</label><select name="class_name" required>@foreach($classes as $c)<option value="{{ $c }}" @selected(old('class_name') === $c)>{{ $c }}</option>@endforeach</select></div>
+                 <div><label>Subject</label><input type="text" name="subject" list="subjects-list" value="{{ old('subject') }}" required></div>
+-                <div><label>Zaban</label><select name="language">@foreach(['English','Sindhi','Urdu'] as $l)<option value="{{ $l }}" @selected(old('language') === $l)>{{ $l }}</option>@endforeach</select></div>
++                <div><label>ٻولي</label><select name="language">@foreach(['English','Sindhi','Urdu'] as $l)<option value="{{ $l }}" @selected(old('language') === $l)>{{ $l }}</option>@endforeach</select></div>
+                 <div><label>Difficulty</label><select name="difficulty"><option value="easy" @selected(old('difficulty') === 'easy')>Easy</option><option value="medium" @selected(old('difficulty', 'medium') === 'medium')>Medium</option><option value="hard" @selected(old('difficulty') === 'hard')>Hard</option></select></div>
+-                <div><label>MCQ kitne</label><input type="number" min="0" max="20" name="mcq_count" value="{{ old('mcq_count', 5) }}"></div>
+-                <div><label>Likhe huye kitne</label><input type="number" min="0" max="20" name="written_count" value="{{ old('written_count', 3) }}"></div>
+-                <div><label>Likhe huye ki qisam</label><select name="written_type">@foreach(['short' => 'Short', 'long' => 'Long', 'fill_blank' => 'Fill in the Blank', 'true_false' => 'True / False'] as $k => $l)<option value="{{ $k }}" @selected(old('written_type') === $k)>{{ $l }}</option>@endforeach</select></div>
++                <div><label>ڪيترا MCQ</label><input type="number" min="0" max="20" name="mcq_count" value="{{ old('mcq_count', 5) }}"></div>
++                <div><label>ڪيترا لکت وارا سوال</label><input type="number" min="0" max="20" name="written_count" value="{{ old('written_count', 3) }}"></div>
++                <div><label>لکت واري سوال جو قسم</label><select name="written_type">@foreach(['short' => 'Short', 'long' => 'Long', 'fill_blank' => 'Fill in the Blank', 'true_false' => 'True / False'] as $k => $l)<option value="{{ $k }}" @selected(old('written_type') === $k)>{{ $l }}</option>@endforeach</select></div>
+             </div>
+-            <div style="margin-top:10px;"><label>Topic ya chapter ka matn</label><textarea name="material" rows="6" dir="auto" required>{{ old('material') }}</textarea></div>
+-            <button type="submit">Draft banayen</button>
++            <div style="margin-top:10px;"><label>عنوان يا سبق جو متن</label><textarea name="material" rows="6" dir="auto" required>{{ old('material') }}</textarea></div>
++            <button type="submit">Draft ٺاهيو</button>
+         </form>
+     </div>
+ 
+     <!-- 2b. Bulk import -->
+     <div class="card">
+-        <h2>2b. Bohat saare sawal ek saath daalen</h2>
+-        <p style="font-size:13px">Har sawal ke beech ek khali line. MCQ ke options <b>a) b) c) d)</b> likhen aur aakhir mein <b>Ans: b</b>. Likhe huye sawal mein options na likhen; model jawab <b>Ans:</b> se likh sakte hain.</p>
++        <h2>2b. گهڻا سوال هڪ ئي وقت وجهو</h2>
++        <p style="font-size:13px">هر ٻن سوالن جي وچ ۾ هڪ خالي سٽ ڇڏيو. MCQ جا options <b>a) b) c) d)</b> لکو ۽ آخر ۾ <b>Ans: b</b>. لکت واري سوال ۾ options نه لکو؛ نموني جو جواب <b>Ans:</b> سان لکي سگهو ٿا.</p>
+         <form method="POST" action="{{ route('papers.import') }}">
+             @csrf
+             <div class="grid">
+@@ -372,20 +374,20 @@
+                     </select></div>
+                 <div><label>Difficulty</label><select name="difficulty"><option value="easy" @selected(old('difficulty') === 'easy')>Easy</option><option value="medium" @selected(old('difficulty', 'medium') === 'medium')>Medium</option><option value="hard" @selected(old('difficulty') === 'hard')>Hard</option></select></div>
+                 <div><label>Source</label><select name="source"><option value="exercise">Exercise</option><option value="past_paper">Past Paper</option><option value="additional">Additional</option></select></div>
+-                <div><label>Likhe huye sawal ki qisam</label><select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option><option value="fill_blank" @selected(old('written_type') === 'fill_blank')>Fill in the Blank</option><option value="true_false" @selected(old('written_type') === 'true_false')>True / False</option></select></div>
+-                <div><label>Likhe huye sawal ke marks</label><input type="number" step="0.5" name="marks" value="2" required></div>
++                <div><label>لکت واري سوال جو قسم</label><select name="written_type"><option value="short" @selected(old('written_type') === 'short')>Short</option><option value="long" @selected(old('written_type') === 'long')>Long</option><option value="fill_blank" @selected(old('written_type') === 'fill_blank')>Fill in the Blank</option><option value="true_false" @selected(old('written_type') === 'true_false')>True / False</option></select></div>
++                <div><label>لکت واري سوال جون مارڪون</label><input type="number" step="0.5" name="marks" value="2" required></div>
+             </div>
+-            <div style="margin-top:10px;"><label>Format bhi save karen (optional): naam likhen, jaise "Purana Annual VII"</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}"></div>
++            <div style="margin-top:10px;"><label>ان جو format به محفوظ ڪريو (optional): نالو لکو، مثال "Old Annual VII"</label><input type="text" name="format_name" maxlength="100" value="{{ old('format_name') }}"></div>
+             <div style="margin-top:10px;"><textarea name="text" rows="8" dir="auto" required>{{ session('draft_text', old('text')) }}</textarea></div>
+-            <button type="submit">Import karen</button>
++            <button type="submit">Import ڪريو</button>
+         </form>
+     </div>
+ 
+     <!-- 2c. Latest questions -->
+     <div class="card">
+-        <h2>Bank ke taaza sawal</h2>
++        <h2>بينڪ جا تازا سوال</h2>
+         <table>
+-            <thead><tr><th>Class / Subject</th><th>Type</th><th>Sawal</th><th>Marks</th><th></th></tr></thead>
++            <thead><tr><th>Class / Subject</th><th>Type</th><th>سوال</th><th>Marks</th><th></th></tr></thead>
+             <tbody>
+                 @forelse($questions as $q)
+                     <tr>
+@@ -394,13 +396,13 @@
+                         <td dir="auto">{{ \Illuminate\Support\Str::limit($q->question_text, 90) }}</td>
+                         <td>{{ rtrim(rtrim((string) $q->default_marks, '0'), '.') }}</td>
+                         <td>
+-                            <form method="POST" action="{{ route('papers.questions.destroy', $q->id) }}" onsubmit="return confirm('Ye sawal hata den?')" style="margin:0">
+-                                @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">Hatayen</button>
++                            <form method="POST" action="{{ route('papers.questions.destroy', $q->id) }}" onsubmit="return confirm('هي سوال هٽايون؟')" style="margin:0">
++                                @csrf @method('DELETE')<button type="submit" style="margin:0;padding:4px 8px;background:#b91c1c">هٽايو</button>
+                             </form>
+                         </td>
+                     </tr>
+                 @empty
+-                    <tr><td colspan="5">Abhi bank khali hai.</td></tr>
++                    <tr><td colspan="5">اڃا بينڪ خالي آهي.</td></tr>
+                 @endforelse
+             </tbody>
+         </table>
+@@ -462,7 +464,7 @@
+                         <td>
+                             <a href="{{ route('papers.print', $p->id) }}">Print Paper</a> |
+                             <a href="{{ route('papers.print', ['paper' => $p->id, 'key' => 1]) }}">Answer Key</a> |
+-                            <form method="POST" action="{{ route('papers.destroy', $p->id) }}" style="display:inline;margin:0" onsubmit="return confirm('Ye paper delete karen?')">@csrf @method('DELETE')<button type="submit" style="margin:0;padding:2px 8px;background:#b91c1c">Delete</button></form>
++                            <form method="POST" action="{{ route('papers.destroy', $p->id) }}" style="display:inline;margin:0" onsubmit="return confirm('هي پيپر delete ڪريون؟')">@csrf @method('DELETE')<button type="submit" style="margin:0;padding:2px 8px;background:#b91c1c">Delete</button></form>
+                         </td>
+                     </tr>
+                 @empty
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index f7d0b97..3ba72d2 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -25,6 +25,7 @@
+             direction: {{ $paper->direction }}; text-align: {{ $start }};
+         }
+         .no-print { direction: ltr; text-align: left; font-family: system-ui, sans-serif; }
++        .no-print label, .no-print summary, .no-print b, .no-print .flash div { unicode-bidi: plaintext; }
+         .tools { margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+         .btn { padding: 7px 12px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; font-size: 14px; border-radius: 6px; font-family: system-ui, sans-serif; }
+         .box { border: 1px solid #999; border-radius: 8px; padding: 10px; background: #fafafa; margin-bottom: 10px; max-width: 760px; }
+@@ -84,49 +85,49 @@
+     @if($errors->any())<div class="no-print flash" style="background:#fee2e2;border:1px solid #dc2626">{{ $errors->first() }}</div>@endif
+ 
+     <details class="no-print box">
+-        <summary style="cursor:pointer;font-weight:700">Paper ki settings edit karen (title, time, date, zaban, sections)</summary>
++        <summary style="cursor:pointer;font-weight:700">پيپر جون settings بدلايو (title, time, date, ٻولي, sections)</summary>
+         <form method="POST" action="{{ route('papers.update', $paper->id) }}">
+             @csrf @method('PUT')
+             <div class="row">
+-                <div><label>Exam ka naam</label><input type="text" name="exam_title" value="{{ $paper->exam_title }}" required></div>
++                <div><label>امتحان جو نالو</label><input type="text" name="exam_title" value="{{ $paper->exam_title }}" required></div>
+                 <div><label>Set / version</label><input type="text" name="version_label" value="{{ $paper->version_label }}" required></div>
+                 <div><label>Class</label><select name="class_name">@foreach(['VI', 'VII', 'VIII'] as $c)<option value="{{ $c }}" @selected($paper->class_name === $c)>{{ $c }}</option>@endforeach</select></div>
+                 <div><label>Subject</label><input type="text" name="subject" value="{{ $paper->subject }}" required></div>
+                 <div><label>Time</label><input type="text" name="duration" value="{{ $paper->duration }}" required></div>
+-                <div><label>Tareekh</label><input type="date" name="exam_date" value="{{ $paper->exam_date?->format('Y-m-d') }}"></div>
+-                <div><label>Zaban</label><select name="medium">@foreach(['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'] as $k => $v)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $v }}</option>@endforeach</select></div>
+-                <div><label>Total marks (khali = sawalon ka jod)</label><input type="number" step="0.5" name="total_marks" value="{{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}"></div>
++                <div><label>تاريخ</label><input type="date" name="exam_date" value="{{ $paper->exam_date?->format('Y-m-d') }}"></div>
++                <div><label>ٻولي</label><select name="medium">@foreach(['english' => 'English', 'sindhi' => 'Sindhi', 'urdu' => 'Urdu'] as $k => $v)<option value="{{ $k }}" @selected($paper->medium === $k)>{{ $v }}</option>@endforeach</select></div>
++                <div><label>ڪل مارڪون (خالي = سوالن جو جوڙ)</label><input type="number" step="0.5" name="total_marks" value="{{ rtrim(rtrim((string) $paper->total_marks, '0'), '.') }}"></div>
+             </div>
+             <div class="row">
+-                <div><label>Section ke naam</label><select name="scheme"><option value="classic" @selected(($lay['scheme'] ?? 'classic') === 'classic')>Objective / Short / Long</option><option value="board" @selected(($lay['scheme'] ?? '') === 'board')>MCQs / CRQs / ERQs (board style)</option></select></div>
+-                <div><label>Paper ka banner (upar bara naam, jaise MONTHLY TEST OCTOBER 2026)</label><input type="text" name="banner" dir="auto" value="{{ $lay['banner'] ?? '' }}"></div>
++                <div><label>Section جا نالا</label><select name="scheme"><option value="classic" @selected(($lay['scheme'] ?? 'classic') === 'classic')>Objective / Short / Long</option><option value="board" @selected(($lay['scheme'] ?? '') === 'board')>MCQs / CRQs / ERQs (board style)</option></select></div>
++                <div><label>پيپر جو banner (مٿي وڏو نالو، مثال MONTHLY TEST OCTOBER 2026)</label><input type="text" name="banner" dir="auto" value="{{ $lay['banner'] ?? '' }}"></div>
+             </div>
+-            <label>Header mein kaun se khane chhapen</label>
++            <label>Header ۾ ڪهڙا خانا ڇپجن</label>
+             <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">
+                 @php $on = \App\Support\PaperLayout::fields($lay); @endphp
+                 @foreach(\App\Support\PaperLayout::FIELDS as $fk => $fl)<label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="fields[]" value="{{ $fk }}" @checked(in_array($fk, $on, true))> {{ $fl }}</label>@endforeach
+-                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="long_date" value="1" @checked(! empty($lay['long_date']))> Lambi tareekh (Monday, 19 October 2026)</label>
+-                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="answer_lines" value="1" @checked(! empty($lay['answer_lines']))> Short/Long ke neeche marks ke hisab se jawab ki lines</label>
++                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="long_date" value="1" @checked(! empty($lay['long_date']))> ڊگهي تاريخ (Monday, 19 October 2026)</label>
++                <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" name="answer_lines" value="1" @checked(! empty($lay['answer_lines']))> جواب لاءِ سٽون: Short/Long هيٺان مارڪن جي حساب سان</label>
+             </div>
+-            <label>Hidayat (instructions)</label><textarea name="instructions" rows="2" dir="auto">{{ $paper->instructions }}</textarea>
++            <label>هدايتون (instructions)</label><textarea name="instructions" rows="2" dir="auto">{{ $paper->instructions }}</textarea>
+             @foreach(['objective' => 'Section A (objective)', 'short' => 'Section B (short)', 'long' => 'Section C (long)'] as $k => $lab)
+                 <div class="row">
+-                    <div><label>{{ $lab }}: heading</label><input type="text" name="titles[{{ $k }}]" dir="auto" value="{{ $lay['titles'][$k] ?? '' }}" placeholder="khali = tayyar naam"></div>
+-                    <div><label>{{ $lab }}: hidayat</label><input type="text" name="notes[{{ $k }}]" dir="auto" value="{{ $lay['notes'][$k] ?? '' }}" placeholder="jaise: Sab sawal hal karen"></div>
++                    <div><label>{{ $lab }}: heading</label><input type="text" name="titles[{{ $k }}]" dir="auto" value="{{ $lay['titles'][$k] ?? '' }}" placeholder="خالي = تيار نالو"></div>
++                    <div><label>{{ $lab }}: هدايت</label><input type="text" name="notes[{{ $k }}]" dir="auto" value="{{ $lay['notes'][$k] ?? '' }}" placeholder="مثال: سڀ سوال حل ڪريو"></div>
+                 </div>
+             @endforeach
+-            <div style="margin-top:8px"><button type="submit" class="btn">Settings save karen</button></div>
++            <div style="margin-top:8px"><button type="submit" class="btn">Settings محفوظ ڪريو</button></div>
+         </form>
+         <form method="POST" action="{{ route('papers.format.save', $paper->id) }}" style="display:flex;gap:6px;margin:10px 0 0">
+             @csrf
+-            <input type="text" name="name" placeholder="Is paper ka format naam" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px;flex:1">
+-            <button type="submit" class="btn">Format save karen</button>
++            <input type="text" name="name" placeholder="هن پيپر جي format جو نالو" maxlength="100" required style="padding:6px;border:1px solid #333;border-radius:6px;flex:1">
++            <button type="submit" class="btn">Format محفوظ ڪريو</button>
+         </form>
+     </details>
+ 
+     @if(! empty($built['warnings']))
+         <div class="no-print flash" style="background:#fef3c7;border:1px solid #d97706;max-width:760px">
+-            <b>Marks ka hisab:</b>
++            <b>مارڪن جو حساب:</b>
+             @foreach($built['warnings'] as $w)<div>&bull; {{ $w }}</div>@endforeach
+         </div>
+     @endif
+@@ -200,26 +201,26 @@
+                         @endif
+                         <div class="no-print q-tools">
+                             <form method="POST" action="{{ route('papers.items.move', [$paper->id, $item->id]) }}" style="margin:0;display:flex;gap:3px">@csrf
+-                                <button type="submit" name="dir" value="up" class="btn" title="Upar">&uarr;</button><button type="submit" name="dir" value="down" class="btn" title="Neeche">&darr;</button>
++                                <button type="submit" name="dir" value="up" class="btn" title="مٿي">&uarr;</button><button type="submit" name="dir" value="down" class="btn" title="هيٺ">&darr;</button>
+                             </form>
+-                            <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="Bank se isi qisam ka doosra sawal">Badlen</button></form>
+-                            <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('Ye sawal paper se hata den?')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Hatayen</button></form>
++                            <form method="POST" action="{{ route('papers.items.swap', [$paper->id, $item->id]) }}" style="margin:0">@csrf<button type="submit" class="btn" title="بينڪ مان ساڳي قسم جو ٻيو سوال">بدلايو</button></form>
++                            <form method="POST" action="{{ route('papers.items.destroy', [$paper->id, $item->id]) }}" style="margin:0" onsubmit="return confirm('هي سوال پيپر مان هٽايون؟')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">هٽايو</button></form>
+                             <details>
+                                 <summary class="btn" style="display:inline-block">Edit</summary>
+                                 <form method="POST" action="{{ route('papers.items.update', [$paper->id, $item->id]) }}" class="q-edit">
+                                     @csrf @method('PUT')
+-                                    <label>Qisam</label>
++                                    <label>قسم</label>
+                                     <select name="type" style="width:auto;padding:5px">@foreach(\App\Support\PaperFormats::TYPES as $tk => $tl)<option value="{{ $tk }}" @selected($q->type === $tk)>{{ $tl }}</option>@endforeach</select>
+-                                    <label>Kis group (Q) mein</label>
+-                                    <select name="group_key" style="width:auto;padding:5px"><option value="">Khud-ba-khud (qisam ke hisab se)</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}" @selected($item->group_key === $go['key'])>{{ $go['label'] }}</option>@endforeach</select>
+-                                    <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
+-                                    <label>MCQ ho to options (warna khali chhor den)</label>
++                                    <label>ڪهڙي group (Q) ۾</label>
++                                    <select name="group_key" style="width:auto;padding:5px"><option value="">پاڻمرادو (قسم جي حساب سان)</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}" @selected($item->group_key === $go['key'])>{{ $go['label'] }}</option>@endforeach</select>
++                                    <label>سوال</label><textarea name="question_text" rows="3" dir="auto" required>{{ $q->question_text }}</textarea>
++                                    <label>جيڪڏهن MCQ آهي ته options (نه ته خالي ڇڏيو)</label>
+                                     @foreach(['a', 'b', 'c', 'd'] as $k)
+                                         <input type="text" name="options[{{ $k }}]" dir="auto" value="{{ $q->options[$k] ?? '' }}" placeholder="Option {{ strtoupper($k) }}">
+                                     @endforeach
+-                                    <label>Sahi jawab / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
++                                    <label>صحيح جواب / key</label><input type="text" name="correct_answer" dir="auto" value="{{ $q->correct_answer }}">
+                                     <label>Marks</label><input type="text" name="marks" value="{{ $fmt($item->marks) }}" style="width:80px">
+-                                    <div style="margin-top:6px"><button type="submit" class="btn">Save karen</button></div>
++                                    <div style="margin-top:6px"><button type="submit" class="btn">محفوظ ڪريو</button></div>
+                                 </form>
+                             </details>
+                         </div>
+@@ -231,16 +232,16 @@
+                 @if(! $b['auto'])
+                     <div class="no-print g-tools">
+                         <form method="POST" action="{{ route('papers.groups.move', [$paper->id, $b['key']]) }}" style="margin:0;display:flex;gap:3px">@csrf
+-                            <button type="submit" name="dir" value="up" class="btn" title="Group upar">&uarr; Q</button><button type="submit" name="dir" value="down" class="btn" title="Group neeche">&darr; Q</button>
++                            <button type="submit" name="dir" value="up" class="btn" title="Group مٿي">&uarr; Q</button><button type="submit" name="dir" value="down" class="btn" title="Group هيٺ">&darr; Q</button>
+                         </form>
+                         <details>
+                             <summary class="btn" style="display:inline-block">Q{{ $b['no'] }} edit</summary>
+                             <form method="POST" action="{{ route('papers.groups.update', [$paper->id, $b['key']]) }}" class="q-edit">
+                                 @csrf @method('PUT')
+                                 @include('papers._group-fields', ['g' => $b])
+-                                <div style="margin-top:6px"><button type="submit" class="btn">Group save karen</button></div>
++                                <div style="margin-top:6px"><button type="submit" class="btn">Group محفوظ ڪريو</button></div>
+                             </form>
+-                            <form method="POST" action="{{ route('papers.groups.destroy', [$paper->id, $b['key']]) }}" style="margin-top:6px" onsubmit="return confirm('Ye group hata den? (sawal paper mein rahenge)')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Group hatayen</button></form>
++                            <form method="POST" action="{{ route('papers.groups.destroy', [$paper->id, $b['key']]) }}" style="margin-top:6px" onsubmit="return confirm('هي group هٽايون؟ (سوال پيپر ۾ رهندا)')">@csrf @method('DELETE')<button type="submit" class="btn" style="color:#b91c1c">Group هٽايو</button></form>
+                         </details>
+                     </div>
+                 @endif
+@@ -251,34 +252,34 @@
+     <div class="no-print box" style="margin-top:14px">
+         <form method="POST" action="{{ route('papers.items.add', $paper->id) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+             @csrf
+-            <b>Bank se sawal shamil karen:</b>
++            <b>بينڪ مان سوال شامل ڪريو:</b>
+             <select name="type" style="padding:6px;width:auto">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
+-            <select name="group_key" style="padding:6px;width:auto"><option value="">Khud-ba-khud</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select>
++            <select name="group_key" style="padding:6px;width:auto"><option value="">پاڻمرادو</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select>
+             <button type="submit" class="btn">+ Add</button>
+         </form>
+         <details style="margin-top:10px">
+-            <summary style="cursor:pointer;font-weight:700">+ Naya group (Q): passage, word box, "any ONE", lines</summary>
++            <summary style="cursor:pointer;font-weight:700">+ نئون group (Q): passage, word box, "any ONE", lines</summary>
+             <form method="POST" action="{{ route('papers.groups.store', $paper->id) }}" class="q-edit" style="width:100%">
+                 @csrf
+                 @include('papers._group-fields', ['g' => ['section' => 'short', 'heading' => '', 'instruction' => '', 'passage' => '', 'words' => [], 'attempt' => null, 'marks' => null, 'lines' => 0, 'choice' => false]])
+-                <div style="margin-top:6px"><button type="submit" class="btn">Group banayen</button></div>
++                <div style="margin-top:6px"><button type="submit" class="btn">Group ٺاهيو</button></div>
+             </form>
+         </details>
+         <details style="margin-top:10px">
+-            <summary style="cursor:pointer;font-weight:700">+ Apna naya sawal likh kar shamil karen</summary>
++            <summary style="cursor:pointer;font-weight:700">+ پنهنجو نئون سوال لکي شامل ڪريو</summary>
+             <form method="POST" action="{{ route('papers.items.own', $paper->id) }}">
+                 @csrf
+                 <div class="row">
+-                    <div><label>Qisam</label><select name="type">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></div>
++                    <div><label>قسم</label><select name="type">@foreach(\App\Support\PaperFormats::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></div>
+                     <div><label>Marks</label><input type="text" name="marks" value="1"></div>
+-                    <div><label>Group</label><select name="group_key"><option value="">Khud-ba-khud</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select></div>
++                    <div><label>Group</label><select name="group_key"><option value="">پاڻمرادو</option>@foreach($groupOpts as $go)<option value="{{ $go['key'] }}">{{ $go['label'] }}</option>@endforeach</select></div>
+                 </div>
+-                <label>Sawal</label><textarea name="question_text" rows="3" dir="auto" required></textarea>
++                <label>سوال</label><textarea name="question_text" rows="3" dir="auto" required></textarea>
+                 <div class="row">
+-                    @foreach(['a', 'b', 'c', 'd'] as $k)<div><label>Option {{ strtoupper($k) }} (sirf MCQ)</label><input type="text" name="options[{{ $k }}]" dir="auto"></div>@endforeach
++                    @foreach(['a', 'b', 'c', 'd'] as $k)<div><label>Option {{ strtoupper($k) }} (رڳو MCQ)</label><input type="text" name="options[{{ $k }}]" dir="auto"></div>@endforeach
+                 </div>
+-                <label>Sahi jawab / key (optional)</label><input type="text" name="correct_answer" dir="auto">
+-                <div style="margin-top:8px"><button type="submit" class="btn">Sawal shamil karen</button></div>
++                <label>صحيح جواب / key (optional)</label><input type="text" name="correct_answer" dir="auto">
++                <div style="margin-top:8px"><button type="submit" class="btn">سوال شامل ڪريو</button></div>
+             </form>
+         </details>
+     </div>
+@@ -307,9 +308,9 @@
+                 }
+                 var el = document.getElementById('pg-info');
+                 if (el) {
+-                    el.textContent = 'A4 · ' + n + ' page' + (n > 1 ? 's' : '') + ' (max ' + MAX_PAGES + ')' + (fs < 1 ? ' · text chhota kiya' : '');
++                    el.textContent = 'A4 · ' + n + ' page' + (n > 1 ? 's' : '') + ' (max ' + MAX_PAGES + ')' + (fs < 1 ? ' · text ننڍو ڪيو ويو' : '');
+                     el.style.color = n > MAX_PAGES ? '#b91c1c' : '#166534';
+-                    if (n > MAX_PAGES) { el.textContent += ' — paper lamba hai, kuch sawal hatayen'; }
++                    if (n > MAX_PAGES) { el.textContent += ' — پيپر ڊگهو آهي، ڪجهه سوال هٽايو'; }
+                 }
+             }
+             if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); } else { window.addEventListener('load', fit); }
+diff --git a/resources/views/results/gazette.blade.php b/resources/views/results/gazette.blade.php
+index 56f6bfa..c95fb78 100644
+--- a/resources/views/results/gazette.blade.php
++++ b/resources/views/results/gazette.blade.php
+@@ -47,7 +47,7 @@
+             <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
+             <input name="academic_year" value="{{ $academicYear }}" size="9" onchange="this.form.submit()">
+             <label>Marks per subject <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:60px" onchange="this.form.submit()"></label>
+-            <label><input type="checkbox" name="entered" value="1" @checked($onlyEntered) onchange="this.form.submit()"> Sirf marks wale subjects</label>
++            <label><input type="checkbox" name="entered" value="1" @checked($onlyEntered) onchange="this.form.submit()"> رڳو مارڪن وارا مضمون</label>
+         </form>
+         @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
+         @if (empty($sheet['columns']))
+@@ -91,7 +91,7 @@
+                             <td>{{ str_pad($r['sr'], 2, '0', STR_PAD_LEFT) }}</td>
+                             <td>{{ $st->seat_no ?: '-' }}</td>
+                             <td>{{ $st->gr_number ?: '-' }}</td>
+-                            <td class="name">{{ $st->name }} {{ in_array(strtolower((string) $st->gender), ['f', 'female']) ? 'D/o' : 'S/o' }} {{ $st->father_name }}</td>
++                            <td class="name">{{ $st->name }} {{ filled($st->father_name) ? (in_array(strtolower((string) $st->gender), ['f', 'female']) ? 'D/o ' : 'S/o ').$st->father_name : '' }}</td>
+                             @foreach ($r['cells'] as $v)
+                                 <td>{{ $v === null ? 'A' : ($v === '' ? '' : RS::fmt($v)) }}</td>
+                             @endforeach
+diff --git a/resources/views/results/index.blade.php b/resources/views/results/index.blade.php
+index 1943fe2..227ff04 100644
+--- a/resources/views/results/index.blade.php
++++ b/resources/views/results/index.blade.php
+@@ -57,10 +57,10 @@
+                     <label>Subject</label>
+                     <select name="subject" onchange="this.form.submit()">
+                         @if($mine->isNotEmpty())
+-                            <optgroup label="Mere subjects">
++                            <optgroup label="منهنجا مضمون">
+                                 @foreach($mine as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
+                             </optgroup>
+-                            <optgroup label="Baqi subjects">
++                            <optgroup label="باقي مضمون">
+                                 @foreach($others as $sub)<option value="{{ $sub }}" {{ $subject === $sub ? 'selected' : '' }}>{{ $sub }}</option>@endforeach
+                             </optgroup>
+                         @else
+@@ -74,8 +74,8 @@
+                 <a class="btn btn-sec" href="{{ route('results.gazette', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">
+                     Print Class Gazette
+                 </a>
+-                <a class="btn btn-sec" href="{{ route('results.subject', ['class' => $class, 'subject' => $subject, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Is Subject ka Print</a>
+-                <a class="btn btn-sec" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
++                <a class="btn btn-sec" href="{{ route('results.subject', ['class' => $class, 'subject' => $subject, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">هن مضمون جو print</a>
++                <a class="btn btn-sec" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">منهنجا نتيجا</a>
+                 <a class="btn btn-sec" href="{{ route('papers.index') }}">Auto Paper Generator</a>
+             </div>
+         </form>
+diff --git a/resources/views/results/mine.blade.php b/resources/views/results/mine.blade.php
+index 3f17b57..16c4065 100644
+--- a/resources/views/results/mine.blade.php
++++ b/resources/views/results/mine.blade.php
+@@ -1,32 +1,32 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Mere Results')
++@section('title', 'منهنجا نتيجا')
+ 
+ @section('content')
+-    <h1>{{ $own ? 'Mere Results' : 'Subject-wise Results' }}</h1>
++    <h1>{{ $own ? 'منهنجا نتيجا' : 'مضمون وار نتيجا' }}</h1>
+ 
+     <form method="GET" action="{{ route('results.mine') }}">
+         <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
+         <input name="academic_year" value="{{ $academicYear }}" size="10" onchange="this.form.submit()">
+-        <button type="submit">Dikhayen</button>
++        <button type="submit">ڏيکاريو</button>
+     </form>
+ 
+     @if (! $own && auth()->user()->role === 'teacher')
+-        <p>Aap ke naam par koi subject assign nahi, is liye sab subjects dikhaye gaye hain. Admin se Timetable assignments mein apne subjects add karwayen.</p>
++        <p>توهان جي نالي ڪو مضمون مقرر ناهي، تنهن ڪري سڀ مضمون ڏيکاريا ويا آهن. پنهنجا مضمون Timetable assignments ۾ admin کان شامل ڪرايو.</p>
+     @endif
+ 
+-    <p><a href="{{ route('results.subject', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}"><b>🖨 {{ $own ? 'Mere sab subjects' : 'Sab subjects' }} ek sath print</b></a></p>
++    <p><a href="{{ route('results.subject', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}"><b>🖨 {{ $own ? 'منهنجا سڀ مضمون' : 'سڀ مضمون' }} گڏ print ڪريو</b></a></p>
+ 
+     <div style="overflow-x:auto">
+         <table border="1" cellpadding="8" style="border-collapse:collapse;width:100%">
+-            <tr><th>Class</th><th>Subject</th><th>Marks</th><th></th></tr>
++            <tr><th>ڪلاس</th><th>مضمون</th><th>مارڪون</th><th></th></tr>
+             @foreach ($list as $x)
+                 @php $q = ['class' => $x['class'], 'subject' => $x['subject'], 'academic_year' => $academicYear, 'exam_type' => $examType]; @endphp
+                 <tr>
+                     <td>{{ $x['class'] }}</td>
+                     <td>{{ $x['subject'] }}</td>
+                     <td>{{ $x['done'] }} / {{ $x['of'] }}</td>
+-                    <td><a href="{{ route('results.index', $q) }}">Marks likhen</a> · <a href="{{ route('results.subject', $q) }}">Print</a></td>
++                    <td><a href="{{ route('results.index', $q) }}">مارڪون لکو</a> · <a href="{{ route('results.subject', $q) }}">Print</a></td>
+                 </tr>
+             @endforeach
+         </table>
+diff --git a/resources/views/results/subject.blade.php b/resources/views/results/subject.blade.php
+index d889ff7..194c1a1 100644
+--- a/resources/views/results/subject.blade.php
++++ b/resources/views/results/subject.blade.php
+@@ -30,14 +30,14 @@
+ <body>
+     <div class="tools">
+         <button class="btn" onclick="window.print()">Print / Save PDF</button>
+-        <a class="btn" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
++        <a class="btn" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">منهنجا نتيجا</a>
+         <form method="GET" action="{{ route('results.subject') }}" style="margin:6px 0">
+             @foreach (['class', 'subject', 'academic_year', 'exam_type'] as $k)
+                 @if (request()->filled($k))<input type="hidden" name="{{ $k }}" value="{{ request($k) }}">@endif
+             @endforeach
+             <label>Total marks <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:70px" onchange="this.form.submit()"></label>
+         </form>
+-        @if (empty($sheets))<p>Abhi kisi subject ke marks enter nahi hue.</p>@endif
++        @if (empty($sheets))<p>اڃا ڪنهن مضمون جون مارڪون داخل نه ٿيون آهن.</p>@endif
+     </div>
+ 
+     @foreach ($sheets as $s)
+diff --git a/tests/Feature/AiQuestionDraftTest.php b/tests/Feature/AiQuestionDraftTest.php
+index 0566f16..9450ef4 100644
+--- a/tests/Feature/AiQuestionDraftTest.php
++++ b/tests/Feature/AiQuestionDraftTest.php
+@@ -97,6 +97,6 @@ class AiQuestionDraftTest extends TestCase
+ 
+     public function test_page_shows_the_ai_card(): void
+     {
+-        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('AI se sawal ka draft');
++        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('سوالن جو AI draft');
+     }
+ }
+diff --git a/tests/Feature/PaperFormatTest.php b/tests/Feature/PaperFormatTest.php
+index f9adefd..5db6227 100644
+--- a/tests/Feature/PaperFormatTest.php
++++ b/tests/Feature/PaperFormatTest.php
+@@ -116,7 +116,7 @@ class PaperFormatTest extends TestCase
+     {
+         PaperFormat::create(['name' => 'Mera Format', 'created_by' => 1, 'counts' => ['mcq' => 4, 'short' => 2]]);
+         $this->actingAs($this->user())->get('/papers')->assertOk()
+-            ->assertSee('Naya paper: aasaan tareeqa')->assertSee('Monthly Test')->assertSee('Mera Format')->assertSee('4 MCQ + 2 Short');
++            ->assertSee('نئون پيپر: آسان طريقو')->assertSee('Monthly Test')->assertSee('Mera Format')->assertSee('4 MCQ + 2 Short');
+     }
+ 
+     public function test_print_page_has_the_save_format_box(): void
+@@ -124,6 +124,6 @@ class PaperFormatTest extends TestCase
+         $this->bank();
+         $t = $this->user();
+         $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'p:class_test']);
+-        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()->assertSee('Format save karen');
++        $this->actingAs($t)->get('/papers/'.GeneratedPaper::first()->id.'/print')->assertOk()->assertSee('Format محفوظ ڪريو');
+     }
+ }
+diff --git a/tests/Feature/PaperGroupsTest.php b/tests/Feature/PaperGroupsTest.php
+index 7d83f35..1c6e865 100644
+--- a/tests/Feature/PaperGroupsTest.php
++++ b/tests/Feature/PaperGroupsTest.php
+@@ -90,7 +90,7 @@ class PaperGroupsTest extends TestCase
+         // no per-question marks on the MCQs, but 3/4/4/4 shown in the passage group
+         $this->assertStringNotContainsString('(2 marks)', $h);
+         $this->assertStringContainsString('(4 marks)', $h);
+-        $this->assertStringNotContainsString('Marks ka hisab', $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent());
++        $this->assertStringNotContainsString('مارڪن جو حساب', $this->actingAs($t)->get("/papers/{$p->id}/print")->getContent());
+     }
+ 
+     public function test_page_x_of_y_and_long_date_and_header_fields(): void
+@@ -121,7 +121,7 @@ class PaperGroupsTest extends TestCase
+         $this->actingAs($t)->put("/papers/{$p->id}", [
+             'exam_title' => 'T', 'version_label' => 'Set A', 'class_name' => 'VII', 'subject' => 'English', 'duration' => '45 Minutes', 'medium' => 'english', 'total_marks' => 80,
+         ])->assertRedirect();
+-        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Marks ka hisab')->assertSee('100');
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('مارڪن جو حساب')->assertSee('100');
+         $this->assertSame(80.0, (float) $p->fresh()->total_marks);
+ 
+         $this->actingAs($t)->put("/papers/{$p->id}", [
+@@ -136,7 +136,7 @@ class PaperGroupsTest extends TestCase
+         $p = $this->paper($t);
+         $item = $p->items->first(fn ($i) => $i->group_key === 'g2');
+         $this->actingAs($t)->put("/papers/{$p->id}/items/{$item->id}", ['question_text' => $item->question->question_text, 'marks' => 5, 'type' => 'short'])->assertRedirect();
+-        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Q.2: heading mein 15 marks');
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Q.2: heading ۾ 15 مارڪون');
+     }
+ 
+     public function test_sets_keep_passage_and_shuffle_word_box(): void
+@@ -164,7 +164,7 @@ class PaperGroupsTest extends TestCase
+         $this->assertSame('g8', last($p->layout['groups'])['key']);
+         // the old paper's printed total (100) is kept, and the page warns that the questions now add up to 106
+         $this->assertSame(100.0, (float) $p->total_marks);
+-        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('Marks ka hisab')->assertSee('106');
++        $this->actingAs($t)->get("/papers/{$p->id}/print")->assertSee('مارڪن جو حساب')->assertSee('106');
+         $h = $this->sheet($t, $p);
+         $this->assertStringContainsString('Read and answer (Attempt any 2)', $h);
+         $this->actingAs($t)->post("/papers/{$p->id}/groups/g8/move", ['dir' => 'up'])->assertRedirect();
+diff --git a/tests/Feature/PaperReferenceTest.php b/tests/Feature/PaperReferenceTest.php
+index 4cf0b3b..44e04ee 100644
+--- a/tests/Feature/PaperReferenceTest.php
++++ b/tests/Feature/PaperReferenceTest.php
+@@ -134,8 +134,8 @@ class PaperReferenceTest extends TestCase
+     {
+         $t = $this->teacher();
+         $paper = $this->importAndMake($t);
+-        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('Purane paper se shuru karen')->assertSee('Isi jaisa paper banayen');
+-        $this->actingAs($t)->get("/papers/{$paper->id}/print")->assertOk()->assertSee('Badlen')->assertSee('Save karen')->assertSee('Bank se');
++        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('پراڻي پيپر مان شروع ڪريو')->assertSee('اهڙو ئي پيپر ٺاهيو');
++        $this->actingAs($t)->get("/papers/{$paper->id}/print")->assertOk()->assertSee('بدلايو')->assertSee('محفوظ ڪريو')->assertSee('بينڪ مان');
+ 
+         auth()->logout();
+         $item = $paper->items->first();
+diff --git a/tests/Feature/PaperToolsTest.php b/tests/Feature/PaperToolsTest.php
+index aa86198..123874f 100644
+--- a/tests/Feature/PaperToolsTest.php
++++ b/tests/Feature/PaperToolsTest.php
+@@ -120,7 +120,7 @@ class PaperToolsTest extends TestCase
+     public function test_papers_page_lists_questions_and_import_form(): void
+     {
+         $this->bank();
+-        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('MCQ easy 1')->assertSee('Import karen');
++        $this->actingAs($this->teacher())->get('/papers')->assertOk()->assertSee('MCQ easy 1')->assertSee('Import ڪريو');
+     }
+ 
+     public function test_subject_match_ignores_case_and_spaces(): void
+diff --git a/tests/Feature/PastPaperUploadTest.php b/tests/Feature/PastPaperUploadTest.php
+index a562cb2..24e0473 100644
+--- a/tests/Feature/PastPaperUploadTest.php
++++ b/tests/Feature/PastPaperUploadTest.php
+@@ -69,6 +69,6 @@ class PastPaperUploadTest extends TestCase
+         $f = PaperFormat::first();
+         $this->actingAs($t)->post('/papers/quick', ['class_name' => 'VII', 'subject' => 'English', 'format' => 'f:'.$f->id])->assertRedirect();
+         $this->assertSame(1, GeneratedPaper::count());
+-        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('Purana paper upload karen')->assertSee('paper_file', false);
++        $this->actingAs($t)->get('/papers')->assertOk()->assertSee('پراڻو پيپر upload ڪريو')->assertSee('paper_file', false);
+     }
+ }
+diff --git a/tests/Feature/ResultSheetTest.php b/tests/Feature/ResultSheetTest.php
+index 3919c61..39dd947 100644
+--- a/tests/Feature/ResultSheetTest.php
++++ b/tests/Feature/ResultSheetTest.php
+@@ -80,7 +80,7 @@ class ResultSheetTest extends TestCase
+ 
+         // the page opens on the teacher's subject, never "All"
+         $this->actingAs($u)->get('/marks-entry?class=VI&subject=All')->assertOk()->assertSee('value="Urdu" selected', false)->assertDontSee('>All<', false)
+-            ->assertSee('Mere subjects')->assertSee('Baqi subjects')->assertSee('English</option>', false);   // other subjects stay available
++            ->assertSee('منهنجا مضمون')->assertSee('باقي مضمون')->assertSee('English</option>', false);   // other subjects stay available
+ 
+         $post = ['class' => 'VI', 'academic_year' => '2026-2027', 'exam_type' => 'Terminal Examination', 'scores' => ['a' => 54]];
+         $this->actingAs($u)->post('/marks-entry/save', $post + ['subject' => 'All'])->assertSessionHas('error');
