@@ -1,0 +1,480 @@
+diff --git a/app/Http/Controllers/AdminResultController.php b/app/Http/Controllers/AdminResultController.php
+index 2a512bf..1947b32 100644
+--- a/app/Http/Controllers/AdminResultController.php
++++ b/app/Http/Controllers/AdminResultController.php
+@@ -27,7 +27,9 @@ class AdminResultController extends Controller
+                 'student' => $g->first()->student,
+                 'scores' => $g->pluck('score', 'subject'),
+                 'total' => $g->sum('score'),
+-            ])->sortBy(fn ($r) => (int) ($r['student']->gr_number ?? 0))->values();
++            ]);
++            $order = \App\Support\ResultSheet::sortStudents($rows->pluck('student')->filter())->pluck('id')->flip();
++            $rows = $rows->sortBy(fn ($r) => $order[$r['student']->id ?? ''] ?? PHP_INT_MAX)->values();
+         }
+ 
+         // Subject averages for the selected class (numeric scores only).
+diff --git a/app/Http/Controllers/ResultsController.php b/app/Http/Controllers/ResultsController.php
+index ad8a456..dee27e4 100644
+--- a/app/Http/Controllers/ResultsController.php
++++ b/app/Http/Controllers/ResultsController.php
+@@ -64,9 +64,8 @@ class ResultsController extends Controller
+             ->where(function ($q) {
+                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
+             })
+-            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')
+-            ->orderBy('id')
+             ->get();
++        $students = ResultSheet::sortStudents($students);
+ 
+         // everybody may enter any subject (the teachers share the work); a teacher's own subjects are listed first
+         $subjects = $this->classSubjects($class);
+@@ -175,9 +174,8 @@ class ResultsController extends Controller
+             ->where(function ($q) {
+                 $q->whereNull('passed_out')->orWhere('passed_out', 0);
+             })
+-            ->orderByRaw("gr_number LIKE 'P-%'")->orderByRaw('CAST(gr_number AS UNSIGNED)')
+-            ->orderBy('id')
+             ->get();
++        $students = ResultSheet::sortStudents($students);
+ 
+         $results = DB::table('student_results')
+             ->where('class', $class)
+@@ -185,11 +183,122 @@ class ResultsController extends Controller
+             ->where('exam_type', $examType)
+             ->get();
+ 
+-        $sheet = ResultSheet::build($students, $results, $perSubject);
++        $onlyEntered = $request->boolean('entered');
++        $all = $onlyEntered || $results->isEmpty() ? [] : $this->classSubjects($class)->all();
++        $sheet = ResultSheet::build($students, $results, $perSubject, $all);
+ 
+         $examTypes = $this->examTypes($examType);
+         $classes = $this->classes;
+ 
+-        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes'));
++        return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes', 'perSubject', 'onlyEntered'));
++    }
++
++    /** Year and exam from the link, otherwise those of the latest marks entered. */
++    private function period(Request $request): array
++    {
++        $latest = DB::table('student_results')->orderByDesc('updated_at')->orderByDesc('id')->first();
++
++        return [
++            (string) $request->get('academic_year', $latest->academic_year ?? self::currentYear()),
++            (string) $request->get('exam_type', $latest->exam_type ?? 'Terminal Examination'),
++        ];
++    }
++
++    private function activeStudents(string $class): \Illuminate\Support\Collection
++    {
++        return ResultSheet::sortStudents(\App\Models\Student::where('class', $class)
++            ->where(function ($q) {
++                $q->whereNull('passed_out')->orWhere('passed_out', 0);
++            })->get());
++    }
++
++    /** One entry per class + subject: a teacher's own assignments, or every class subject for admin / no assignment. */
++    private function paperList(): array
++    {
++        $list = [];
++        foreach ($this->classes as $class) {
++            foreach ($this->mySubjects($class) as $subject) {
++                $list[] = ['class' => $class, 'subject' => $subject];
++            }
++        }
++        if ($list) {
++            return [$list, true];
++        }
++        foreach ($this->classes as $class) {
++            foreach ($this->classSubjects($class) as $subject) {
++                $list[] = ['class' => $class, 'subject' => $subject];
++            }
++        }
++
++        return [$list, false];
++    }
++
++    /** "Mere Results": every class + subject with its progress and its own print button. */
++    public function myResults(Request $request)
++    {
++        [$academicYear, $examType] = $this->period($request);
++        [$list, $own] = $this->paperList();
++
++        $done = DB::table('student_results')->where('academic_year', $academicYear)->where('exam_type', $examType)->get()
++            ->groupBy('class');
++        $roll = [];
++        foreach ($list as &$item) {
++            $class = $item['class'];
++            $roll[$class] ??= $this->activeStudents($class)->pluck('id')->flip();
++            $key = ResultSheet::key($item['subject']);
++            $item['done'] = ($done[$class] ?? collect())
++                ->filter(fn ($r) => ResultSheet::key($r->subject) === $key && $roll[$class]->has($r->student_id))
++                ->pluck('student_id')->unique()->count();
++            $item['of'] = $roll[$class]->count();
++        }
++        unset($item);
++
++        $examTypes = $this->examTypes($examType);
++
++        return view('results.mine', compact('list', 'own', 'academicYear', 'examType', 'examTypes'));
++    }
++
++    /** Printable result of one class + subject, or (without them) of all the teacher's subjects, one after another. */
++    public function printSubject(Request $request)
++    {
++        [$academicYear, $examType] = $this->period($request);
++        $perSubject = max(1, (float) $request->get('max', 100));
++        $class = (string) $request->get('class', '');
++        $subject = (string) $request->get('subject', '');
++
++        if ($class !== '' && $subject !== '') {
++            abort_unless(in_array($class, $this->classes, true) && $this->classSubjects($class)->contains($subject), 404);
++            $list = [['class' => $class, 'subject' => $subject]];
++        } else {
++            [$list] = $this->paperList();
++            if ($class !== '') {
++                $list = array_values(array_filter($list, fn ($x) => $x['class'] === $class));
++            }
++        }
++
++        $sheets = [];
++        foreach ($list as $item) {
++            $key = ResultSheet::key($item['subject']);
++            $scores = DB::table('student_results')->where('class', $item['class'])
++                ->where('academic_year', $academicYear)->where('exam_type', $examType)->orderBy('updated_at')->get()
++                ->filter(fn ($r) => ResultSheet::isReal($r->subject) && ResultSheet::key($r->subject) === $key)
++                ->pluck('score', 'student_id');
++            $students = $this->activeStudents($item['class']);
++            $mine = $students->filter(fn ($s) => $scores->has($s->id));
++            // printing everything: leave out subjects that have no marks yet
++            if (count($list) > 1 && $mine->isEmpty()) {
++                continue;
++            }
++            $passed = $mine->filter(fn ($s) => (float) $scores[$s->id] / $perSubject * 100 >= ResultSheet::PASS_PERCENT)->count();
++            $teacher = \App\Models\TeachingAssignment::with('teacher:id,name')->where('class_name', $item['class'])->get()
++                ->first(fn ($a) => ResultSheet::key($a->subject) === $key)?->teacher?->name;
++
++            $sheets[] = $item + [
++                'students' => $students, 'scores' => $scores, 'teacher' => $teacher,
++                'appeared' => $mine->count(), 'passed' => $passed,
++            ];
++        }
++
++        return view('results.subject', compact('sheets', 'academicYear', 'examType', 'perSubject'));
+     }
+ }
+diff --git a/app/Support/ResultSheet.php b/app/Support/ResultSheet.php
+index 651d2b6..3772970 100644
+--- a/app/Support/ResultSheet.php
++++ b/app/Support/ResultSheet.php
+@@ -66,18 +66,34 @@ class ResultSheet
+         return $n < 10 ** $pad && $n == floor($n) ? str_pad($t, $pad, '0', STR_PAD_LEFT) : $t;
+     }
+ 
++    /**
++     * Roll order: General Register numbers first (1, 2, 3 ...), then the provisional ones (P-1, P-2 ... P-10).
++     */
++    public static function sortStudents(Collection $students): Collection
++    {
++        $key = function ($s) {
++            $gr = trim((string) ($s->gr_number ?? ''));
++            preg_match('/\d+/', $gr, $m);
++
++            return [str_starts_with(strtoupper($gr), 'P') ? 1 : 0, isset($m[0]) ? (int) $m[0] : PHP_INT_MAX, (string) ($s->name ?? ''), (string) ($s->id ?? '')];
++        };
++
++        return $students->sort(fn ($a, $b) => $key($a) <=> $key($b))->values();
++    }
++
+     /**
+      * @param Collection $students  active students of the class, in the order they must be printed
+      * @param Collection $results   student_results rows of this class / year / exam
+      * @return array{columns:array,rows:array,stats:array,max:float,pending:array}
+      */
+-    public static function build(Collection $students, Collection $results, float $perSubject = 100): array
++    public static function build(Collection $students, Collection $results, float $perSubject = 100, array $allSubjects = []): array
+     {
+         $results = $results->filter(fn ($r) => self::isReal($r->subject))->values();
+ 
+         // one column per subject; two spellings of the same subject share a column
+         $columns = [];
+-        foreach ($results->pluck('subject')->unique() as $subject) {
++        // $allSubjects adds a column for a class subject even before its marks are entered
++        foreach ($results->pluck('subject')->merge($allSubjects)->unique() as $subject) {
+             $key = self::key($subject);
+             if (! isset($columns[$key])) {
+                 [$order, $label] = self::label($subject);
+@@ -88,7 +104,9 @@ class ResultSheet
+         $columns = array_values($columns);
+ 
+         $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy(fn ($r) => self::key($r->subject)));
+-        $max = $perSubject * count($columns);
++        // a subject with no marks at all is printed as an empty column and is not counted in the total
++        $entered = $results->map(fn ($r) => self::key($r->subject))->unique()->flip();
++        $max = $perSubject * count($entered);
+ 
+         $rows = [];
+         foreach ($students as $i => $st) {
+@@ -97,7 +115,8 @@ class ResultSheet
+             $total = 0.0;
+             foreach ($columns as $c) {
+                 $row = $marks->get($c['key']);
+-                $cells[] = $row ? (float) $row->score : null;      // null = absent / not entered
++                // null = absent in this subject, '' = nobody's marks entered yet
++                $cells[] = $row ? (float) $row->score : ($entered->has($c['key']) ? null : '');
+                 $total += $row ? (float) $row->score : 0;
+             }
+             $appeared = $marks->isNotEmpty();
+diff --git a/resources/views/admin/results/index.blade.php b/resources/views/admin/results/index.blade.php
+index e9e5c81..19d1250 100644
+--- a/resources/views/admin/results/index.blade.php
++++ b/resources/views/admin/results/index.blade.php
+@@ -33,6 +33,11 @@
+             Status: <b>{{ $ps === 'published' ? 'Published (parents ko nazar aata hai)' : 'Draft (chhupa hua)' }}</b>
+             <button type="submit">{{ $ps === 'published' ? 'Unpublish karein' : 'Publish karein' }}</button>
+         </form>
++        @php $pq = ['class' => $class, 'academic_year' => $year, 'exam_type' => $exam]; @endphp
++        <p style="display:flex;gap:8px;flex-wrap:wrap">
++            <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (sab subjects)</a>
++            <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">Subject-wise print</a>
++        </p>
+     @endif
+ 
+     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 8258a1f..ded27c7 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -41,6 +41,7 @@
+     <div class="tiles">
+         <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+ <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
++<a class="tile" href="{{ route('results.mine', [], false) }}"><b>Mere Results</b><span>Subject-wise result print</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+ <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
+         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index 10c807f..06740cf 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -36,6 +36,7 @@
+             <div class="tiles">
+                 <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+ <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
++<a class="tile" href="{{ route('results.mine', [], false) }}"><b>Mere Results</b><span>Subject-wise result print</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+ <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
+                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index cb81f2f..5c47421 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -251,6 +251,7 @@
+         $nav = [
+             ['Dashboard', route('teacher.dashboard', [], false), 'teacher/dashboard*'],
+             ['Marks Entry', route('results.index', [], false), 'marks-entry*'],
++            ['Mere Results', route('results.mine', [], false), 'marks-entry/my-results*'],
+             ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*'],
+             ['Auto Paper', route('papers.index', [], false), 'papers*'],
+             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
+@@ -425,6 +426,7 @@
+                 ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
+                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
+                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
++                ['Mere Results', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
+                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
+                 ['Auto Paper', route('papers.index', [], false), 'papers*', '📄'],
+                 ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*', '✅'],
+diff --git a/resources/views/results/gazette.blade.php b/resources/views/results/gazette.blade.php
+index cfc0461..56f6bfa 100644
+--- a/resources/views/results/gazette.blade.php
++++ b/resources/views/results/gazette.blade.php
+@@ -46,6 +46,8 @@
+             <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>Class {{ $c }}</option>@endforeach</select>
+             <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
+             <input name="academic_year" value="{{ $academicYear }}" size="9" onchange="this.form.submit()">
++            <label>Marks per subject <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:60px" onchange="this.form.submit()"></label>
++            <label><input type="checkbox" name="entered" value="1" @checked($onlyEntered) onchange="this.form.submit()"> Sirf marks wale subjects</label>
+         </form>
+         @php $notDone = collect($sheet['pending'])->filter(fn ($p) => $p['done'] < $p['of']); @endphp
+         @if (empty($sheet['columns']))
+@@ -91,7 +93,7 @@
+                             <td>{{ $st->gr_number ?: '-' }}</td>
+                             <td class="name">{{ $st->name }} {{ in_array(strtolower((string) $st->gender), ['f', 'female']) ? 'D/o' : 'S/o' }} {{ $st->father_name }}</td>
+                             @foreach ($r['cells'] as $v)
+-                                <td>{{ $v === null ? 'A' : RS::fmt($v) }}</td>
++                                <td>{{ $v === null ? 'A' : ($v === '' ? '' : RS::fmt($v)) }}</td>
+                             @endforeach
+                             <td>{{ RS::fmt($r['total'], 3) }}</td>
+                             <td>{{ RS::fmt($sheet['max'], 3) }}</td>
+@@ -110,5 +112,15 @@
+             <div class="sign"><span>Checked by</span><span>Head Teacher</span><span>Taluka Education Officer</span></div>
+         </div>
+     @endforeach
++    <script>
++        // long names or many subjects: shrink the table's text until it fits the page width
++        document.querySelectorAll('table.rs').forEach(function (t) {
++            var size = 10.5;
++            while (t.offsetWidth > t.parentElement.clientWidth + 1 && size > 7) {
++                size -= 0.25;
++                t.style.fontSize = size + 'px';
++            }
++        });
++    </script>
+ </body>
+ </html>
+diff --git a/resources/views/results/index.blade.php b/resources/views/results/index.blade.php
+index bf6e218..1943fe2 100644
+--- a/resources/views/results/index.blade.php
++++ b/resources/views/results/index.blade.php
+@@ -74,6 +74,8 @@
+                 <a class="btn btn-sec" href="{{ route('results.gazette', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">
+                     Print Class Gazette
+                 </a>
++                <a class="btn btn-sec" href="{{ route('results.subject', ['class' => $class, 'subject' => $subject, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Is Subject ka Print</a>
++                <a class="btn btn-sec" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
+                 <a class="btn btn-sec" href="{{ route('papers.index') }}">Auto Paper Generator</a>
+             </div>
+         </form>
+diff --git a/resources/views/results/mine.blade.php b/resources/views/results/mine.blade.php
+new file mode 100644
+index 0000000..3f17b57
+--- /dev/null
++++ b/resources/views/results/mine.blade.php
+@@ -0,0 +1,34 @@
++@extends('layouts.portal')
++
++@section('title', 'Mere Results')
++
++@section('content')
++    <h1>{{ $own ? 'Mere Results' : 'Subject-wise Results' }}</h1>
++
++    <form method="GET" action="{{ route('results.mine') }}">
++        <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
++        <input name="academic_year" value="{{ $academicYear }}" size="10" onchange="this.form.submit()">
++        <button type="submit">Dikhayen</button>
++    </form>
++
++    @if (! $own && auth()->user()->role === 'teacher')
++        <p>Aap ke naam par koi subject assign nahi, is liye sab subjects dikhaye gaye hain. Admin se Timetable assignments mein apne subjects add karwayen.</p>
++    @endif
++
++    <p><a href="{{ route('results.subject', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}"><b>🖨 {{ $own ? 'Mere sab subjects' : 'Sab subjects' }} ek sath print</b></a></p>
++
++    <div style="overflow-x:auto">
++        <table border="1" cellpadding="8" style="border-collapse:collapse;width:100%">
++            <tr><th>Class</th><th>Subject</th><th>Marks</th><th></th></tr>
++            @foreach ($list as $x)
++                @php $q = ['class' => $x['class'], 'subject' => $x['subject'], 'academic_year' => $academicYear, 'exam_type' => $examType]; @endphp
++                <tr>
++                    <td>{{ $x['class'] }}</td>
++                    <td>{{ $x['subject'] }}</td>
++                    <td>{{ $x['done'] }} / {{ $x['of'] }}</td>
++                    <td><a href="{{ route('results.index', $q) }}">Marks likhen</a> · <a href="{{ route('results.subject', $q) }}">Print</a></td>
++                </tr>
++            @endforeach
++        </table>
++    </div>
++@endsection
+diff --git a/resources/views/results/subject.blade.php b/resources/views/results/subject.blade.php
+new file mode 100644
+index 0000000..d889ff7
+--- /dev/null
++++ b/resources/views/results/subject.blade.php
+@@ -0,0 +1,84 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++    <meta charset="UTF-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
++    <title>Subject Result - GBLSS Garho</title>
++    <style>
++        body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #000; background: #fff; }
++        .tools { padding: 12px; font-size: 14px; }
++        .tools .btn { display: inline-block; padding: 8px 14px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; border-radius: 6px; margin: 0 6px 6px 0; }
++        .sheet { max-width: 190mm; margin: 0 auto 10mm; padding: 0 6px; }
++        h1, h2 { margin: 0; text-align: center; line-height: 1.3; }
++        h1 { font-size: 15px; } h2 { font-size: 13px; }
++        .meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; margin: 8px 0 4px; font-weight: bold; }
++        table { width: 100%; border-collapse: collapse; font-size: 11px; }
++        th, td { border: 1px solid #000; padding: 2px 4px; text-align: center; height: 5mm; }
++        td.name { text-align: left; }
++        tr { break-inside: avoid; }
++        .foot { display: flex; justify-content: space-between; font-size: 12px; margin-top: 8px; }
++        .sign { display: flex; justify-content: space-between; font-size: 12px; margin-top: 30px; break-inside: avoid; }
++        .sign span { border-top: 1px solid #000; padding: 2px 24px 0; }
++        @page { size: A4 portrait; margin: 10mm; }
++        @media print {
++            .tools { display: none !important; }
++            .sheet { margin: 0 auto; padding: 0; break-after: page; page-break-after: always; }
++            .sheet:last-of-type { break-after: auto; page-break-after: auto; }
++        }
++    </style>
++</head>
++<body>
++    <div class="tools">
++        <button class="btn" onclick="window.print()">Print / Save PDF</button>
++        <a class="btn" href="{{ route('results.mine', ['academic_year' => $academicYear, 'exam_type' => $examType]) }}">Mere Results</a>
++        <form method="GET" action="{{ route('results.subject') }}" style="margin:6px 0">
++            @foreach (['class', 'subject', 'academic_year', 'exam_type'] as $k)
++                @if (request()->filled($k))<input type="hidden" name="{{ $k }}" value="{{ request($k) }}">@endif
++            @endforeach
++            <label>Total marks <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:70px" onchange="this.form.submit()"></label>
++        </form>
++        @if (empty($sheets))<p>Abhi kisi subject ke marks enter nahi hue.</p>@endif
++    </div>
++
++    @foreach ($sheets as $s)
++        <div class="sheet">
++            <h1>Government Boys Lower Secondary School, Town Committee Garho</h1>
++            <h2>Taluka Keti Bunder, District Thatta</h2>
++            <h2>Subject Result — {{ $examType }} {{ $academicYear }}</h2>
++            <div class="meta">
++                <span>Class: {{ $s['class'] }}</span>
++                <span>Subject: {{ $s['subject'] }}</span>
++                <span>Teacher: {{ $s['teacher'] ?? '__________' }}</span>
++            </div>
++            <table>
++                <thead>
++                    <tr><th>Sr</th><th>Seat No.</th><th>GR No.</th><th>Student's Name</th><th>Father's Name</th><th>Total</th><th>Obtained</th><th>Pass / Fail</th></tr>
++                </thead>
++                <tbody>
++                    @foreach ($s['students'] as $st)
++                        @php $v = $s['scores'][$st->id] ?? null; @endphp
++                        <tr>
++                            <td>{{ $loop->iteration }}</td>
++                            <td>{{ $st->seat_no ?: '-' }}</td>
++                            <td>{{ $st->gr_number ?: '-' }}</td>
++                            <td class="name">{{ $st->name }}</td>
++                            <td class="name">{{ $st->father_name ?: '-' }}</td>
++                            <td>{{ \App\Support\ResultSheet::fmt($perSubject) }}</td>
++                            {{-- nothing entered at all: left blank to be written by hand --}}
++                            <td>{{ $v !== null ? \App\Support\ResultSheet::fmt($v) : ($s['appeared'] ? 'A' : '') }}</td>
++                            <td>{{ $v !== null ? ((float) $v / $perSubject * 100 >= \App\Support\ResultSheet::PASS_PERCENT ? 'Pass' : 'Fail') : '' }}</td>
++                        </tr>
++                    @endforeach
++                </tbody>
++            </table>
++            <div class="foot">
++                <span>Total on Roll: {{ $s['students']->count() }}</span>
++                <span>Appeared: {{ $s['appeared'] }}</span>
++                <span>Passed: {{ $s['passed'] }}</span>
++                <span>Failed: {{ $s['appeared'] - $s['passed'] }}</span>
++            </div>
++            <div class="sign"><span>Subject Teacher</span><span>Head Teacher</span></div>
++        </div>
++    @endforeach
++</body>
++</html>
+diff --git a/routes/web.php b/routes/web.php
+index 727bbed..be80a36 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -341,4 +341,6 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::get('/marks-entry', [$rc, 'index'])->name('results.index');
+     Route::post('/marks-entry/save', [$rc, 'saveMarks'])->name('results.marks.save');
+     Route::get('/marks-entry/gazette', [$rc, 'printGazette'])->name('results.gazette');
++    Route::get('/marks-entry/my-results', [$rc, 'myResults'])->name('results.mine');
++    Route::get('/marks-entry/subject-sheet', [$rc, 'printSubject'])->name('results.subject');
+ });
