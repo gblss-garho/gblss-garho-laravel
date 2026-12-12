@@ -1,0 +1,73 @@
+diff --git a/resources/views/results/cards.blade.php b/resources/views/results/cards.blade.php
+--- a/resources/views/results/cards.blade.php
++++ b/resources/views/results/cards.blade.php
+@@ -6,7 +6,8 @@
+     <title>Result Cards - Class {{ $class }}</title>
+     @php
+         use App\Support\ResultSheet as RS;
+-        $pages = $rows->chunk(2);
++        $full = request('layout') === 'full';
++        $pages = $rows->chunk($full ? 1 : 2);
+     @endphp
+     <style>
+         @font-face { font-family: 'CardSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F; font-display: swap; }
+@@ -18,6 +19,7 @@
+         .tools .btn.alt { background: #fff; color: var(--g1); border: 1px solid var(--g2); }
+         .tools select, .tools input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+ 
++        .page.full { width: 190mm; }
+         .page { width: 190mm; margin: 10px auto; }
+         .card { position: relative; height: 138mm; margin-bottom: 4mm; background: #fff; border: 1.2px solid var(--g1); border-radius: 3mm; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
+         .card::before { content: ''; position: absolute; inset: 1.6mm; border: .5px solid var(--gold); border-radius: 2mm; pointer-events: none; }
+@@ -61,6 +63,29 @@
+         .sign { padding-top: 5mm; display: flex; justify-content: space-between; gap: 8mm; font-size: 10.5px; color: #374151; }
+         .sign span { flex: 1; text-align: center; border-top: 1px solid #6b7280; padding-top: 1mm; }
+ 
++        /* Full page (vertical) layout: one big card per A4 page */
++        .full .card { height: 275mm; margin-bottom: 0; border-radius: 4mm; }
++        .full .card::after { width: 110mm; height: 110mm; top: 55%; opacity: .07; }
++        .full .hd { padding: 6mm 8mm; gap: 6mm; }
++        .full .hd img { width: 24mm; height: 24mm; }
++        .full .hd .t b { font-size: 19px; }
++        .full .hd .t span { font-size: 13px; margin-top: 1mm; }
++        .full .hd .ex { font-size: 12.5px; }
++        .full .hd .ex b { font-size: 15px; }
++        .full .ttl { font-size: 19px; letter-spacing: 6px; margin: 6mm 0 1mm; }
++        .full .body { padding: 0 10mm 8mm; }
++        .full .info { font-size: 15px; padding: 3.5mm 5mm; gap: 3mm 8mm; margin: 4mm 0 6mm; }
++        .full .info i { font-size: 11px; min-width: 24mm; }
++        .full .m thead th { font-size: 13px; padding: 2.4mm 2mm; }
++        .full .m td { height: 11mm; font-size: 15px; }
++        .full .m tfoot td { height: 11mm; font-size: 15.5px; }
++        .full .sum { gap: 5mm; margin-top: 7mm; }
++        .full .box { padding: 3mm 1mm; border-radius: 3mm; }
++        .full .box i { font-size: 11px; }
++        .full .box b { font-size: 20px; margin-top: 1mm; }
++        .full .sign { font-size: 13.5px; padding-top: 14mm; gap: 12mm; }
++        .full .sign span { padding-top: 2mm; }
++
+         @page { size: A4 portrait; margin: 6mm 10mm; }
+         @media print {
+             body { background: #fff; }
+@@ -76,17 +101,19 @@
+         <button class="btn" onclick="window.print()">Print / Save PDF</button>
+         <a class="btn alt" href="{{ route('results.gazette', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Class Gazette</a>
+         <form method="GET" action="{{ route('results.cards') }}" style="margin:6px 0">
++            @if ($full)<input type="hidden" name="layout" value="full">@endif
+             <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>Class {{ $c }}</option>@endforeach</select>
+             <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
+             <input name="academic_year" value="{{ $academicYear }}" size="9" onchange="this.form.submit()">
+             <label>مارڪون في مضمون <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:60px" onchange="this.form.submit()"></label>
+         </form>
++        <a class="btn alt" href="{{ request()->fullUrlWithQuery(['layout' => $full ? null : 'full']) }}">{{ $full ? 'Layout: 1 card / page → switch to 2 / page' : 'Layout: 2 cards / page → switch to 1 full page (vertical)' }}</a>
+         @if ($rows->isEmpty())<p>ڪو به رزلٽ ڪارڊ ناهي: هن ڪلاس جون مارڪون اڃا داخل نه ٿيون آهن.</p>@endif
+-        <p style="font-size:13px">هر A4 صفحي تي ٻه ڪارڊ ڇپجن ٿا. هڪ شاگرد جو ڪارڊ: ڳنڍي ۾ <code>&amp;student=ID</code> وڌايو.</p>
++        <p style="font-size:13px">{{ $full ? 'هر A4 صفحي تي هڪ وڏو ڪارڊ ڇپجي ٿو.' : 'هر A4 صفحي تي ٻه ڪارڊ ڇپجن ٿا.' }} هڪ شاگرد جو ڪارڊ: ڳنڍي ۾ <code>&amp;student=ID</code> وڌايو.</p>
+     </div>
+ 
+     @foreach ($pages as $pair)
+-        <div class="page">
++        <div class="page {{ $full ? 'full' : '' }}">
+             @foreach ($pair as $r)
+                 @php $st = $r['student']; @endphp
+                 <div class="card">
