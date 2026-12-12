@@ -1,0 +1,188 @@
+diff --git a/app/Http/Controllers/ResultsController.php b/app/Http/Controllers/ResultsController.php
+index 9380f4d..d86205e 100644
+--- a/app/Http/Controllers/ResultsController.php
++++ b/app/Http/Controllers/ResultsController.php
+@@ -193,6 +193,43 @@ class ResultsController extends Controller
+         return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes', 'perSubject', 'onlyEntered'));
+     }
+ 
++    /** Individual result cards (two per A4 page) of a whole class, or of one student (?student=id). */
++    public function printCards(Request $request)
++    {
++        $class = (string) $request->get('class', 'VI');
++        abort_unless(in_array($class, $this->classes, true), 404);
++        $latest = DB::table('student_results')->where('class', $class)->orderByDesc('updated_at')->orderByDesc('id')->first();
++        $academicYear = (string) $request->get('academic_year', $latest->academic_year ?? self::currentYear());
++        $examType = (string) $request->get('exam_type', $latest->exam_type ?? 'Terminal Examination');
++        $perSubject = max(1, (float) $request->get('max', 100));
++
++        $students = $this->activeStudents($class);
++        $results = DB::table('student_results')->where('class', $class)
++            ->where('academic_year', $academicYear)->where('exam_type', $examType)->get();
++        $sheet = ResultSheet::build($students, $results, $perSubject);
++
++        $rows = collect($sheet['rows']);
++        if ($request->filled('student')) {
++            $rows = $rows->filter(fn ($r) => (string) $r['student']->id === (string) $request->get('student'))->values();
++        } else {
++            // a student with no marks in any subject has nothing to print
++            $rows = $rows->filter(fn ($r) => $r['appeared'])->values();
++        }
++        // only the subjects whose marks were entered
++        $cols = [];
++        foreach ($sheet['columns'] as $i => $c) {
++            if (collect($sheet['rows'])->contains(fn ($r) => $r['cells'][$i] !== '')) {
++                $cols[$i] = $c;
++            }
++        }
++
++        return view('results.cards', [
++            'class' => $class, 'academicYear' => $academicYear, 'examType' => $examType, 'perSubject' => $perSubject,
++            'rows' => $rows, 'cols' => $cols, 'max' => $sheet['max'], 'classes' => $this->classes, 'examTypes' => $this->examTypes($examType),
++            'subjectPass' => ResultSheet::SUBJECT_PASS_PERCENT,
++        ]);
++    }
++
+     /** Year and exam from the link, otherwise those of the latest marks entered. */
+     private function period(Request $request): array
+     {
+diff --git a/resources/views/admin/results/index.blade.php b/resources/views/admin/results/index.blade.php
+index 3f4b37b..d5a0611 100644
+--- a/resources/views/admin/results/index.blade.php
++++ b/resources/views/admin/results/index.blade.php
+@@ -36,6 +36,7 @@
+         @php $pq = ['class' => $class, 'academic_year' => $year, 'exam_type' => $exam]; @endphp
+         <p style="display:flex;gap:8px;flex-wrap:wrap">
+             <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (سڀ مضمون)</a>
++            <a href="{{ route('results.cards', $pq) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">Result Cards (هر شاگرد جو)</a>
+             <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">مضمون وار print</a>
+         </p>
+     @endif
+diff --git a/resources/views/results/cards.blade.php b/resources/views/results/cards.blade.php
+new file mode 100644
+index 0000000..691de8a
+--- /dev/null
++++ b/resources/views/results/cards.blade.php
+@@ -0,0 +1,98 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++    <meta charset="UTF-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
++    <title>Result Cards - Class {{ $class }}</title>
++    @php
++        use App\Support\ResultSheet as RS;
++        $pages = $rows->chunk(2);
++    @endphp
++    <style>
++        @font-face { font-family: 'CardSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F; font-display: swap; }
++        body { font-family: Arial, Helvetica, 'CardSindhi', sans-serif; margin: 0; color: #000; background: #fff; }
++        .tools { padding: 12px; font-size: 14px; unicode-bidi: plaintext; }
++        .tools .btn { display: inline-block; padding: 8px 14px; border: 1px solid #333; background: #f5f5f5; color: #111; text-decoration: none; cursor: pointer; border-radius: 6px; margin: 0 6px 6px 0; }
++        .page { width: 190mm; margin: 0 auto 8mm; }
++        .card { height: 138mm; border: 1.5px solid #075C42; padding: 4mm 5mm; box-sizing: border-box; margin-bottom: 4mm; position: relative; overflow: hidden; }
++        .card h1, .card h2 { margin: 0; text-align: center; line-height: 1.25; }
++        .card h1 { font-size: 14px; color: #075C42; } .card h2 { font-size: 12px; }
++        .info { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; font-size: 11.5px; margin: 6px 0; padding: 4px 0; border-top: 1px solid #999; border-bottom: 1px solid #999; }
++        table.m { width: 100%; border-collapse: collapse; font-size: 11.5px; }
++        .m th, .m td { border: 1px solid #000; padding: 0 4px; height: 5.2mm; text-align: center; line-height: 1.1; }
++        .m td.s { text-align: left; }
++        .m tfoot td { font-weight: bold; background: #f1f1f1; }
++        .res { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
++        .res b.fail { color: #b00; }
++        .rk { font-weight: bold; }
++        .sign { position: absolute; left: 5mm; right: 5mm; bottom: 4mm; display: flex; justify-content: space-between; font-size: 11px; }
++        .sign span { border-top: 1px solid #000; padding: 2px 18px 0; }
++        @page { size: A4 portrait; margin: 6mm 10mm; }
++        @media print {
++            .tools { display: none !important; }
++            .page { margin: 0 auto; break-after: page; page-break-after: always; }
++            .page:last-of-type { break-after: auto; page-break-after: auto; }
++        }
++    </style>
++</head>
++<body>
++    <div class="tools">
++        <button class="btn" onclick="window.print()">Print / Save PDF</button>
++        <a class="btn" href="{{ route('results.gazette', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Class Gazette</a>
++        <form method="GET" action="{{ route('results.cards') }}" style="margin:6px 0">
++            <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>Class {{ $c }}</option>@endforeach</select>
++            <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
++            <input name="academic_year" value="{{ $academicYear }}" size="9" onchange="this.form.submit()">
++            <label>مارڪون في مضمون <input type="number" name="max" value="{{ $perSubject }}" min="1" style="width:60px" onchange="this.form.submit()"></label>
++        </form>
++        @if ($rows->isEmpty())<p>ڪو به رزلٽ ڪارڊ ناهي: هن ڪلاس جون مارڪون اڃا داخل نه ٿيون آهن.</p>@endif
++        <p style="font-size:13px">هر A4 صفحي تي ٻه ڪارڊ ڇپجن ٿا. هڪ شاگرد جو ڪارڊ: ڳنڍي ۾ <code>&amp;student=ID</code> وڌايو.</p>
++    </div>
++
++    @foreach ($pages as $pair)
++        <div class="page">
++            @foreach ($pair as $r)
++                @php $st = $r['student']; @endphp
++                <div class="card">
++                    <h1>Government Boys Lower Secondary School, Town Committee Garho</h1>
++                    <h2>Taluka Keti Bunder, District Thatta</h2>
++                    <h2>Result Card — {{ $examType }} {{ $academicYear }}</h2>
++                    <div class="info">
++                        <div><b>Name:</b> {{ $st->name }}</div>
++                        <div><b>Father's Name:</b> {{ $st->father_name ?: '-' }}</div>
++                        <div><b>Class:</b> {{ $class }}</div>
++                        <div><b>GR No.:</b> {{ $st->gr_number ?: '-' }} &nbsp; <b>Seat No.:</b> {{ $st->seat_no ?: '-' }}</div>
++                    </div>
++                    <table class="m">
++                        <thead><tr><th>Sr</th><th>Subject</th><th>Total</th><th>Obtained</th><th>Result</th></tr></thead>
++                        <tbody>
++                            @foreach ($cols as $i => $c)
++                                @php
++                                    $v = $r['cells'][$i];
++                                    $ok = $v !== null && $v !== '' && (float) $v / $perSubject * 100 >= $subjectPass;
++                                @endphp
++                                <tr>
++                                    <td>{{ $loop->iteration }}</td>
++                                    <td class="s">{{ $c['subject'] }}</td>
++                                    <td>{{ RS::fmt($perSubject) }}</td>
++                                    <td>{{ $v === null ? 'A' : RS::fmt($v) }}</td>
++                                    <td>{{ $ok ? 'Pass' : 'Fail' }}</td>
++                                </tr>
++                            @endforeach
++                        </tbody>
++                        <tfoot>
++                            <tr><td colspan="2">Grand Total</td><td>{{ RS::fmt($max, 3) }}</td><td>{{ RS::fmt($r['total'], 3) }}</td><td>{{ number_format($r['pct'], 1) }}%</td></tr>
++                        </tfoot>
++                    </table>
++                    <div class="res">
++                        <span>Result: <b class="{{ $r['pass'] ? '' : 'fail' }}">{{ $r['pass'] ? 'PASS' : 'FAIL' }}</b></span>
++                        <span>@if ($r['rank'])<span class="rk">Position: {{ $r['rank'] }}</span>@endif</span>
++                        <span>Percentage: {{ number_format($r['pct'], 1) }}%</span>
++                    </div>
++                    <div class="sign"><span>Class Teacher</span><span>Head Teacher</span><span>Parent / Guardian</span></div>
++                </div>
++            @endforeach
++        </div>
++    @endforeach
++</body>
++</html>
+diff --git a/resources/views/results/gazette.blade.php b/resources/views/results/gazette.blade.php
+index c95fb78..a641c25 100644
+--- a/resources/views/results/gazette.blade.php
++++ b/resources/views/results/gazette.blade.php
+@@ -41,6 +41,7 @@
+     <div class="tools">
+         <button class="btn" onclick="window.print()">Print / Save PDF</button>
+         <a class="btn" href="{{ route('results.index', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Back to Marks Entry</a>
++        <a class="btn" href="{{ route('results.cards', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Result Cards (هر شاگرد جو)</a>
+         <a class="btn" href="{{ url('/') }}">Home</a>
+         <form method="GET" action="{{ route('results.gazette') }}" style="margin:6px 0">
+             <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>Class {{ $c }}</option>@endforeach</select>
+diff --git a/routes/web.php b/routes/web.php
+index be80a36..13edbb3 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -341,6 +341,7 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::get('/marks-entry', [$rc, 'index'])->name('results.index');
+     Route::post('/marks-entry/save', [$rc, 'saveMarks'])->name('results.marks.save');
+     Route::get('/marks-entry/gazette', [$rc, 'printGazette'])->name('results.gazette');
++    Route::get('/marks-entry/report-cards', [$rc, 'printCards'])->name('results.cards');
+     Route::get('/marks-entry/my-results', [$rc, 'myResults'])->name('results.mine');
+     Route::get('/marks-entry/subject-sheet', [$rc, 'printSubject'])->name('results.subject');
+ });
