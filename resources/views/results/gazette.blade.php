@@ -110,7 +110,7 @@
                 <div>No. of Passed: {{ $sheet['stats']['passed'] }}<br>No. of Failed: {{ $sheet['stats']['failed'] }}</div>
                 <div>Page {{ $pi + 1 }} / {{ $pages->count() }}</div>
             </div>
-            <div class="sign"><span>Checked by</span><span>Head Teacher</span><span>Taluka Education Officer</span></div>
+            <div class="sign"><span>Checked by</span><span>Head Master</span><span>Taluka Education Officer</span></div>
         </div>
     @endforeach
     <script>

@@ -206,7 +206,8 @@ class ResultsController extends Controller
         $students = $this->activeStudents($class);
         $results = DB::table('student_results')->where('class', $class)
             ->where('academic_year', $academicYear)->where('exam_type', $examType)->get();
-        $sheet = ResultSheet::build($students, $results, $perSubject);
+        // every class subject is counted (e.g. 11 subjects = 1100), even before its marks are entered
+        $sheet = ResultSheet::build($students, $results, $perSubject, $this->classSubjects($class)->all(), true);
 
         $rows = collect($sheet['rows']);
         if ($request->filled('student')) {
@@ -215,13 +216,7 @@ class ResultsController extends Controller
             // a student with no marks in any subject has nothing to print
             $rows = $rows->filter(fn ($r) => $r['appeared'])->values();
         }
-        // only the subjects whose marks were entered
-        $cols = [];
-        foreach ($sheet['columns'] as $i => $c) {
-            if (collect($sheet['rows'])->contains(fn ($r) => $r['cells'][$i] !== '')) {
-                $cols[$i] = $c;
-            }
-        }
+        $cols = $sheet['columns'];
 
         return view('results.cards', [
             'class' => $class, 'academicYear' => $academicYear, 'examType' => $examType, 'perSubject' => $perSubject,

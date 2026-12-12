@@ -78,7 +78,7 @@
                 <span>Passed: {{ $s['passed'] }}</span>
                 <span>Failed: {{ $s['appeared'] - $s['passed'] }}</span>
             </div>
-            <div class="sign"><span>Subject Teacher</span><span>Head Teacher</span></div>
+            <div class="sign"><span>Subject Teacher</span><span>Head Master</span></div>
         </div>
     @endforeach
 </body>

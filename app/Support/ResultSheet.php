@@ -118,7 +118,7 @@ class ResultSheet
      * @param Collection $results   student_results rows of this class / year / exam
      * @return array{columns:array,rows:array,stats:array,max:float,pending:array}
      */
-    public static function build(Collection $students, Collection $results, float $perSubject = 100, array $allSubjects = []): array
+    public static function build(Collection $students, Collection $results, float $perSubject = 100, array $allSubjects = [], bool $countAll = false): array
     {
         $results = $results->filter(fn ($r) => self::isReal($r->subject))->values();
 
@@ -138,7 +138,7 @@ class ResultSheet
         $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy(fn ($r) => self::key($r->subject)));
         // a subject with no marks at all is printed as an empty column and is not counted in the total
         $entered = $results->map(fn ($r) => self::key($r->subject))->unique()->flip();
-        $max = $perSubject * count($entered);
+        $max = $perSubject * ($countAll ? count($columns) : count($entered));
 
         $rows = [];
         foreach ($students as $i => $st) {

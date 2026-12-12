@@ -121,7 +121,7 @@
                         <img src="{{ asset('images/logo.png') }}" alt="">
                         <div class="t">
                             <b>Government Boys Lower Secondary School, Town Committee Garho</b>
-                            <span>Taluka Keti Bunder, District Thatta &nbsp;·&nbsp; SEMIS 404030082</span>
+                            <span>Taluka Keti Bunder, District Thatta &nbsp;·&nbsp; SEMIS Code 404030082</span>
                         </div>
                         <div class="ex"><b>{{ $academicYear }}</b>{{ $examType }}</div>
                     </div>
@@ -139,14 +139,15 @@
                                 @foreach ($cols as $i => $c)
                                     @php
                                         $v = $r['cells'][$i];
-                                        $ok = $v !== null && $v !== '' && (float) $v / $perSubject * 100 >= $subjectPass;
+                                        $none = $v === '';
+                                        $ok = $v !== null && ! $none && (float) $v / $perSubject * 100 >= $subjectPass;
                                     @endphp
                                     <tr>
                                         <td>{{ $loop->iteration }}</td>
                                         <td class="s">{{ $c['subject'] }}</td>
                                         <td>{{ RS::fmt($perSubject) }}</td>
-                                        <td class="num">{{ $v === null ? 'A' : RS::fmt($v) }}</td>
-                                        <td class="{{ $ok ? 'pass' : 'fail' }}">{{ $ok ? 'Pass' : 'Fail' }}</td>
+                                        <td class="num">{{ $none ? '—' : ($v === null ? 'A' : RS::fmt($v)) }}</td>
+                                        <td class="{{ $none ? '' : ($ok ? 'pass' : 'fail') }}">{{ $none ? '—' : ($ok ? 'Pass' : 'Fail') }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -165,7 +166,7 @@
                             @endif
                         </div>
                         <div class="gap"></div>
-                        <div class="sign"><span>Class Teacher</span><span>Head Teacher</span><span>Parent / Guardian</span></div>
+                        <div class="sign"><span>Class Teacher</span><span>Head Master</span><span>Parent / Guardian</span></div>
                     </div>
                 </div>
             @endforeach
