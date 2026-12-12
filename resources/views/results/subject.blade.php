@@ -66,7 +66,7 @@
                             <td>{{ \App\Support\ResultSheet::fmt($perSubject) }}</td>
                             {{-- nothing entered at all: left blank to be written by hand --}}
                             <td>{{ $v !== null ? \App\Support\ResultSheet::fmt($v) : ($s['appeared'] ? 'A' : '') }}</td>
-                            <td>{{ $v !== null ? ((float) $v / $perSubject * 100 >= \App\Support\ResultSheet::SUBJECT_PASS_PERCENT ? 'Pass' : 'Fail') : '' }}</td>
+                            <td>{{ $v !== null ? ((float) $v / $perSubject * 100 >= \App\Support\ResultSheet::SUBJECT_PASS_PERCENT ? 'Pass' : 'Fail') : ($s['appeared'] ? 'Fail' : '') }}</td>
                             <td><b>{{ $s['ranks'][$st->id] ?? '' }}</b></td>
                         </tr>
                     @endforeach
