@@ -1,0 +1,131 @@
+diff --git a/app/Http/Controllers/ResultsController.php b/app/Http/Controllers/ResultsController.php
+index d86205e..0446c7e 100644
+--- a/app/Http/Controllers/ResultsController.php
++++ b/app/Http/Controllers/ResultsController.php
+@@ -206,7 +206,8 @@ class ResultsController extends Controller
+         $students = $this->activeStudents($class);
+         $results = DB::table('student_results')->where('class', $class)
+             ->where('academic_year', $academicYear)->where('exam_type', $examType)->get();
+-        $sheet = ResultSheet::build($students, $results, $perSubject);
++        // every class subject is counted (e.g. 11 subjects = 1100), even before its marks are entered
++        $sheet = ResultSheet::build($students, $results, $perSubject, $this->classSubjects($class)->all(), true);
+ 
+         $rows = collect($sheet['rows']);
+         if ($request->filled('student')) {
+@@ -215,13 +216,7 @@ class ResultsController extends Controller
+             // a student with no marks in any subject has nothing to print
+             $rows = $rows->filter(fn ($r) => $r['appeared'])->values();
+         }
+-        // only the subjects whose marks were entered
+-        $cols = [];
+-        foreach ($sheet['columns'] as $i => $c) {
+-            if (collect($sheet['rows'])->contains(fn ($r) => $r['cells'][$i] !== '')) {
+-                $cols[$i] = $c;
+-            }
+-        }
++        $cols = $sheet['columns'];
+ 
+         return view('results.cards', [
+             'class' => $class, 'academicYear' => $academicYear, 'examType' => $examType, 'perSubject' => $perSubject,
+diff --git a/app/Support/ResultSheet.php b/app/Support/ResultSheet.php
+index e077e77..6186c40 100644
+--- a/app/Support/ResultSheet.php
++++ b/app/Support/ResultSheet.php
+@@ -118,7 +118,7 @@ class ResultSheet
+      * @param Collection $results   student_results rows of this class / year / exam
+      * @return array{columns:array,rows:array,stats:array,max:float,pending:array}
+      */
+-    public static function build(Collection $students, Collection $results, float $perSubject = 100, array $allSubjects = []): array
++    public static function build(Collection $students, Collection $results, float $perSubject = 100, array $allSubjects = [], bool $countAll = false): array
+     {
+         $results = $results->filter(fn ($r) => self::isReal($r->subject))->values();
+ 
+@@ -138,7 +138,7 @@ class ResultSheet
+         $by = $results->groupBy('student_id')->map(fn ($g) => $g->keyBy(fn ($r) => self::key($r->subject)));
+         // a subject with no marks at all is printed as an empty column and is not counted in the total
+         $entered = $results->map(fn ($r) => self::key($r->subject))->unique()->flip();
+-        $max = $perSubject * count($entered);
++        $max = $perSubject * ($countAll ? count($columns) : count($entered));
+ 
+         $rows = [];
+         foreach ($students as $i => $st) {
+diff --git a/resources/views/papers/print.blade.php b/resources/views/papers/print.blade.php
+index 3ba72d2..af29234 100644
+--- a/resources/views/papers/print.blade.php
++++ b/resources/views/papers/print.blade.php
+@@ -136,7 +136,7 @@
+         <div class="paper-header">
+             @if(! empty($lay['banner']))<span class="banner">{{ $lay['banner'] }}</span>@endif
+             <span class="school-title">{{ $L['school'] }}</span>
+-            <span class="school-sub">SEMIS 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
++            <span class="school-sub">SEMIS Code 404030082 | {{ $paper->exam_title }} ({{ $paper->version_label }})</span>
+             <div class="meta-grid">
+                 <div><strong>{{ $L['class'] }}:</strong> {{ $paper->class_name }}</div>
+                 <div><strong>{{ $L['subject'] }}:</strong> {{ $paper->subject }}</div>
+diff --git a/resources/views/results/cards.blade.php b/resources/views/results/cards.blade.php
+index fdf0017..c80f863 100644
+--- a/resources/views/results/cards.blade.php
++++ b/resources/views/results/cards.blade.php
+@@ -121,7 +121,7 @@
+                         <img src="{{ asset('images/logo.png') }}" alt="">
+                         <div class="t">
+                             <b>Government Boys Lower Secondary School, Town Committee Garho</b>
+-                            <span>Taluka Keti Bunder, District Thatta &nbsp;·&nbsp; SEMIS 404030082</span>
++                            <span>Taluka Keti Bunder, District Thatta &nbsp;·&nbsp; SEMIS Code 404030082</span>
+                         </div>
+                         <div class="ex"><b>{{ $academicYear }}</b>{{ $examType }}</div>
+                     </div>
+@@ -139,14 +139,15 @@
+                                 @foreach ($cols as $i => $c)
+                                     @php
+                                         $v = $r['cells'][$i];
+-                                        $ok = $v !== null && $v !== '' && (float) $v / $perSubject * 100 >= $subjectPass;
++                                        $none = $v === '';
++                                        $ok = $v !== null && ! $none && (float) $v / $perSubject * 100 >= $subjectPass;
+                                     @endphp
+                                     <tr>
+                                         <td>{{ $loop->iteration }}</td>
+                                         <td class="s">{{ $c['subject'] }}</td>
+                                         <td>{{ RS::fmt($perSubject) }}</td>
+-                                        <td class="num">{{ $v === null ? 'A' : RS::fmt($v) }}</td>
+-                                        <td class="{{ $ok ? 'pass' : 'fail' }}">{{ $ok ? 'Pass' : 'Fail' }}</td>
++                                        <td class="num">{{ $none ? '—' : ($v === null ? 'A' : RS::fmt($v)) }}</td>
++                                        <td class="{{ $none ? '' : ($ok ? 'pass' : 'fail') }}">{{ $none ? '—' : ($ok ? 'Pass' : 'Fail') }}</td>
+                                     </tr>
+                                 @endforeach
+                             </tbody>
+@@ -165,7 +166,7 @@
+                             @endif
+                         </div>
+                         <div class="gap"></div>
+-                        <div class="sign"><span>Class Teacher</span><span>Head Teacher</span><span>Parent / Guardian</span></div>
++                        <div class="sign"><span>Class Teacher</span><span>Head Master</span><span>Parent / Guardian</span></div>
+                     </div>
+                 </div>
+             @endforeach
+diff --git a/resources/views/results/gazette.blade.php b/resources/views/results/gazette.blade.php
+index a641c25..93946c7 100644
+--- a/resources/views/results/gazette.blade.php
++++ b/resources/views/results/gazette.blade.php
+@@ -110,7 +110,7 @@
+                 <div>No. of Passed: {{ $sheet['stats']['passed'] }}<br>No. of Failed: {{ $sheet['stats']['failed'] }}</div>
+                 <div>Page {{ $pi + 1 }} / {{ $pages->count() }}</div>
+             </div>
+-            <div class="sign"><span>Checked by</span><span>Head Teacher</span><span>Taluka Education Officer</span></div>
++            <div class="sign"><span>Checked by</span><span>Head Master</span><span>Taluka Education Officer</span></div>
+         </div>
+     @endforeach
+     <script>
+diff --git a/resources/views/results/subject.blade.php b/resources/views/results/subject.blade.php
+index 68f7ee1..ab51b09 100644
+--- a/resources/views/results/subject.blade.php
++++ b/resources/views/results/subject.blade.php
+@@ -78,7 +78,7 @@
+                 <span>Passed: {{ $s['passed'] }}</span>
+                 <span>Failed: {{ $s['appeared'] - $s['passed'] }}</span>
+             </div>
+-            <div class="sign"><span>Subject Teacher</span><span>Head Teacher</span></div>
++            <div class="sign"><span>Subject Teacher</span><span>Head Master</span></div>
+         </div>
+     @endforeach
+ </body>
