@@ -36,6 +36,7 @@
         @php $pq = ['class' => $class, 'academic_year' => $year, 'exam_type' => $exam]; @endphp
         <p style="display:flex;gap:8px;flex-wrap:wrap">
             <a href="{{ route('results.gazette', $pq) }}" style="padding:8px 14px;border-radius:8px;background:#0B3D26;color:#fff;text-decoration:none">🖨 Cumulative Result Sheet (سڀ مضمون)</a>
+            <a href="{{ route('results.cards', $pq) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">Result Cards (هر شاگرد جو)</a>
             <a href="{{ route('results.mine', ['academic_year' => $year, 'exam_type' => $exam]) }}" style="padding:8px 14px;border-radius:8px;border:1px solid #0B3D26;color:#0B3D26;text-decoration:none">مضمون وار print</a>
         </p>
     @endif

@@ -193,6 +193,43 @@ class ResultsController extends Controller
         return view('results.gazette', compact('class', 'academicYear', 'examType', 'sheet', 'examTypes', 'classes', 'perSubject', 'onlyEntered'));
     }
 
+    /** Individual result cards (two per A4 page) of a whole class, or of one student (?student=id). */
+    public function printCards(Request $request)
+    {
+        $class = (string) $request->get('class', 'VI');
+        abort_unless(in_array($class, $this->classes, true), 404);
+        $latest = DB::table('student_results')->where('class', $class)->orderByDesc('updated_at')->orderByDesc('id')->first();
+        $academicYear = (string) $request->get('academic_year', $latest->academic_year ?? self::currentYear());
+        $examType = (string) $request->get('exam_type', $latest->exam_type ?? 'Terminal Examination');
+        $perSubject = max(1, (float) $request->get('max', 100));
+
+        $students = $this->activeStudents($class);
+        $results = DB::table('student_results')->where('class', $class)
+            ->where('academic_year', $academicYear)->where('exam_type', $examType)->get();
+        $sheet = ResultSheet::build($students, $results, $perSubject);
+
+        $rows = collect($sheet['rows']);
+        if ($request->filled('student')) {
+            $rows = $rows->filter(fn ($r) => (string) $r['student']->id === (string) $request->get('student'))->values();
+        } else {
+            // a student with no marks in any subject has nothing to print
+            $rows = $rows->filter(fn ($r) => $r['appeared'])->values();
+        }
+        // only the subjects whose marks were entered
+        $cols = [];
+        foreach ($sheet['columns'] as $i => $c) {
+            if (collect($sheet['rows'])->contains(fn ($r) => $r['cells'][$i] !== '')) {
+                $cols[$i] = $c;
+            }
+        }
+
+        return view('results.cards', [
+            'class' => $class, 'academicYear' => $academicYear, 'examType' => $examType, 'perSubject' => $perSubject,
+            'rows' => $rows, 'cols' => $cols, 'max' => $sheet['max'], 'classes' => $this->classes, 'examTypes' => $this->examTypes($examType),
+            'subjectPass' => ResultSheet::SUBJECT_PASS_PERCENT,
+        ]);
+    }
+
     /** Year and exam from the link, otherwise those of the latest marks entered. */
     private function period(Request $request): array
     {

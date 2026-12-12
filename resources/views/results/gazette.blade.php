@@ -41,6 +41,7 @@
     <div class="tools">
         <button class="btn" onclick="window.print()">Print / Save PDF</button>
         <a class="btn" href="{{ route('results.index', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Back to Marks Entry</a>
+        <a class="btn" href="{{ route('results.cards', ['class' => $class, 'academic_year' => $academicYear, 'exam_type' => $examType]) }}">Result Cards (هر شاگرد جو)</a>
         <a class="btn" href="{{ url('/') }}">Home</a>
         <form method="GET" action="{{ route('results.gazette') }}" style="margin:6px 0">
             <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>Class {{ $c }}</option>@endforeach</select>
