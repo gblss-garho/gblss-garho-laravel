@@ -39,6 +39,10 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'save'])->name('admin.timetable.save');
     Route::get('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'index'])->name('admin.gender');
     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
+    Route::get('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'index'])->name('admin.certificates.index');
+    Route::post('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'store'])->name('admin.certificates.store');
+    Route::get('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'show'])->whereNumber('id')->name('admin.certificates.show');
+    Route::delete('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'destroy'])->whereNumber('id')->name('admin.certificates.destroy');
     Route::get('/admin/awards', [\App\Http\Controllers\AdminAwardsController::class, 'index'])->name('admin.awards');
     Route::post('/admin/awards/pick', [\App\Http\Controllers\AdminAwardsController::class, 'pick'])->name('admin.awards.pick');
     Route::post('/admin/awards/hide', [\App\Http\Controllers\AdminAwardsController::class, 'hide'])->name('admin.awards.hide');

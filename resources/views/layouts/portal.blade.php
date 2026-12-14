@@ -330,6 +330,7 @@
             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*'],
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
             ['Awards', route('admin.awards', [], false), 'admin/awards*'],
+            ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
@@ -426,6 +427,7 @@
             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*', '📖'],
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
             ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
+            ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*', '🎖️'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
             ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
@@ -515,7 +517,7 @@
             $groupMaps = [
                 'admin' => [
                     'Students' => ['Students', 'GR Register', 'Promotions', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
-                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave'],
+                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation'],
                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
