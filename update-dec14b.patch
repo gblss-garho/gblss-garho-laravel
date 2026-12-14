@@ -1,0 +1,124 @@
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 8d022a5..0e12454 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -39,15 +39,15 @@
+     @endif
+ 
+     <div class="tiles">
+-        <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
++        <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>سوالن جي بئنڪ مان پيپر ٺاهيو ۽ پرنٽ ڪريو</span></a>
+ <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+-<a class="tile" href="{{ route('results.mine', [], false) }}"><b>منهنجا نتيجا</b><span>مضمون وار نتيجي جو print</span></a>
+-<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
++<a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
++<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
+ <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
+         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+-        <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>Class-wise, 7 periods, Somwar-Jumma</span></a>
++        <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>ڪلاس وار، 7 پيريڊ، سومر کان جمعو</span></a>
+         <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>استاد، ڪلاس ۽ مضمون</span></a>
+-        <a class="tile" href="{{ route('admin.students.index', [], false) }}"><b>Students</b><span>Register, edit, add</span></a>
++        <a class="tile" href="{{ route('admin.students.index', [], false) }}"><b>Students</b><span>شاگردن جو رجسٽر، ايڊٽ، نئون داخلو</span></a>
+         <a class="tile" href="{{ route('admin.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
+         <a class="tile" href="{{ route('admin.class-attendance', [], false) }}"><b>Students Attendance</b><span>هفتيوار / مهينيوار رڪارڊ ۽ اسٽيٽس</span></a>
+         <a class="tile" href="{{ route('admin.gr-register', [], false) }}"><b>General Register (GR)</b><span>GR 1 کان آخر تائين، پراڻا به</span></a>
+@@ -55,8 +55,8 @@
+         <a class="tile" href="{{ route('admin.results.index', [], false) }}"><b>Results</b><span>مارڪس ۽ پبلش</span></a>
+         <a class="tile" href="{{ route('admin.results.history', [], false) }}"><b>Results History</b><span>پراڻن سالن جا نتيجا</span></a>
+         <a class="tile" href="{{ route('admin.promotions.history') }}"><b>Promotion History</b><span>ڪلاس پروموشن جو رڪارڊ</span></a>
+-        <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>Notices, events</span></a>
+-        <a class="tile" href="{{ route('admin.leaving-certificates.index', [], false) }}"><b>Leaving Certificates</b><span>School leaving certificate</span></a>
++        <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>نوٽيس ۽ ايونٽس</span></a>
++        <a class="tile" href="{{ route('admin.leaving-certificates.index', [], false) }}"><b>Leaving Certificates</b><span>اسڪول ڇڏڻ جو سرٽيفڪيٽ</span></a>
+         <a class="tile" href="{{ route('admin.id-cards.index', [], false) }}"><b>ID Cards</b><span>شاگردن جا ID ڪارڊ</span></a>
+         <a class="tile" href="{{ route('admin.admit-cards.index', [], false) }}"><b>Admit Cards</b><span>امتحان جا سلپ</span></a>
+         <a class="tile" href="{{ route('admin.staff-id-cards.index', [], false) }}"><b>Staff ID Cards</b><span>استادن جا ID ڪارڊ</span></a>
+@@ -64,7 +64,7 @@
+         <a class="tile" href="{{ route('admin.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتابن جو اسٽاڪ</span></a>
+         <a class="tile" href="{{ route('admin.student-leave.index', [], false) }}"><b>Student Leave Applications</b><span>والدين جون درخواستون</span></a>
+         <a class="tile" href="{{ route('admin.leave.index', [], false) }}"><b>Teacher Leave Requests</b><span>موڪل جون درخواستون</span></a>
+-        <a class="tile" href="{{ route('admin.media.index', [], false) }}"><b>Gallery, Textbooks &amp; Feedback</b><span>Photos, kitabein, rai</span></a>
++        <a class="tile" href="{{ route('admin.media.index', [], false) }}"><b>Gallery, Textbooks &amp; Feedback</b><span>تصويرون، درسي ڪتاب ۽ راءِ</span></a>
+         <a class="tile" href="{{ route('admin.contact.index', [], false) }}"><b>Contact Messages</b><span>والدين جا پيغام</span></a>
+         <a class="tile" href="{{ route('admin.security.index', [], false) }}"><b>Security Logs</b><span>لاگ اِن ۽ حاضري لاگ</span></a>
+     </div>
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index 1db6126..e925997 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -31,30 +31,30 @@
+     <p class="sd sd-note">پنهنجي ڪلاس جي حاضري، Homework ۽ موڪل جون درخواستون هتان سنڀاليو.</p>
+ 
+     <div class="pane">
+-        <div class="pane-h"><span class="ico">⏱️</span><div><b>Time Clock</b><small>Daily attendance &middot; face verified</small></div></div>
++        <div class="pane-h"><span class="ico">⏱️</span><div><b>Time Clock</b><small>روزانو حاضري &middot; چهري جي تصديق</small></div></div>
+         <div class="pane-b">
+             <div class="tiles">
+-                <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
++                <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>سوالن جي بئنڪ مان پيپر ٺاهيو ۽ پرنٽ ڪريو</span></a>
+ <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
+-<a class="tile" href="{{ route('results.mine', [], false) }}"><b>منهنجا نتيجا</b><span>مضمون وار نتيجي جو print</span></a>
+-<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+-<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
+-                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
+-                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>منهنجو ٽائيم ٽيبل</b><span>هفتي جا پيريڊ</span></a>
++<a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
++<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
++<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>چهري سان Check In / Check Out</span></a>
++                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Face Registration</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
++                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>My Timetable</b><span>هفتي جا پيريڊ</span></a>
+                 <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
+-                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>شاگردن جي حاضري</span></a>
++                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>QR ڪوڊ سان شاگردن جي حاضري</span></a>
+             </div>
+         </div>
+     </div>
+     <div class="pane">
+-        <div class="pane-h"><span class="ico">📋</span><div><b>Class Work</b><small>Absentees &middot; homework &middot; leave</small></div></div>
++        <div class="pane-h"><span class="ico">📋</span><div><b>Class Work</b><small>غير حاضر &middot; هوم ورڪ &middot; موڪل</small></div></div>
+         <div class="pane-b">
+             <div class="tiles">
+                 <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتاب جاري، واپسي، رجسٽر</span></a>
+-                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>شاگردن جو رڪارڊ</b><span>هفتيوار / مهينيوار، اسٽيٽس، سرچ</span></a>
++                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>Students Record</b><span>هفتيوار / مهينيوار، اسٽيٽس، سرچ</span></a>
+                 <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>غير حاضر شاگرد (WhatsApp)</span></a>
+-                <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>Daily diary / homework</span></a>
+-                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>موڪل جي درخواست</b><span>پنهنجي موڪل لاءِ درخواست</span></a>
++                <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>روزاني ڊائري / هوم ورڪ</span></a>
++                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>Leave Request</b><span>پنهنجي موڪل لاءِ درخواست</span></a>
+             </div>
+         </div>
+     </div>
+diff --git a/resources/views/partials/pwa.blade.php b/resources/views/partials/pwa.blade.php
+index 2494fb3..75e5306 100644
+--- a/resources/views/partials/pwa.blade.php
++++ b/resources/views/partials/pwa.blade.php
+@@ -1,5 +1,8 @@
+ {{-- PWA: service worker + "App انسٽال ڪريو" button --}}
+ <button type="button" id="pwa-install" hidden style="position:fixed;left:14px;bottom:84px;z-index:9999;background:#0F5132;color:#fff;border:2px solid #DBB43C;border-radius:30px;padding:10px 18px;font-size:15px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer">📲 App انسٽال ڪريو</button>
++<div id="pwa-help" hidden style="position:fixed;left:10px;right:10px;bottom:84px;z-index:10000;background:#fff;color:#2b2b2b;border:2px solid #DBB43C;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.8;box-shadow:0 4px 14px rgba(0,0,0,.3);text-align:center">
++    Chrome جي مينيو (<b>⋮</b>) ۾ وڃو، پوءِ <b>Install app</b> يا <b>Add to Home screen</b> چونڊيو.
++</div>
+ <div id="pwa-ios" hidden style="position:fixed;left:10px;right:10px;bottom:84px;z-index:9999;background:#fff;color:#2b2b2b;border:2px solid #DBB43C;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.7;box-shadow:0 4px 14px rgba(0,0,0,.3);text-align:center">
+     iPhone تي: Safari ۾ <b>Share</b> دٻايو، پوءِ <b>Add to Home Screen</b> چونڊيو.
+     <button type="button" onclick="this.parentNode.hidden=true;try{localStorage.setItem('pwaIosHide','1')}catch(e){}" style="margin-inline-start:8px">ٺيڪ</button>
+@@ -13,9 +16,16 @@
+     if (standalone) return;
+     var btn = document.getElementById('pwa-install'), ev = null;
+     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; btn.hidden = false; });
++    var help = document.getElementById('pwa-help');
++    function showHelp() { help.hidden = false; setTimeout(function () { help.hidden = true; }, 12000); }
+     btn.addEventListener('click', function () {
+-        if (!ev) return; ev.prompt();
+-        ev.userChoice.then(function () { ev = null; btn.hidden = true; });
++        if (!ev) { showHelp(); return; }
++        var e = ev; ev = null;
++        try {
++            Promise.resolve(e.prompt()).then(function () { return e.userChoice; }).then(function (c) {
++                if (c && c.outcome === 'accepted') { btn.hidden = true; } else { showHelp(); }
++            }).catch(function () { showHelp(); });
++        } catch (x) { showHelp(); }
+     });
+     window.addEventListener('appinstalled', function () { btn.hidden = true; });
+     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
