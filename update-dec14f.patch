@@ -1,0 +1,114 @@
+diff --git a/app/Services/AdminAlerts.php b/app/Services/AdminAlerts.php
+new file mode 100644
+index 0000000..8a48cec
+--- /dev/null
++++ b/app/Services/AdminAlerts.php
+@@ -0,0 +1,58 @@
++<?php
++
++namespace App\Services;
++
++use App\Models\AttendanceRecord;
++use App\Models\Student;
++use Carbon\Carbon;
++use Illuminate\Support\Facades\DB;
++
++/** Things that need the admin's attention today. Never throws: the dashboard must always open. */
++class AdminAlerts
++{
++    public function __construct(protected SchoolScheduleService $schedule)
++    {
++    }
++
++    /** @return array<int, array{level:string, text:string, sub:string, url:string, btn:string}> */
++    public function build(Carbon $now): array
++    {
++        $out = [];
++
++        try {
++            if ($this->schedule->isSchoolDay($now)) {
++                $all = Student::where('passed_out', false)->distinct()->pluck('class')->filter()->values();
++                $done = AttendanceRecord::whereDate('date', $now->toDateString())->pluck('class_name')->unique();
++                $missing = $all->diff($done)->values();
++                if ($missing->isNotEmpty()) {
++                    $out[] = ['level' => 'warn', 'text' => 'Attendance pending: '.$missing->count().' class(es)',
++                        'sub' => 'ڪلاسن جي اڄ جي حاضري نه لڳي: '.$missing->take(6)->implode('، ').($missing->count() > 6 ? '…' : ''),
++                        'url' => route('admin.attendance-overview', [], false), 'btn' => 'Open'];
++                }
++            }
++        } catch (\Throwable $e) {
++            \Log::warning('Alerts attendance: '.$e->getMessage());
++        }
++
++        $out = array_merge($out,
++            $this->count('leave_requests', fn ($q) => $q->where('status', 'pending'), 'Teacher leave requests pending', 'استادن جون موڪل جون درخواستون جواب ٿيڻ باقي', route('admin.leave.index', [], false), 'info'),
++            $this->count('student_leave_applications', fn ($q) => $q->where('status', 'pending'), 'Student leave applications pending', 'شاگردن جون موڪل جون درخواستون جواب ٿيڻ باقي', route('admin.student-leave.index', [], false), 'info'),
++            $this->count('complaints', fn ($q) => $q->where('status', 'new'), 'New complaints', 'نيون شڪايتون / صلاحون جيڪي اڃا نه ڏٺيون ويون', route('admin.complaints.index', [], false), 'bad'),
++        );
++
++        return $out;
++    }
++
++    private function count(string $table, \Closure $where, string $text, string $sub, string $url, string $level): array
++    {
++        try {
++            $n = $where(DB::table($table))->count();
++        } catch (\Throwable $e) {
++            \Log::warning("Alerts {$table}: ".$e->getMessage());
++
++            return [];
++        }
++
++        return $n > 0 ? [['level' => $level, 'text' => "{$text}: {$n}", 'sub' => $sub, 'url' => $url, 'btn' => 'Open']] : [];
++    }
++}
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index b36c9c0..99f87cc 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -7,6 +7,8 @@
+     <p class="sd sd-note">اسڪول جو رڪارڊ، نتيجا، ڪارڊ ۽ سيٽنگون هتان سنڀاليو.</p>
+     <p class="who">Logged in as: {{ auth()->user()->name }} ({{ auth()->user()->email }})</p>
+ 
++    @include('partials.admin-alerts')
++
+     @if (! empty($att))
+         <link rel="stylesheet" href="{{ asset('css/attendance-overview.css') }}">
+         <section class="att-card">
+diff --git a/resources/views/partials/admin-alerts.blade.php b/resources/views/partials/admin-alerts.blade.php
+new file mode 100644
+index 0000000..5663067
+--- /dev/null
++++ b/resources/views/partials/admin-alerts.blade.php
+@@ -0,0 +1,18 @@
++@if (! empty($alerts))
++<style>
++.sa{margin:10px 0 14px;display:grid;gap:8px}
++.sa-i{display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;border:1px solid;background:#fff}
++.sa-i.warn{background:#fff4d6;border-color:#e8c766}.sa-i.info{background:#e8f1ff;border-color:#a9c4f0}.sa-i.bad{background:#fde8e6;border-color:#eba39c}
++.sa-i div{flex:1;min-width:0}.sa-i b{display:block;font-size:14px;color:#2b2b2b}.sa-i small{display:block;font-size:12.5px;color:#555;margin-top:2px}
++.sa-i a{flex:none;background:#0F5132;color:#FAF6EC;text-decoration:none;font-weight:700;font-size:12.5px;padding:7px 14px;border-radius:999px}
++</style>
++<section class="sa" aria-label="Alerts">
++    @foreach ($alerts as $a)
++        <div class="sa-i {{ $a['level'] }}">
++            <span>{{ $a['level'] === 'bad' ? '🔴' : ($a['level'] === 'warn' ? '⚠️' : '🔔') }}</span>
++            <div><b>{{ $a['text'] }}</b><small class="sd">{{ $a['sub'] }}</small></div>
++            <a href="{{ $a['url'] }}">{{ $a['btn'] }}</a>
++        </div>
++    @endforeach
++</section>
++@endif
+diff --git a/routes/web.php b/routes/web.php
+index 5812fb5..04576a8 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -28,7 +28,7 @@ Route::get('/password/change', [\App\Http\Controllers\Auth\PasswordController::c
+ Route::post('/password/change', [\App\Http\Controllers\Auth\PasswordController::class, 'change'])->middleware('throttle:10,10')->name('password.change.save');
+ 
+ Route::middleware(['auth', 'role:admin'])->group(function () {
+-    Route::get('/admin/dashboard', fn (\App\Services\AttendanceOverview $o) => view('dashboards.admin', ['att' => $o->today(now())]))->name('admin.dashboard');
++    Route::get('/admin/dashboard', fn (\App\Services\AttendanceOverview $o, \App\Services\AdminAlerts $al) => view('dashboards.admin', ['att' => $o->today(now()), 'alerts' => $al->build(now())]))->name('admin.dashboard');
+     Route::get('/admin/attendance-overview', [\App\Http\Controllers\AttendanceOverviewController::class, 'index'])->name('admin.attendance-overview');
+     Route::get('/admin/staff-attendance', [\App\Http\Controllers\StaffAttendanceLogController::class, 'index'])->name('admin.staff-attendance');
+     Route::get('/admin/staff-attendance/photo/{id}/{kind}', [\App\Http\Controllers\StaffAttendanceLogController::class, 'photo'])->whereNumber('id')->whereIn('kind', ['in', 'out'])->name('admin.staff-attendance.photo');
