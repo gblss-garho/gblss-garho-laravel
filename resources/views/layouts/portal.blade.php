@@ -643,5 +643,6 @@
     });
 })();
 </script>
+    @include('partials.pwa')
 </body>
 </html>

@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 /** One notice for the parents of all active students: a list with a WhatsApp / SMS button per phone number. */
 class AdminParentsNoticeController extends Controller
 {
-    public const DEFAULT_MESSAGE = "السلام عليڪم!\nگورنمينٽ بوائز لوئر سيڪنڊري اسڪول گڙهو جا ٽرمينل امتحان سومر (7 ڊسمبر 2026) کان شروع ٿي رهيا آهن.\nمهرباني ڪري پنهنجن ٻارن کي وقت تي اسڪول موڪليو. امتحان ۾ غير حاضر شاگردن کي فيل قرار ڏنو ويندو.\nهيڊ ماستر، GBLSS گڙهو";
+    public const DEFAULT_MESSAGE = "السلام عليڪم!\nگورنمينٽ بوائز لوئر سيڪنڊري اسڪول ڳاڙهو جا ٽرمينل امتحان سومر (7 ڊسمبر 2026) کان شروع ٿي رهيا آهن.\nمهرباني ڪري پنهنجن ٻارن کي وقت تي اسڪول موڪليو. امتحان ۾ غير حاضر شاگردن کي فيل قرار ڏنو ويندو.\nهيڊ ماستر، GBLSS گڙهو";
 
     /** 0300 1234567 / 923001234567 -> 923001234567, or null when it is not a mobile number. */
     public static function wa(?string $p): ?string

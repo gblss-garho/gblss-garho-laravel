@@ -11,5 +11,6 @@
 </head>
 <body>
     @yield('content')
+    @include('partials.pwa')
 </body>
 </html>
