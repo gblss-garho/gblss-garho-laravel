@@ -1,0 +1,153 @@
+diff --git a/app/Http/Controllers/AdminParentsNoticeController.php b/app/Http/Controllers/AdminParentsNoticeController.php
+index 7ab82a1..bc9bc20 100644
+--- a/app/Http/Controllers/AdminParentsNoticeController.php
++++ b/app/Http/Controllers/AdminParentsNoticeController.php
+@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
+ /** One notice for the parents of all active students: a list with a WhatsApp / SMS button per phone number. */
+ class AdminParentsNoticeController extends Controller
+ {
+-    public const DEFAULT_MESSAGE = "السلام عليڪم!\nگورنمينٽ بوائز لوئر سيڪنڊري اسڪول گڙهو جا ٽرمينل امتحان سومر (7 ڊسمبر 2026) کان شروع ٿي رهيا آهن.\nمهرباني ڪري پنهنجن ٻارن کي وقت تي اسڪول موڪليو. امتحان ۾ غير حاضر شاگردن کي فيل قرار ڏنو ويندو.\nهيڊ ماستر، GBLSS گڙهو";
++    public const DEFAULT_MESSAGE = "السلام عليڪم!\nگورنمينٽ بوائز لوئر سيڪنڊري اسڪول ڳاڙهو جا ٽرمينل امتحان سومر (7 ڊسمبر 2026) کان شروع ٿي رهيا آهن.\nمهرباني ڪري پنهنجن ٻارن کي وقت تي اسڪول موڪليو. امتحان ۾ غير حاضر شاگردن کي فيل قرار ڏنو ويندو.\nهيڊ ماستر، GBLSS گڙهو";
+ 
+     /** 0300 1234567 / 923001234567 -> 923001234567, or null when it is not a mobile number. */
+     public static function wa(?string $p): ?string
+diff --git a/public/manifest.json b/public/manifest.json
+index 657a1e3..b464172 100644
+--- a/public/manifest.json
++++ b/public/manifest.json
+@@ -8,7 +8,36 @@
+   "background_color": "#F7F5EE",
+   "theme_color": "#0F5132",
+   "icons": [
+-    {"src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+-    {"src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
++    {
++      "src": "/images/icon-192.png",
++      "sizes": "192x192",
++      "type": "image/png",
++      "purpose": "any"
++    },
++    {
++      "src": "/images/icon-512.png",
++      "sizes": "512x512",
++      "type": "image/png",
++      "purpose": "any"
++    },
++    {
++      "src": "/images/icon-192.png",
++      "sizes": "192x192",
++      "type": "image/png",
++      "purpose": "maskable"
++    },
++    {
++      "src": "/images/icon-512.png",
++      "sizes": "512x512",
++      "type": "image/png",
++      "purpose": "maskable"
++    }
++  ],
++  "id": "/",
++  "lang": "sd",
++  "dir": "rtl",
++  "orientation": "portrait",
++  "categories": [
++    "education"
+   ]
+-}
++}
+\ No newline at end of file
+diff --git a/public/offline.html b/public/offline.html
+new file mode 100644
+index 0000000..f27d04a
+--- /dev/null
++++ b/public/offline.html
+@@ -0,0 +1,5 @@
++<!doctype html><html lang="sd" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>انٽرنيٽ ناهي — GBLSS Garho</title>
++<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F7F5EE;color:#2b2b2b;font-family:system-ui,sans-serif;text-align:center;padding:20px}
++.b{background:#fff;border-radius:18px;border-bottom:5px solid #DBB43C;padding:32px 24px;max-width:420px;box-shadow:0 4px 16px rgba(0,0,0,.1)}
++img{width:90px}h1{color:#0F5132;font-size:24px;margin:12px 0 6px}p{line-height:1.8;margin:6px 0}button{margin-top:14px;background:#0F5132;color:#fff;border:0;border-radius:10px;padding:11px 26px;font-size:16px}</style></head>
++<body><div class="b"><img src="/images/icon-192.png" alt=""><h1>انٽرنيٽ ڪنيڪشن ناهي</h1><p>ڪنيڪشن بحال ٿيڻ تي ٻيهر ڪوشش ڪريو.</p><p dir="ltr" style="color:#6b6b6b;font-size:14px">No internet connection — please try again.</p><button onclick="location.reload()">ٻيهر ڪوشش ڪريو</button></div></body></html>
+diff --git a/public/sw.js b/public/sw.js
+new file mode 100644
+index 0000000..f19a6ce
+--- /dev/null
++++ b/public/sw.js
+@@ -0,0 +1,25 @@
++/* GBLSS Garho service worker — light: caches static files only, never pages or logins */
++const V = 'gblss-v1';
++const STATIC = /^\/(css|js|images|fonts|build)\//;
++self.addEventListener('install', e => {
++  e.waitUntil(caches.open(V).then(c => c.addAll(['/offline.html', '/images/icon-192.png'])).then(() => self.skipWaiting()));
++});
++self.addEventListener('activate', e => {
++  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
++});
++self.addEventListener('fetch', e => {
++  const r = e.request;
++  if (r.method !== 'GET') return;
++  const u = new URL(r.url);
++  if (u.origin !== location.origin) return;
++  if (r.mode === 'navigate') {            // pages: always from network; offline page only if no connection
++    e.respondWith(fetch(r).catch(() => caches.match('/offline.html')));
++    return;
++  }
++  if (STATIC.test(u.pathname)) {          // static files: show cached copy, refresh in background
++    e.respondWith(caches.open(V).then(c => c.match(r).then(hit => {
++      const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => hit);
++      return hit || net;
++    })));
++  }
++});
+diff --git a/resources/views/layouts/app.blade.php b/resources/views/layouts/app.blade.php
+index ec21e59..86c79c5 100644
+--- a/resources/views/layouts/app.blade.php
++++ b/resources/views/layouts/app.blade.php
+@@ -11,5 +11,6 @@
+ </head>
+ <body>
+     @yield('content')
++    @include('partials.pwa')
+ </body>
+ </html>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 531e621..f7cd32b 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -643,5 +643,6 @@
+     });
+ })();
+ </script>
++    @include('partials.pwa')
+ </body>
+ </html>
+diff --git a/resources/views/partials/pwa.blade.php b/resources/views/partials/pwa.blade.php
+new file mode 100644
+index 0000000..2494fb3
+--- /dev/null
++++ b/resources/views/partials/pwa.blade.php
+@@ -0,0 +1,25 @@
++{{-- PWA: service worker + "App انسٽال ڪريو" button --}}
++<button type="button" id="pwa-install" hidden style="position:fixed;left:14px;bottom:84px;z-index:9999;background:#0F5132;color:#fff;border:2px solid #DBB43C;border-radius:30px;padding:10px 18px;font-size:15px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer">📲 App انسٽال ڪريو</button>
++<div id="pwa-ios" hidden style="position:fixed;left:10px;right:10px;bottom:84px;z-index:9999;background:#fff;color:#2b2b2b;border:2px solid #DBB43C;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.7;box-shadow:0 4px 14px rgba(0,0,0,.3);text-align:center">
++    iPhone تي: Safari ۾ <b>Share</b> دٻايو، پوءِ <b>Add to Home Screen</b> چونڊيو.
++    <button type="button" onclick="this.parentNode.hidden=true;try{localStorage.setItem('pwaIosHide','1')}catch(e){}" style="margin-inline-start:8px">ٺيڪ</button>
++</div>
++<script>
++(function () {
++    if ('serviceWorker' in navigator) {
++        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
++    }
++    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
++    if (standalone) return;
++    var btn = document.getElementById('pwa-install'), ev = null;
++    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; btn.hidden = false; });
++    btn.addEventListener('click', function () {
++        if (!ev) return; ev.prompt();
++        ev.userChoice.then(function () { ev = null; btn.hidden = true; });
++    });
++    window.addEventListener('appinstalled', function () { btn.hidden = true; });
++    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
++    var hide = false; try { hide = localStorage.getItem('pwaIosHide') === '1'; } catch (e) {}
++    if (ios && !hide) document.getElementById('pwa-ios').hidden = false;
++})();
++</script>
