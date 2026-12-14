@@ -42,7 +42,7 @@
                 <option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>
             @endforeach
         </select>
-        <button type="submit">Talaash</button>
+        <button type="submit">Search</button>
         <a href="{{ route('admin.students.create') }}">+ نئون شاگرد</a>
         <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 کان)</a>
         <a href="{{ route('admin.students.provisional', [], false) }}">+ عارضي شاگرد (گڏ)</a>

@@ -13,7 +13,7 @@
     </p>
     <div class="scroll">
     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
-        <tr><th>Leave date</th><th>Student</th><th>Class</th><th>Purpose</th><th>Wajah</th><th>File</th><th>Status</th><th></th></tr>
+        <tr><th>Leave date</th><th>Student</th><th>Class</th><th>Purpose</th><th>Reason</th><th>File</th><th>Status</th><th></th></tr>
         @forelse ($items as $i)
             <tr>
                 <td>{{ substr($i->leave_date, 0, 10) }}</td>

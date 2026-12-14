@@ -251,18 +251,18 @@
         $nav = [
             ['Dashboard', route('teacher.dashboard', [], false), 'teacher/dashboard*'],
             ['Marks Entry', route('results.index', [], false), 'marks-entry*'],
-            ['منهنجا نتيجا', route('results.mine', [], false), 'marks-entry/my-results*'],
+            ['My Results', route('results.mine', [], false), 'marks-entry/my-results*'],
             ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*'],
             ['Auto Paper', route('papers.index', [], false), 'papers*'],
             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
             ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*'],
-            ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*'],
+            ['Face Registration', route('teacher.face.enroll', [], false), 'teacher/face*'],
             ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*'],
             ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*'],
             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
-            ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*'],
+            ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*'],
             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
             ['Notices', route('public.notices', [], false), 'notices*'],
@@ -332,7 +332,7 @@
             ['About', route('public.about', [], false), 'about*'],
             ['Contact Us', route('public.contact', [], false), 'contact*'],
             ['Feedback', route('public.feedback', [], false), 'feedback*'],
-            ['شڪايت', route('public.complaints', [], false), 'complaints*'],
+            ['Complaints', route('public.complaints', [], false), 'complaints*'],
         ];
     }
     // Signed-in staff see only their own tabs (plus one link back to the public website).
@@ -363,7 +363,7 @@
         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
-        ['شڪايت / صلاح', route('public.complaints', [], false), 'complaints*', '📣'],
+        ['Complaints', route('public.complaints', [], false), 'complaints*', '📣'],
     ];
     if ($role === 'admin') {
         $bottom = [
@@ -390,7 +390,7 @@
             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
-            ['شڪايت / صلاح', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+            ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*', '📖'],
             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
@@ -424,10 +424,10 @@
         if ($role === 'teacher') {
             $more = [
                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱️'],
-                ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
+                ['Face Registration', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
-                ['منهنجا نتيجا', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
+                ['My Results', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
                 ['Auto Paper', route('papers.index', [], false), 'papers*', '📄'],
                 ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*', '✅'],
@@ -436,7 +436,7 @@
                 ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*', '📊'],
                 ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*', '📖'],
                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
-                ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
                 ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*', '🕒'],
                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
@@ -487,13 +487,13 @@
                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
-                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints', 'شڪايت / صلاح'],
+                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints'],
                     'System' => ['Security', 'Security Logs', 'Activity', 'Activity Log', 'Backups', 'Settings', 'School Settings'],
                 ],
                 'teacher' => [
-                    'Attendance' => ['Attendance', 'چهرو رجسٽر', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
+                    'Attendance' => ['Attendance', 'Face Registration', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
                     'Exams' => ['Marks Entry', 'Class Gazette', 'Auto Paper', 'Date Sheet', 'Syllabus'],
-                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'موڪل'],
+                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
                     'Library' => ['E-Library', 'Kids Corner', 'Dictionary', 'Library Manage'],
                     'Cards' => ['ID Card', 'Staff ID Card', 'Admit Card'],
                     'Info' => ['Notices', 'Downloads'],
@@ -504,7 +504,7 @@
                     'Learning' => ['E-Library', 'Kids Corner', 'Dictionary', 'Textbooks', 'Text Books', 'Syllabus'],
                     'Notices' => ['Notices', 'Calendar', 'Date Sheet', 'Downloads'],
                     'School' => ['Staff', 'Gallery', 'Alumni', 'About'],
-                    'Contact' => ['Contact Us', 'Feedback', 'شڪايت', 'شڪايت / صلاح'],
+                    'Contact' => ['Contact Us', 'Feedback', 'Complaints'],
                 ],
             ];
             $gm = $groupMaps[in_array($role, ['admin', 'teacher'], true) ? $role : 'public'];

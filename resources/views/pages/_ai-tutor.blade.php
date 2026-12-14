@@ -3,8 +3,8 @@
     <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. روزانو {{ config('ai_tutor.daily_limit') }} سوال. اسڪول جي حفاظت لاءِ چيٽس ڏسي سگهجن ٿيون.</p>
     <div id="ai-log" style="max-height:340px;overflow-y:auto;margin-bottom:10px"></div>
     <form id="ai-form">
-        <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="Apna sawal yahan likhein…" required></textarea>
-        <div class="btn-row"><button type="submit" id="ai-send">Poochein</button><span id="ai-left" class="sd"></span></div>
+        <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="پنهنجو سوال هتي لکو…" required></textarea>
+        <div class="btn-row"><button type="submit" id="ai-send">Ask</button><span id="ai-left" class="sd"></span></div>
     </form>
 </div>
 <script>
@@ -22,7 +22,7 @@
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify({ gr_number: gr, dob: dob, message: text }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
-        if (x.ok) { wait.textContent = x.j.reply; left.textContent = 'Aaj baqi sawal: ' + x.j.remaining; }
+        if (x.ok) { wait.textContent = x.j.reply; left.textContent = 'اڄ جا باقي سوال: ' + x.j.remaining; }
         else { wait.textContent = (x.j && (x.j.error || (x.j.errors && Object.values(x.j.errors)[0][0]))) || 'ڪو مسئلو ٿي پيو.'; }
       })
       .catch(function () { wait.textContent = 'AI ٽيوٽر سان ڪنيڪٽ نه ٿي سگهيو.'; })

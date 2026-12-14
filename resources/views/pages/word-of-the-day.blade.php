@@ -48,7 +48,7 @@
 
         <div class="wd-box">
             <h3>1. پنهنجو جملو ٺاهيو</h3>
-            <input type="text" id="wdSent" maxlength="200" placeholder="Is lafz ke saath apna sentence likhen (kam az kam 5 alfaz)">
+            <input type="text" id="wdSent" maxlength="200" placeholder="هن لفظ سان پنهنجو جملو لکو (گهٽ ۾ گهٽ 5 لفظ)">
             <button type="button" class="go" id="wdAdd">Check &amp; Save</button>
             <div id="wdMsg" style="margin-top:6px"></div>
             <ol class="wd-list" id="wdList"></ol>

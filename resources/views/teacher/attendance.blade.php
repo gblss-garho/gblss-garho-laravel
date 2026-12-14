@@ -13,7 +13,7 @@
     @endphp
 
     <div class="hz">
-        <h1 style="margin-bottom:2px">منهنجي حاضري</h1>
+        <h1 style="margin-bottom:2px">My Attendance</h1>
         <p class="sd sd-note" style="margin:0">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
 
         @if (session('status'))<div class="hz-ok">{{ session('status') }}</div>@endif

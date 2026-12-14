@@ -3,7 +3,7 @@
 @section('title', 'Enroll Face')
 
 @section('content')
-    <h1>چهرو رجسٽر ڪريو</h1>
+    <h1>Face Registration</h1>
     <p class="sd sd-note">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
 
     @if (session('status'))<div class="at-ok">{{ session('status') }}</div>@endif

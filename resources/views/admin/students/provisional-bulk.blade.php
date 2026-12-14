@@ -1,10 +1,11 @@
 @extends('layouts.portal')
 
-@section('title', 'عارضي شاگرد')
+@section('title', 'Provisional Students')
 
 @section('content')
     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
-    <h1 class="sd">عارضي شاگرد (هڪ ئي وقت)</h1>
+    <h1>Provisional Students</h1>
+    <p class="sd sd-note">عارضي شاگرد (هڪ ئي وقت).</p>
     <p class="sd sd-note">جن شاگردن جا دستاويز پورا ناهن، انهن کي هتان گڏ شامل ڪريو. هر هڪ کي ترتيب سان ايندڙ seat نمبر ملندو.</p>
 
     @if ($errors->any())

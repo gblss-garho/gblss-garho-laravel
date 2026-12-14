@@ -40,7 +40,7 @@
             <option value="active" @selected($f === 'active')>Active</option>
             <option value="left" @selected($f === 'left')>Left / Passed out</option>
         </select>
-        <button type="submit">Talaash</button>
+        <button type="submit">Search</button>
         <button type="button" onclick="window.print()">Print</button>
     </form>
     <p style="color:#6b6b5c;font-size:14px">{{ $shown }} record &middot; page {{ $page }} / {{ $pages }}</p>

@@ -1,6 +1,6 @@
 @extends('layouts.portal')
 
-@section('title', 'شڪايت / صلاح')
+@section('title', 'Complaints & Suggestions')
 
 @section('content')
     <div class="hero-lk">

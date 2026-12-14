@@ -1,10 +1,11 @@
 @extends('layouts.portal')
 
-@section('title', 'نئون پاسورڊ')
+@section('title', 'New Password')
 
 @section('content')
     <div class="hero-lk">
-        <h2>نئون پاسورڊ لڳايو</h2>
+        <h2>Set New Password</h2>
+        <p class="sd">نئون پاسورڊ لڳايو.</p>
         <span class="pill">ڪوڊ اي ميل تي موڪليو ويو</span>
     </div>
 
@@ -26,7 +27,7 @@
             <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
 
-            <div class="btn-row"><button type="submit">Password badlein</button></div>
+            <div class="btn-row"><button type="submit">Change Password</button></div>
         </form>
         <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">ڪوڊ نه مليو؟ ٻيهر گهرايو</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
     </div>

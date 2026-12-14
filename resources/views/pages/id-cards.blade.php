@@ -25,7 +25,7 @@
                 <form method="POST" action="{{ route('public.id-cards.teacher', [], false) }}">
                     @csrf
                     <label for="cnic_pid">CNIC / PID</label>
-                    <input id="cnic_pid" name="cnic_pid" value="{{ old('cnic_pid') }}" required placeholder="PID ya CNIC likhein">
+                    <input id="cnic_pid" name="cnic_pid" value="{{ old('cnic_pid') }}" required placeholder="PID يا CNIC لکو">
                     <div class="btn-row">
                         <button type="submit">Search</button>
                         <a class="btn ghost" href="{{ route('public.id-cards', [], false) }}">Reset</a>

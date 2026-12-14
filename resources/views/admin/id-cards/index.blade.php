@@ -8,7 +8,7 @@
 
     <form method="GET" action="{{ route('admin.id-cards.index', [], false) }}">
         <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
-        <button type="submit">Talaash</button>
+        <button type="submit">Search</button>
     </form>
 
     @if ($classes->isNotEmpty())

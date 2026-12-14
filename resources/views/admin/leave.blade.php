@@ -8,7 +8,7 @@
     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
 
     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
-        <tr><th>Date</th><th>Teacher</th><th>Wajah</th><th>Status</th><th></th></tr>
+        <tr><th>Date</th><th>Teacher</th><th>Reason</th><th>Status</th><th></th></tr>
         @forelse ($items as $i)
             <tr>
                 <td>{{ substr($i->date, 0, 10) }}</td>

@@ -34,8 +34,8 @@
             <div class="btn-row"><button type="submit">Login</button></div>
         </form>
         <p style="margin-top:14px;font-size:15px">
-            <a href="{{ route('password.change', [], false) }}">🔑 Password badlein</a><br>
-            <a href="{{ route('password.forgot', [], false) }}">Password bhool gaye?</a>
+            <a href="{{ route('password.change', [], false) }}">🔑 Change Password</a><br>
+            <a href="{{ route('password.forgot', [], false) }}">Forgot password?</a>
         </p>
     </div>
 @endsection

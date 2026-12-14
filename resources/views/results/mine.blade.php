@@ -1,9 +1,10 @@
 @extends('layouts.portal')
 
-@section('title', 'منهنجا نتيجا')
+@section('title', 'My Results')
 
 @section('content')
-    <h1>{{ $own ? 'منهنجا نتيجا' : 'مضمون وار نتيجا' }}</h1>
+    <h1>{{ $own ? 'My Results' : 'Subject-wise Results' }}</h1>
+    <p class="sd sd-note">{{ $own ? 'منهنجا نتيجا' : 'مضمون وار نتيجا' }}</p>
 
     <form method="GET" action="{{ route('results.mine') }}">
         <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>

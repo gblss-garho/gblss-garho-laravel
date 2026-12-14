@@ -8,7 +8,7 @@
 
     <form method="GET" action="{{ route('admin.admit-cards.index', [], false) }}">
         <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
-        <button type="submit">Talaash</button>
+        <button type="submit">Search</button>
     </form>
 
     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">

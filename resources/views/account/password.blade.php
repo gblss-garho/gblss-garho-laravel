@@ -1,9 +1,9 @@
 @extends('layouts.portal')
 
-@section('title', 'Password badlein')
+@section('title', 'Change Password')
 
 @section('content')
-    <h1>Password badlein</h1>
+    <h1>Change Password</h1>
     <p><a href="{{ route(auth()->user()->role === 'admin' ? 'admin.dashboard' : 'teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
     @if ($errors->any())
@@ -23,7 +23,7 @@
             <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
 
-            <div class="btn-row"><button type="submit">Password badlein</button></div>
+            <div class="btn-row"><button type="submit">Change Password</button></div>
         </form>
         <p style="font-size:13px;color:#555;margin-top:10px">اهڙو پاسورڊ رکو جيڪو ٻيو ڪو نه ڄاڻي. ڪنهن سان شيئر نه ڪريو.</p>
     </div>

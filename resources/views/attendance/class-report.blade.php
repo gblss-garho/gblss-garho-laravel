@@ -14,7 +14,7 @@
 
     <div class="cr">
         <p style="margin:0"><a href="{{ $back }}">&larr; Dashboard</a></p>
-        <h1 style="margin:4px 0 2px">شاگردن جو حاضري رڪارڊ</h1>
+        <h1 style="margin:4px 0 2px">Students Attendance Record</h1>
         <p class="sd sd-note" style="margin:0">شاگردن جي حاضري: هفتيوار ۽ مهيناوار رڪارڊ.</p>
 
         @if (! $isAdmin && ! $teacher)

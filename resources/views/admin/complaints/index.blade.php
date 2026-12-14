@@ -3,7 +3,8 @@
 @section('title', 'Complaints & Suggestions')
 
 @section('content')
-    <h1>شڪايت / صلاح</h1>
+    <h1>Complaints &amp; Suggestions</h1>
+    <p class="sd sd-note">شڪايت / صلاح.</p>
     <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
 

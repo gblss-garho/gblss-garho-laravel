@@ -2,7 +2,8 @@
 
 @section('content')
     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
-    <div class="page-title" data-n="02"><h1>والدين کي نوٽيس</h1></div>
+    <div class="page-title" data-n="02"><h1>Notice to Parents</h1></div>
+    <p class="sd sd-note">والدين کي نوٽيس موڪليو.</p>
 
     <form method="GET" style="margin:8px 0">
         <select name="class" onchange="this.form.submit()">

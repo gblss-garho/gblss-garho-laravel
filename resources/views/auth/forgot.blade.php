@@ -1,10 +1,10 @@
 @extends('layouts.portal')
 
-@section('title', 'Password bhool gaye')
+@section('title', 'Forgot Password')
 
 @section('content')
     <div class="hero-lk">
-        <h2>Password bhool gaye?</h2>
+        <h2>Forgot password?</h2>
         <span class="pill">Teachers &amp; Admin</span>
     </div>
 
