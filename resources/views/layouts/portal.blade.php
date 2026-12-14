@@ -235,10 +235,40 @@
         .stars input:focus-visible + label { outline:2px solid var(--g2); }
 
         .site-foot { background: var(--g3); color:#cfd8d2; text-align:center; padding: 18px 12px; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; border-top: 4px solid var(--gold); }
+
+        /* ---- left sidebar (admin/teacher). Desktop: fixed. Phone/tablet: slide-in drawer. ---- */
+        .sb, .sb-back, .sb-burger { display:none; }
+        body.has-sb .nav, body.has-sb .nav-sub { display:none !important; }
+        .sb { position:fixed; left:0; top:0; bottom:0; width:250px; z-index:85; flex-direction:column; background:linear-gradient(180deg,#0F5132,#0a3a24); color:#fff; box-shadow:4px 0 22px rgba(0,0,0,.25); transform:translateX(-102%); transition:transform .22s ease; }
+        .sb.open { display:flex; transform:none; }
+        body.has-sb .sb { display:flex; }
+        .sb-back.open { display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:84; }
+        .sb-head { display:flex; align-items:center; gap:10px; padding:14px 14px 12px; border-bottom:1px solid rgba(255,255,255,.14); flex:none; }
+        .sb-head img { width:40px; height:40px; border-radius:10px; background:#fff; object-fit:contain; padding:2px; }
+        .sb-head b { display:block; font-size:14px; line-height:1.2; } .sb-head small { color:#DBB43C; font-size:11.5px; }
+        .sb-x { margin-left:auto; background:rgba(255,255,255,.12); color:#fff; border:0; border-radius:999px; width:30px; height:30px; font-size:14px; cursor:pointer; padding:0; }
+        .sb-list { flex:1; overflow-y:auto; padding:10px 10px 18px; }
+        .sb a.sb-i, .sb summary { display:flex; align-items:center; gap:10px; padding:9px 12px; margin:2px 0; border-radius:10px; font-size:14px; font-weight:600; color:#E6F2EC; text-decoration:none; cursor:pointer; list-style:none; }
+        .sb summary::-webkit-details-marker { display:none; }
+        .sb a.sb-i:hover, .sb summary:hover { background:rgba(255,255,255,.10); color:#fff; }
+        .sb .ic { width:22px; text-align:center; flex:none; font-size:15px; }
+        .sb summary .ch { margin-left:auto; opacity:.65; font-size:11px; transition:transform .15s; }
+        .sb details[open] > summary .ch { transform:rotate(180deg); }
+        .sb details.has-on > summary { color:#DBB43C; }
+        .sb .sub { margin:0 0 6px 18px; padding-left:8px; border-left:1px solid rgba(255,255,255,.16); }
+        .sb .sub a.sb-i { font-size:13.5px; font-weight:500; padding:7px 10px; }
+        .sb a.sb-i.on { background:#DBB43C; color:#0a3a24; font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+        .sb-burger { width:38px; height:38px; border-radius:10px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.12); color:#fff; font-size:20px; line-height:1; cursor:pointer; padding:0; margin:0 8px 0 0; }
+        @media (min-width:1024px) {
+            body.has-sb { padding-left:250px; }
+            body.has-sb .sb { transform:none; }
+            body.has-sb .sb-x { display:none; }
+        }
+        @media (min-width:769px) and (max-width:1023px) { body.has-sb .sb-burger { display:inline-block; } }
     </style>
 </head>
 @php $info = \Illuminate\Support\Facades\DB::table('school_info')->first(); @endphp
-<body class="{{ !empty($info->school_photo_url) ? 'has-bg' : '' }}{{ (($festive ?? null) === 'sindhi') ? ' sc-theme' : '' }}"@if (!empty($info->school_photo_url)) style="--bgimg:url('{{ $info->school_photo_url }}')"@endif>
+<body class="{{ in_array(auth()->user()->role ?? null, ['admin', 'teacher'], true) ? 'has-sb ' : '' }}{{ !empty($info->school_photo_url) ? 'has-bg' : '' }}{{ (($festive ?? null) === 'sindhi') ? ' sc-theme' : '' }}"@if (!empty($info->school_photo_url)) style="--bgimg:url('{{ $info->school_photo_url }}')"@endif>
 @php
     $u = auth()->user();
     $role = $u->role ?? null;
@@ -467,6 +497,7 @@
                 </span>
             </a>
             <div class="head-right">
+                @if (in_array($role, ['admin', 'teacher'], true))<button type="button" class="sb-burger" id="sbBurger" aria-label="Menu">&#9776;</button>@endif
                 <span class="flag" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M15.5 4.2a8 8 0 1 0 0 15.6A9.2 9.2 0 0 1 15.5 4.2z" fill="#F7F5EE"/><path d="M18.2 8.6l.7 1.6 1.7.2-1.3 1.2.4 1.7-1.5-.9-1.5.9.4-1.7-1.3-1.2 1.7-.2z" fill="#F7F5EE"/></svg></span>
                 @auth
                     <form class="head-form" method="POST" action="{{ route('logout', [], false) }}">
@@ -549,6 +580,53 @@
     </div>
     <div class="ajrak"></div>
 </header>
+@if (in_array($role, ['admin', 'teacher'], true))
+@php
+    $iconOf = [];
+    foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
+    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄'];
+    $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
+@endphp
+<aside class="sb" id="sb" aria-label="Menu">
+    <div class="sb-head">
+        <img src="{{ $logo }}" alt="">
+        <div><b>{{ \Illuminate\Support\Str::limit($u->name ?? 'User', 22) }}</b><small>{{ $role === 'admin' ? 'Admin' : 'Teacher' }}</small></div>
+        <button type="button" class="sb-x" id="sbClose" aria-label="Close">&#10005;</button>
+    </div>
+    <div class="sb-list">
+        @foreach ($navTop as [$kind, $v])
+            @if ($kind === 'link')
+                <a href="{{ $v[1] }}" class="sb-i {{ request()->is($v[2]) ? 'on' : '' }}"><span class="ic">{{ $iconOf[$v[0]] ?? '•' }}</span>{{ $v[0] }}</a>
+            @else
+                <details @if ($activeGroup === $v) open @endif class="{{ $activeGroup === $v ? 'has-on' : '' }}">
+                    <summary><span class="ic">{{ $groupIcon[$v] ?? '📁' }}</span>{{ $v }}<span class="ch">&#9662;</span></summary>
+                    <div class="sub">
+                        @foreach ($navGroups[$v] as $it)
+                            <a href="{{ $it[1] }}" class="sb-i {{ request()->is($it[2]) ? 'on' : '' }}"><span class="ic">{{ $iconOf[$it[0]] ?? '•' }}</span>{{ $it[0] }}</a>
+                        @endforeach
+                    </div>
+                </details>
+            @endif
+        @endforeach
+    </div>
+</aside>
+<div class="sb-back" id="sbBack"></div>
+<script>
+(function () {
+    var sb = document.getElementById('sb'), back = document.getElementById('sbBack');
+    if (!sb) { return; }
+    function set(o) { sb.classList.toggle('open', o); back.classList.toggle('open', o); }
+    var b = document.getElementById('sbBurger'); if (b) { b.addEventListener('click', function () { set(true); }); }
+    document.getElementById('sbClose').addEventListener('click', function () { set(false); });
+    back.addEventListener('click', function () { set(false); });
+    // phone: the bottom bar's "More" opens this menu instead of the old sheet
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('#moreBtn')) { e.stopImmediatePropagation(); e.preventDefault(); set(true); }
+    }, true);
+    var act = sb.querySelector('a.on'); if (act && act.scrollIntoView) { try { act.scrollIntoView({ block: 'center' }); } catch (e) {} }
+})();
+</script>
+@endif
 
 <script>
 (function () {
