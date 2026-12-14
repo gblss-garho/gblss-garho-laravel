@@ -379,6 +379,7 @@
             ['Staff ID Cards', route('admin.staff-id-cards.index', [], false), 'admin/staff-id-cards*', '🪪'],
             ['Admit Cards', route('admin.admit-cards.index', [], false), 'admin/admit-cards*', '🎫'],
             ['Results History', route('admin.results.history', [], false), 'admin/results-history*', '📊'],
+            ['Result Analytics', route('admin.results.analytics', [], false), 'admin/result-analytics*', '📈'],
             ['Notices & Calendar', route('admin.content.index', [], false), 'admin/content*', '📅'],
             ['Leaving Certificates', route('admin.leaving-certificates.index', [], false), 'admin/leaving-certificates*', '📄'],
             ['Promotions', route('admin.promotions.history', [], false), 'admin/promotions*', '🎓'],
@@ -483,7 +484,7 @@
                 'admin' => [
                     'Students' => ['Students', 'GR Register', 'Promotions', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
                     'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave'],
-                    'Exams' => ['Results', 'Results History', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                    'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
                     'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints', 'شڪايت / صلاح'],

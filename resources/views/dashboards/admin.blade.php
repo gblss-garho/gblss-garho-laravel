@@ -53,6 +53,7 @@
         <a class="tile" href="{{ route('admin.gr-register', [], false) }}"><b>General Register (GR)</b><span>GR 1 کان آخر تائين، پراڻا به</span></a>
         <a class="tile" href="{{ route('admin.teachers.index', [], false) }}"><b>Teachers</b><span>اسٽاف رڪارڊ ۽ PIN</span></a>
         <a class="tile" href="{{ route('admin.results.index', [], false) }}"><b>Results</b><span>مارڪس ۽ پبلش</span></a>
+        <a class="tile" href="{{ route('admin.results.analytics', [], false) }}"><b>Result Analytics</b><span>پاس/فيل، ڪمزور مضمون ۽ شاگرد</span></a>
         <a class="tile" href="{{ route('admin.results.history', [], false) }}"><b>Results History</b><span>پراڻن سالن جا نتيجا</span></a>
         <a class="tile" href="{{ route('admin.promotions.history') }}"><b>Promotion History</b><span>ڪلاس پروموشن جو رڪارڊ</span></a>
         <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>نوٽيس ۽ ايونٽس</span></a>

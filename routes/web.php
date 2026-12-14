@@ -207,6 +207,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/bookbank')->name('admin
     Route::post('/issues/{id}/return', [\App\Http\Controllers\AdminBookBankController::class, 'giveBack'])->name('return');
 });
 
+Route::middleware(['auth', 'role:admin'])->get('/admin/result-analytics', [\App\Http\Controllers\AdminResultAnalyticsController::class, 'index'])->name('admin.results.analytics');
 Route::middleware(['auth', 'role:admin'])->get('/admin/results-history', [\App\Http\Controllers\AdminResultHistoryController::class, 'index'])->name('admin.results.history');
 
 Route::middleware(['auth', 'role:admin'])->get('/admin/security', [\App\Http\Controllers\AdminSecurityController::class, 'index'])->name('admin.security.index');
