@@ -1,0 +1,504 @@
+diff --git a/resources/views/account/password.blade.php b/resources/views/account/password.blade.php
+index c655f39..3845515 100644
+--- a/resources/views/account/password.blade.php
++++ b/resources/views/account/password.blade.php
+@@ -1,9 +1,9 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Password badlein')
++@section('title', 'Change Password')
+ 
+ @section('content')
+-    <h1>Password badlein</h1>
++    <h1>Change Password</h1>
+     <p><a href="{{ route(auth()->user()->role === 'admin' ? 'admin.dashboard' : 'teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+     @if ($errors->any())
+@@ -23,7 +23,7 @@
+             <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
+             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
+ 
+-            <div class="btn-row"><button type="submit">Password badlein</button></div>
++            <div class="btn-row"><button type="submit">Change Password</button></div>
+         </form>
+         <p style="font-size:13px;color:#555;margin-top:10px">اهڙو پاسورڊ رکو جيڪو ٻيو ڪو نه ڄاڻي. ڪنهن سان شيئر نه ڪريو.</p>
+     </div>
+diff --git a/resources/views/admin/admit-cards/index.blade.php b/resources/views/admin/admit-cards/index.blade.php
+index 5b9e413..9b4f5e1 100644
+--- a/resources/views/admin/admit-cards/index.blade.php
++++ b/resources/views/admin/admit-cards/index.blade.php
+@@ -8,7 +8,7 @@
+ 
+     <form method="GET" action="{{ route('admin.admit-cards.index', [], false) }}">
+         <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
+-        <button type="submit">Talaash</button>
++        <button type="submit">Search</button>
+     </form>
+ 
+     <link rel="stylesheet" href="{{ asset('css/card-preview.css') }}">
+diff --git a/resources/views/admin/complaints/index.blade.php b/resources/views/admin/complaints/index.blade.php
+index f6e1cb0..1306f83 100644
+--- a/resources/views/admin/complaints/index.blade.php
++++ b/resources/views/admin/complaints/index.blade.php
+@@ -3,7 +3,8 @@
+ @section('title', 'Complaints & Suggestions')
+ 
+ @section('content')
+-    <h1>شڪايت / صلاح</h1>
++    <h1>Complaints &amp; Suggestions</h1>
++    <p class="sd sd-note">شڪايت / صلاح.</p>
+     <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
+     @if (session('ok'))<div class="ok">{{ session('ok') }}</div>@endif
+ 
+diff --git a/resources/views/admin/gr-register.blade.php b/resources/views/admin/gr-register.blade.php
+index c6f46a7..a105375 100644
+--- a/resources/views/admin/gr-register.blade.php
++++ b/resources/views/admin/gr-register.blade.php
+@@ -40,7 +40,7 @@
+             <option value="active" @selected($f === 'active')>Active</option>
+             <option value="left" @selected($f === 'left')>Left / Passed out</option>
+         </select>
+-        <button type="submit">Talaash</button>
++        <button type="submit">Search</button>
+         <button type="button" onclick="window.print()">Print</button>
+     </form>
+     <p style="color:#6b6b5c;font-size:14px">{{ $shown }} record &middot; page {{ $page }} / {{ $pages }}</p>
+diff --git a/resources/views/admin/id-cards/index.blade.php b/resources/views/admin/id-cards/index.blade.php
+index 6055ac8..2210fdb 100644
+--- a/resources/views/admin/id-cards/index.blade.php
++++ b/resources/views/admin/id-cards/index.blade.php
+@@ -8,7 +8,7 @@
+ 
+     <form method="GET" action="{{ route('admin.id-cards.index', [], false) }}">
+         <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
+-        <button type="submit">Talaash</button>
++        <button type="submit">Search</button>
+     </form>
+ 
+     @if ($classes->isNotEmpty())
+diff --git a/resources/views/admin/leave.blade.php b/resources/views/admin/leave.blade.php
+index 1f11743..efc4af5 100644
+--- a/resources/views/admin/leave.blade.php
++++ b/resources/views/admin/leave.blade.php
+@@ -8,7 +8,7 @@
+     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
+ 
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+-        <tr><th>Date</th><th>Teacher</th><th>Wajah</th><th>Status</th><th></th></tr>
++        <tr><th>Date</th><th>Teacher</th><th>Reason</th><th>Status</th><th></th></tr>
+         @forelse ($items as $i)
+             <tr>
+                 <td>{{ substr($i->date, 0, 10) }}</td>
+diff --git a/resources/views/admin/parents-notice.blade.php b/resources/views/admin/parents-notice.blade.php
+index 184d37c..ba3b499 100644
+--- a/resources/views/admin/parents-notice.blade.php
++++ b/resources/views/admin/parents-notice.blade.php
+@@ -2,7 +2,8 @@
+ 
+ @section('content')
+     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
+-    <div class="page-title" data-n="02"><h1>والدين کي نوٽيس</h1></div>
++    <div class="page-title" data-n="02"><h1>Notice to Parents</h1></div>
++    <p class="sd sd-note">والدين کي نوٽيس موڪليو.</p>
+ 
+     <form method="GET" style="margin:8px 0">
+         <select name="class" onchange="this.form.submit()">
+diff --git a/resources/views/admin/students/index.blade.php b/resources/views/admin/students/index.blade.php
+index 391f300..0e37a74 100644
+--- a/resources/views/admin/students/index.blade.php
++++ b/resources/views/admin/students/index.blade.php
+@@ -42,7 +42,7 @@
+                 <option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>
+             @endforeach
+         </select>
+-        <button type="submit">Talaash</button>
++        <button type="submit">Search</button>
+         <a href="{{ route('admin.students.create') }}">+ نئون شاگرد</a>
+         <a href="{{ route('admin.gr-register', [], false) }}">General Register (GR 1 کان)</a>
+         <a href="{{ route('admin.students.provisional', [], false) }}">+ عارضي شاگرد (گڏ)</a>
+diff --git a/resources/views/admin/students/provisional-bulk.blade.php b/resources/views/admin/students/provisional-bulk.blade.php
+index 84ee184..32c21bc 100644
+--- a/resources/views/admin/students/provisional-bulk.blade.php
++++ b/resources/views/admin/students/provisional-bulk.blade.php
+@@ -1,10 +1,11 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'عارضي شاگرد')
++@section('title', 'Provisional Students')
+ 
+ @section('content')
+     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
+-    <h1 class="sd">عارضي شاگرد (هڪ ئي وقت)</h1>
++    <h1>Provisional Students</h1>
++    <p class="sd sd-note">عارضي شاگرد (هڪ ئي وقت).</p>
+     <p class="sd sd-note">جن شاگردن جا دستاويز پورا ناهن، انهن کي هتان گڏ شامل ڪريو. هر هڪ کي ترتيب سان ايندڙ seat نمبر ملندو.</p>
+ 
+     @if ($errors->any())
+diff --git a/resources/views/attendance/class-report.blade.php b/resources/views/attendance/class-report.blade.php
+index 75fabd4..0cb21bb 100644
+--- a/resources/views/attendance/class-report.blade.php
++++ b/resources/views/attendance/class-report.blade.php
+@@ -14,7 +14,7 @@
+ 
+     <div class="cr">
+         <p style="margin:0"><a href="{{ $back }}">&larr; Dashboard</a></p>
+-        <h1 style="margin:4px 0 2px">شاگردن جو حاضري رڪارڊ</h1>
++        <h1 style="margin:4px 0 2px">Students Attendance Record</h1>
+         <p class="sd sd-note" style="margin:0">شاگردن جي حاضري: هفتيوار ۽ مهيناوار رڪارڊ.</p>
+ 
+         @if (! $isAdmin && ! $teacher)
+diff --git a/resources/views/auth/change.blade.php b/resources/views/auth/change.blade.php
+index 993cbd5..ac38a79 100644
+--- a/resources/views/auth/change.blade.php
++++ b/resources/views/auth/change.blade.php
+@@ -1,10 +1,10 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Password badlein')
++@section('title', 'Change Password')
+ 
+ @section('content')
+     <div class="hero-lk">
+-        <h2>Password badlein</h2>
++        <h2>Change Password</h2>
+         <span class="pill">Teachers &amp; Admin</span>
+     </div>
+ 
+@@ -25,7 +25,7 @@
+             <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
+             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
+ 
+-            <div class="btn-row"><button type="submit">Password badlein</button></div>
++            <div class="btn-row"><button type="submit">Change Password</button></div>
+         </form>
+         <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">موجوده پاسورڊ ياد ناهي؟</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
+     </div>
+diff --git a/resources/views/auth/forgot.blade.php b/resources/views/auth/forgot.blade.php
+index f2165f6..06c4dbf 100644
+--- a/resources/views/auth/forgot.blade.php
++++ b/resources/views/auth/forgot.blade.php
+@@ -1,10 +1,10 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'Password bhool gaye')
++@section('title', 'Forgot Password')
+ 
+ @section('content')
+     <div class="hero-lk">
+-        <h2>Password bhool gaye?</h2>
++        <h2>Forgot password?</h2>
+         <span class="pill">Teachers &amp; Admin</span>
+     </div>
+ 
+diff --git a/resources/views/auth/login.blade.php b/resources/views/auth/login.blade.php
+index 95b0c1a..409d0f6 100644
+--- a/resources/views/auth/login.blade.php
++++ b/resources/views/auth/login.blade.php
+@@ -34,8 +34,8 @@
+             <div class="btn-row"><button type="submit">Login</button></div>
+         </form>
+         <p style="margin-top:14px;font-size:15px">
+-            <a href="{{ route('password.change', [], false) }}">🔑 Password badlein</a><br>
+-            <a href="{{ route('password.forgot', [], false) }}">Password bhool gaye?</a>
++            <a href="{{ route('password.change', [], false) }}">🔑 Change Password</a><br>
++            <a href="{{ route('password.forgot', [], false) }}">Forgot password?</a>
+         </p>
+     </div>
+ @endsection
+diff --git a/resources/views/auth/reset.blade.php b/resources/views/auth/reset.blade.php
+index 0e7c5a2..7fd1bc3 100644
+--- a/resources/views/auth/reset.blade.php
++++ b/resources/views/auth/reset.blade.php
+@@ -1,10 +1,11 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'نئون پاسورڊ')
++@section('title', 'New Password')
+ 
+ @section('content')
+     <div class="hero-lk">
+-        <h2>نئون پاسورڊ لڳايو</h2>
++        <h2>Set New Password</h2>
++        <p class="sd">نئون پاسورڊ لڳايو.</p>
+         <span class="pill">ڪوڊ اي ميل تي موڪليو ويو</span>
+     </div>
+ 
+@@ -26,7 +27,7 @@
+             <label for="password_confirmation">نئون پاسورڊ ٻيهر</label>
+             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password">
+ 
+-            <div class="btn-row"><button type="submit">Password badlein</button></div>
++            <div class="btn-row"><button type="submit">Change Password</button></div>
+         </form>
+         <p style="margin-top:12px"><a href="{{ route('password.forgot', [], false) }}">ڪوڊ نه مليو؟ ٻيهر گهرايو</a> &middot; <a href="{{ route('login', [], false) }}">Login</a></p>
+     </div>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 7d05d2d..e0afce3 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -251,18 +251,18 @@
+         $nav = [
+             ['Dashboard', route('teacher.dashboard', [], false), 'teacher/dashboard*'],
+             ['Marks Entry', route('results.index', [], false), 'marks-entry*'],
+-            ['منهنجا نتيجا', route('results.mine', [], false), 'marks-entry/my-results*'],
++            ['My Results', route('results.mine', [], false), 'marks-entry/my-results*'],
+             ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*'],
+             ['Auto Paper', route('papers.index', [], false), 'papers*'],
+             ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*'],
+             ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*'],
+-            ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*'],
++            ['Face Registration', route('teacher.face.enroll', [], false), 'teacher/face*'],
+             ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*'],
+             ['Absentees', route('teacher.absentees', [], false), 'teacher/absentees*'],
+             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
+             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
+             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
+-            ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*'],
++            ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*'],
+             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
+             ['Notices', route('public.notices', [], false), 'notices*'],
+@@ -332,7 +332,7 @@
+             ['About', route('public.about', [], false), 'about*'],
+             ['Contact Us', route('public.contact', [], false), 'contact*'],
+             ['Feedback', route('public.feedback', [], false), 'feedback*'],
+-            ['شڪايت', route('public.complaints', [], false), 'complaints*'],
++            ['Complaints', route('public.complaints', [], false), 'complaints*'],
+         ];
+     }
+     // Signed-in staff see only their own tabs (plus one link back to the public website).
+@@ -363,7 +363,7 @@
+         ['About', route('public.about', [], false), 'about*', 'ℹ️'],
+         ['Contact Us', route('public.contact', [], false), 'contact*', '📞'],
+         ['Feedback', route('public.feedback', [], false), 'feedback*', '📝'],
+-        ['شڪايت / صلاح', route('public.complaints', [], false), 'complaints*', '📣'],
++        ['Complaints', route('public.complaints', [], false), 'complaints*', '📣'],
+     ];
+     if ($role === 'admin') {
+         $bottom = [
+@@ -390,7 +390,7 @@
+             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
+             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
+             ['Contact Messages', route('admin.contact.index', [], false), 'admin/contact*', '📞'],
+-            ['شڪايت / صلاح', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
++            ['Complaints', route('admin.complaints.index', [], false), 'admin/complaints*', '📣'],
+             ['Date Sheet', route('admin.datesheets.index', [], false), 'admin/date-sheets*', '🗓️'],
+             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*', '📖'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
+@@ -424,10 +424,10 @@
+         if ($role === 'teacher') {
+             $more = [
+                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱️'],
+-                ['چهرو رجسٽر', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
++                ['Face Registration', route('teacher.face.enroll', [], false), 'teacher/face*', '🔒'],
+                 ['QR Attendance', route('teacher.qr.scan', [], false), 'teacher/qr*', '📷'],
+                 ['Marks Entry', route('results.index', [], false), 'marks-entry*', '✍️'],
+-                ['منهنجا نتيجا', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
++                ['My Results', route('results.mine', [], false), 'marks-entry/my-results*', '🖨️'],
+                 ['Class Gazette', route('results.gazette', [], false), 'marks-entry/gazette*', '🏆'],
+                 ['Auto Paper', route('papers.index', [], false), 'papers*', '📄'],
+                 ['Daily Attendance', route('teacher.daily-attendance', [], false), 'teacher/daily-attendance*', '✅'],
+@@ -436,7 +436,7 @@
+                 ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*', '📊'],
+                 ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*', '📖'],
+                 ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
+-                ['موڪل', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
++                ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
+                 ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*', '🕒'],
+                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+@@ -487,13 +487,13 @@
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
+-                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints', 'شڪايت / صلاح'],
++                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints'],
+                     'System' => ['Security', 'Security Logs', 'Activity', 'Activity Log', 'Backups', 'Settings', 'School Settings'],
+                 ],
+                 'teacher' => [
+-                    'Attendance' => ['Attendance', 'چهرو رجسٽر', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
++                    'Attendance' => ['Attendance', 'Face Registration', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
+                     'Exams' => ['Marks Entry', 'Class Gazette', 'Auto Paper', 'Date Sheet', 'Syllabus'],
+-                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'موڪل'],
++                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
+                     'Library' => ['E-Library', 'Kids Corner', 'Dictionary', 'Library Manage'],
+                     'Cards' => ['ID Card', 'Staff ID Card', 'Admit Card'],
+                     'Info' => ['Notices', 'Downloads'],
+@@ -504,7 +504,7 @@
+                     'Learning' => ['E-Library', 'Kids Corner', 'Dictionary', 'Textbooks', 'Text Books', 'Syllabus'],
+                     'Notices' => ['Notices', 'Calendar', 'Date Sheet', 'Downloads'],
+                     'School' => ['Staff', 'Gallery', 'Alumni', 'About'],
+-                    'Contact' => ['Contact Us', 'Feedback', 'شڪايت', 'شڪايت / صلاح'],
++                    'Contact' => ['Contact Us', 'Feedback', 'Complaints'],
+                 ],
+             ];
+             $gm = $groupMaps[in_array($role, ['admin', 'teacher'], true) ? $role : 'public'];
+diff --git a/resources/views/pages/_ai-tutor.blade.php b/resources/views/pages/_ai-tutor.blade.php
+index 1df4ea8..6b01f01 100644
+--- a/resources/views/pages/_ai-tutor.blade.php
++++ b/resources/views/pages/_ai-tutor.blade.php
+@@ -3,8 +3,8 @@
+     <p class="sd" style="margin:0 0 10px">پنهنجي اسڪول جي مضمونن جا سوال پڇو — سنڌي، اردو يا انگريزي ۾. روزانو {{ config('ai_tutor.daily_limit') }} سوال. اسڪول جي حفاظت لاءِ چيٽس ڏسي سگهجن ٿيون.</p>
+     <div id="ai-log" style="max-height:340px;overflow-y:auto;margin-bottom:10px"></div>
+     <form id="ai-form">
+-        <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="Apna sawal yahan likhein…" required></textarea>
+-        <div class="btn-row"><button type="submit" id="ai-send">Poochein</button><span id="ai-left" class="sd"></span></div>
++        <textarea id="ai-msg" rows="3" maxlength="{{ config('ai_tutor.max_message_chars') }}" dir="auto" placeholder="پنهنجو سوال هتي لکو…" required></textarea>
++        <div class="btn-row"><button type="submit" id="ai-send">Ask</button><span id="ai-left" class="sd"></span></div>
+     </form>
+ </div>
+ <script>
+@@ -22,7 +22,7 @@
+     fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify({ gr_number: gr, dob: dob, message: text }) })
+       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+       .then(function (x) {
+-        if (x.ok) { wait.textContent = x.j.reply; left.textContent = 'Aaj baqi sawal: ' + x.j.remaining; }
++        if (x.ok) { wait.textContent = x.j.reply; left.textContent = 'اڄ جا باقي سوال: ' + x.j.remaining; }
+         else { wait.textContent = (x.j && (x.j.error || (x.j.errors && Object.values(x.j.errors)[0][0]))) || 'ڪو مسئلو ٿي پيو.'; }
+       })
+       .catch(function () { wait.textContent = 'AI ٽيوٽر سان ڪنيڪٽ نه ٿي سگهيو.'; })
+diff --git a/resources/views/pages/complaint-track.blade.php b/resources/views/pages/complaint-track.blade.php
+index c7db61f..c554ebd 100644
+--- a/resources/views/pages/complaint-track.blade.php
++++ b/resources/views/pages/complaint-track.blade.php
+@@ -1,10 +1,11 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'اسٽيٽس ڏسو')
++@section('title', 'Complaint Status')
+ 
+ @section('content')
+     <div class="hero-lk">
+-        <h2>شڪايت / صلاح جو اسٽيٽس</h2>
++        <h2>Complaint Status</h2>
++        <p class="sd">شڪايت / صلاح جو اسٽيٽس.</p>
+         <span class="pill">Tracking</span>
+     </div>
+ 
+diff --git a/resources/views/pages/complaints.blade.php b/resources/views/pages/complaints.blade.php
+index 0a5c784..a4661aa 100644
+--- a/resources/views/pages/complaints.blade.php
++++ b/resources/views/pages/complaints.blade.php
+@@ -1,6 +1,6 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'شڪايت / صلاح')
++@section('title', 'Complaints & Suggestions')
+ 
+ @section('content')
+     <div class="hero-lk">
+diff --git a/resources/views/pages/id-cards.blade.php b/resources/views/pages/id-cards.blade.php
+index 8659f9d..af79798 100644
+--- a/resources/views/pages/id-cards.blade.php
++++ b/resources/views/pages/id-cards.blade.php
+@@ -25,7 +25,7 @@
+                 <form method="POST" action="{{ route('public.id-cards.teacher', [], false) }}">
+                     @csrf
+                     <label for="cnic_pid">CNIC / PID</label>
+-                    <input id="cnic_pid" name="cnic_pid" value="{{ old('cnic_pid') }}" required placeholder="PID ya CNIC likhein">
++                    <input id="cnic_pid" name="cnic_pid" value="{{ old('cnic_pid') }}" required placeholder="PID يا CNIC لکو">
+                     <div class="btn-row">
+                         <button type="submit">Search</button>
+                         <a class="btn ghost" href="{{ route('public.id-cards', [], false) }}">Reset</a>
+diff --git a/resources/views/pages/word-of-the-day.blade.php b/resources/views/pages/word-of-the-day.blade.php
+index 95d7c00..a608a8e 100644
+--- a/resources/views/pages/word-of-the-day.blade.php
++++ b/resources/views/pages/word-of-the-day.blade.php
+@@ -48,7 +48,7 @@
+ 
+         <div class="wd-box">
+             <h3>1. پنهنجو جملو ٺاهيو</h3>
+-            <input type="text" id="wdSent" maxlength="200" placeholder="Is lafz ke saath apna sentence likhen (kam az kam 5 alfaz)">
++            <input type="text" id="wdSent" maxlength="200" placeholder="هن لفظ سان پنهنجو جملو لکو (گهٽ ۾ گهٽ 5 لفظ)">
+             <button type="button" class="go" id="wdAdd">Check &amp; Save</button>
+             <div id="wdMsg" style="margin-top:6px"></div>
+             <ol class="wd-list" id="wdList"></ol>
+diff --git a/resources/views/results/mine.blade.php b/resources/views/results/mine.blade.php
+index 16c4065..647bad1 100644
+--- a/resources/views/results/mine.blade.php
++++ b/resources/views/results/mine.blade.php
+@@ -1,9 +1,10 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'منهنجا نتيجا')
++@section('title', 'My Results')
+ 
+ @section('content')
+-    <h1>{{ $own ? 'منهنجا نتيجا' : 'مضمون وار نتيجا' }}</h1>
++    <h1>{{ $own ? 'My Results' : 'Subject-wise Results' }}</h1>
++    <p class="sd sd-note">{{ $own ? 'منهنجا نتيجا' : 'مضمون وار نتيجا' }}</p>
+ 
+     <form method="GET" action="{{ route('results.mine') }}">
+         <select name="exam_type" onchange="this.form.submit()">@foreach ($examTypes as $et)<option value="{{ $et }}" @selected($et === $examType)>{{ $et }}</option>@endforeach</select>
+diff --git a/resources/views/staff/student-leave.blade.php b/resources/views/staff/student-leave.blade.php
+index cbbda0a..3e3be92 100644
+--- a/resources/views/staff/student-leave.blade.php
++++ b/resources/views/staff/student-leave.blade.php
+@@ -13,7 +13,7 @@
+     </p>
+     <div class="scroll">
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+-        <tr><th>Leave date</th><th>Student</th><th>Class</th><th>Purpose</th><th>Wajah</th><th>File</th><th>Status</th><th></th></tr>
++        <tr><th>Leave date</th><th>Student</th><th>Class</th><th>Purpose</th><th>Reason</th><th>File</th><th>Status</th><th></th></tr>
+         @forelse ($items as $i)
+             <tr>
+                 <td>{{ substr($i->leave_date, 0, 10) }}</td>
+diff --git a/resources/views/teacher/attendance.blade.php b/resources/views/teacher/attendance.blade.php
+index 7a626a9..9a6f59e 100644
+--- a/resources/views/teacher/attendance.blade.php
++++ b/resources/views/teacher/attendance.blade.php
+@@ -13,7 +13,7 @@
+     @endphp
+ 
+     <div class="hz">
+-        <h1 style="margin-bottom:2px">منهنجي حاضري</h1>
++        <h1 style="margin-bottom:2px">My Attendance</h1>
+         <p class="sd sd-note" style="margin:0">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
+ 
+         @if (session('status'))<div class="hz-ok">{{ session('status') }}</div>@endif
+diff --git a/resources/views/teacher/face-enroll.blade.php b/resources/views/teacher/face-enroll.blade.php
+index 788c18e..6611638 100644
+--- a/resources/views/teacher/face-enroll.blade.php
++++ b/resources/views/teacher/face-enroll.blade.php
+@@ -3,7 +3,7 @@
+ @section('title', 'Enroll Face')
+ 
+ @section('content')
+-    <h1>چهرو رجسٽر ڪريو</h1>
++    <h1>Face Registration</h1>
+     <p class="sd sd-note">Time In/Out لاءِ پهريان اڄ جو پنهنجو چهرو enroll ڪريو.</p>
+ 
+     @if (session('status'))<div class="at-ok">{{ session('status') }}</div>@endif
+diff --git a/resources/views/teacher/leave.blade.php b/resources/views/teacher/leave.blade.php
+index a407374..7e6c871 100644
+--- a/resources/views/teacher/leave.blade.php
++++ b/resources/views/teacher/leave.blade.php
+@@ -1,9 +1,10 @@
+ @extends('layouts.portal')
+ 
+-@section('title', 'موڪل جي درخواست')
++@section('title', 'Leave Request')
+ 
+ @section('content')
+-    <h1>موڪل جي درخواست</h1>
++    <h1>Leave Request</h1>
++    <p class="sd sd-note">موڪل جي درخواست.</p>
+     <p><a href="{{ route('teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
+     @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
+     @if ($errors->any())<p style="color:red">{{ $errors->first() }}</p>@endif
+@@ -11,13 +12,13 @@
+     <form method="POST" action="{{ route('teacher.leave.store', [], false) }}">
+         @csrf
+         <p>ڪهڙي ڏينهن جي موڪل<br><input type="date" name="date" min="{{ now()->toDateString() }}" required></p>
+-        <p>Wajah<br><textarea name="reason" rows="3" cols="40" required></textarea></p>
++        <p>Reason<br><textarea name="reason" rows="3" cols="40" required></textarea></p>
+         <p><button type="submit">درخواست موڪليو</button></p>
+     </form>
+ 
+     <h2>Meri darkhwastein</h2>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+-        <tr><th>Date</th><th>Wajah</th><th>Status</th></tr>
++        <tr><th>Date</th><th>Reason</th><th>Status</th></tr>
+         @forelse ($items as $i)
+             <tr><td>{{ substr($i->date, 0, 10) }}</td><td>{{ $i->reason }}</td><td>{{ ucfirst($i->status) }}</td></tr>
+         @empty
