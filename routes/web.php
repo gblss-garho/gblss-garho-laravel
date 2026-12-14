@@ -100,7 +100,7 @@ Route::middleware(['auth', 'role:parent'])->group(function () {
 Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/student/dashboard', fn () => view('dashboards.student'))->name('student.dashboard');
 });
-Route::get('/teacher/absentees', [\App\Http\Controllers\TeacherAbsenteesController::class, 'index'])->name('teacher.absentees');
+Route::middleware(['auth', 'role:teacher'])->get('/teacher/absentees', [\App\Http\Controllers\TeacherAbsenteesController::class, 'index'])->name('teacher.absentees');
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('parents-notice', [\App\Http\Controllers\AdminParentsNoticeController::class, 'index'])->name('parents-notice');
     Route::get('students-contacts', [\App\Http\Controllers\AdminContactsController::class, 'download'])->name('students.contacts');
@@ -120,7 +120,7 @@ Route::middleware(['auth', 'role:admin'])->get('/admin/backups/{name}', [\App\Ht
 Route::middleware(['auth', 'role:admin'])->post('/admin/results/toggle', [\App\Http\Controllers\AdminResultPublishController::class, 'toggle'])->name('admin.results.toggle');
 
 Route::get('/parent-lookup', [\App\Http\Controllers\PublicLookupController::class, 'show'])->name('public.lookup');
-Route::post('/parent-lookup', [\App\Http\Controllers\PublicLookupController::class, 'check'])->middleware('throttle:30,1')->name('public.lookup.check');
+Route::post('/parent-lookup', [\App\Http\Controllers\PublicLookupController::class, 'check'])->middleware('throttle:15,1')->name('public.lookup.check');
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('teachers', \App\Http\Controllers\AdminTeacherController::class)->except(['show']);
@@ -143,11 +143,6 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher/homework')->name('t
     Route::get('/', [\App\Http\Controllers\TeacherHomeworkController::class, 'index'])->name('index');
     Route::post('/', [\App\Http\Controllers\TeacherHomeworkController::class, 'store'])->name('store');
     Route::delete('/{id}', [\App\Http\Controllers\TeacherHomeworkController::class, 'destroy'])->name('destroy');
-});
-
-Route::middleware(['auth', 'role:admin'])->prefix('admin/settings')->name('admin.settings.')->group(function () {
-    Route::get('/', [\App\Http\Controllers\AdminSettingsController::class, 'edit'])->name('edit');
-    Route::post('/', [\App\Http\Controllers\AdminSettingsController::class, 'update'])->name('update');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin/settings')->name('admin.settings.')->group(function () {
