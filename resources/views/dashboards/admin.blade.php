@@ -39,15 +39,15 @@
     @endif
 
     <div class="tiles">
-        <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+        <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>سوالن جي بئنڪ مان پيپر ٺاهيو ۽ پرنٽ ڪريو</span></a>
 <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
-<a class="tile" href="{{ route('results.mine', [], false) }}"><b>منهنجا نتيجا</b><span>مضمون وار نتيجي جو print</span></a>
-<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
+<a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
+<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
 <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
-        <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>Class-wise, 7 periods, Somwar-Jumma</span></a>
+        <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>ڪلاس وار، 7 پيريڊ، سومر کان جمعو</span></a>
         <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>استاد، ڪلاس ۽ مضمون</span></a>
-        <a class="tile" href="{{ route('admin.students.index', [], false) }}"><b>Students</b><span>Register, edit, add</span></a>
+        <a class="tile" href="{{ route('admin.students.index', [], false) }}"><b>Students</b><span>شاگردن جو رجسٽر، ايڊٽ، نئون داخلو</span></a>
         <a class="tile" href="{{ route('admin.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
         <a class="tile" href="{{ route('admin.class-attendance', [], false) }}"><b>Students Attendance</b><span>هفتيوار / مهينيوار رڪارڊ ۽ اسٽيٽس</span></a>
         <a class="tile" href="{{ route('admin.gr-register', [], false) }}"><b>General Register (GR)</b><span>GR 1 کان آخر تائين، پراڻا به</span></a>
@@ -55,8 +55,8 @@
         <a class="tile" href="{{ route('admin.results.index', [], false) }}"><b>Results</b><span>مارڪس ۽ پبلش</span></a>
         <a class="tile" href="{{ route('admin.results.history', [], false) }}"><b>Results History</b><span>پراڻن سالن جا نتيجا</span></a>
         <a class="tile" href="{{ route('admin.promotions.history') }}"><b>Promotion History</b><span>ڪلاس پروموشن جو رڪارڊ</span></a>
-        <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>Notices, events</span></a>
-        <a class="tile" href="{{ route('admin.leaving-certificates.index', [], false) }}"><b>Leaving Certificates</b><span>School leaving certificate</span></a>
+        <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>نوٽيس ۽ ايونٽس</span></a>
+        <a class="tile" href="{{ route('admin.leaving-certificates.index', [], false) }}"><b>Leaving Certificates</b><span>اسڪول ڇڏڻ جو سرٽيفڪيٽ</span></a>
         <a class="tile" href="{{ route('admin.id-cards.index', [], false) }}"><b>ID Cards</b><span>شاگردن جا ID ڪارڊ</span></a>
         <a class="tile" href="{{ route('admin.admit-cards.index', [], false) }}"><b>Admit Cards</b><span>امتحان جا سلپ</span></a>
         <a class="tile" href="{{ route('admin.staff-id-cards.index', [], false) }}"><b>Staff ID Cards</b><span>استادن جا ID ڪارڊ</span></a>
@@ -64,7 +64,7 @@
         <a class="tile" href="{{ route('admin.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتابن جو اسٽاڪ</span></a>
         <a class="tile" href="{{ route('admin.student-leave.index', [], false) }}"><b>Student Leave Applications</b><span>والدين جون درخواستون</span></a>
         <a class="tile" href="{{ route('admin.leave.index', [], false) }}"><b>Teacher Leave Requests</b><span>موڪل جون درخواستون</span></a>
-        <a class="tile" href="{{ route('admin.media.index', [], false) }}"><b>Gallery, Textbooks &amp; Feedback</b><span>Photos, kitabein, rai</span></a>
+        <a class="tile" href="{{ route('admin.media.index', [], false) }}"><b>Gallery, Textbooks &amp; Feedback</b><span>تصويرون، درسي ڪتاب ۽ راءِ</span></a>
         <a class="tile" href="{{ route('admin.contact.index', [], false) }}"><b>Contact Messages</b><span>والدين جا پيغام</span></a>
         <a class="tile" href="{{ route('admin.security.index', [], false) }}"><b>Security Logs</b><span>لاگ اِن ۽ حاضري لاگ</span></a>
     </div>

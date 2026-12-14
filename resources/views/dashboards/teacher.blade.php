@@ -31,30 +31,30 @@
     <p class="sd sd-note">پنهنجي ڪلاس جي حاضري، Homework ۽ موڪل جون درخواستون هتان سنڀاليو.</p>
 
     <div class="pane">
-        <div class="pane-h"><span class="ico">⏱️</span><div><b>Time Clock</b><small>Daily attendance &middot; face verified</small></div></div>
+        <div class="pane-h"><span class="ico">⏱️</span><div><b>Time Clock</b><small>روزانو حاضري &middot; چهري جي تصديق</small></div></div>
         <div class="pane-b">
             <div class="tiles">
-                <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>Question bank & print paper</span></a>
+                <a class="tile" href="{{ route('papers.index', [], false) }}"><b>Auto Paper</b><span>سوالن جي بئنڪ مان پيپر ٺاهيو ۽ پرنٽ ڪريو</span></a>
 <a class="tile" href="{{ route('results.index', [], false) }}"><b>Marks Entry</b><span>پنهنجي مضمون جا مارڪس لکو</span></a>
-<a class="tile" href="{{ route('results.mine', [], false) }}"><b>منهنجا نتيجا</b><span>مضمون وار نتيجي جو print</span></a>
-<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>Result sheet & print</span></a>
-<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>Check In / Check Out (چهري سان)</span></a>
-                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>چهرو رجسٽر ڪريو</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
-                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>منهنجو ٽائيم ٽيبل</b><span>هفتي جا پيريڊ</span></a>
+<a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
+<a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
+<a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>چهري سان Check In / Check Out</span></a>
+                <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Face Registration</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
+                <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>My Timetable</b><span>هفتي جا پيريڊ</span></a>
                 <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
-                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>شاگردن جي حاضري</span></a>
+                <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>QR ڪوڊ سان شاگردن جي حاضري</span></a>
             </div>
         </div>
     </div>
     <div class="pane">
-        <div class="pane-h"><span class="ico">📋</span><div><b>Class Work</b><small>Absentees &middot; homework &middot; leave</small></div></div>
+        <div class="pane-h"><span class="ico">📋</span><div><b>Class Work</b><small>غير حاضر &middot; هوم ورڪ &middot; موڪل</small></div></div>
         <div class="pane-b">
             <div class="tiles">
                 <a class="tile" href="{{ route('teacher.bookbank.index', [], false) }}"><b>Book Bank</b><span>ڪتاب جاري، واپسي، رجسٽر</span></a>
-                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>شاگردن جو رڪارڊ</b><span>هفتيوار / مهينيوار، اسٽيٽس، سرچ</span></a>
+                <a class="tile" href="{{ route('teacher.class-attendance', [], false) }}"><b>Students Record</b><span>هفتيوار / مهينيوار، اسٽيٽس، سرچ</span></a>
                 <a class="tile" href="{{ route('teacher.absentees', [], false) }}"><b>Absentees</b><span>غير حاضر شاگرد (WhatsApp)</span></a>
-                <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>Daily diary / homework</span></a>
-                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>موڪل جي درخواست</b><span>پنهنجي موڪل لاءِ درخواست</span></a>
+                <a class="tile" href="{{ route('teacher.homework.index', [], false) }}"><b>Homework</b><span>روزاني ڊائري / هوم ورڪ</span></a>
+                <a class="tile" href="{{ route('teacher.leave.index', [], false) }}"><b>Leave Request</b><span>پنهنجي موڪل لاءِ درخواست</span></a>
             </div>
         </div>
     </div>
