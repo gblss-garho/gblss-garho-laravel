@@ -1,0 +1,268 @@
+diff --git a/app/Http/Controllers/AdminCertificateController.php b/app/Http/Controllers/AdminCertificateController.php
+new file mode 100644
+index 0000000..87d07bb
+--- /dev/null
++++ b/app/Http/Controllers/AdminCertificateController.php
+@@ -0,0 +1,77 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Teacher;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/** Appreciation certificates for staff: fill a short form, print an A4 landscape certificate, keep a history. */
++class AdminCertificateController extends Controller
++{
++    /** The table is created on first use, so no migration has to be run on the server. */
++    private function ensureTable(): void
++    {
++        if (! Schema::hasTable('appreciation_certificates')) {
++            Schema::create('appreciation_certificates', function ($t) {
++                $t->id();
++                $t->string('serial', 30)->index();
++                $t->string('teacher_id', 32)->nullable();
++                $t->string('recipient_name', 120);
++                $t->string('designation', 120)->nullable();
++                $t->string('title', 80)->default('Certificate of Appreciation');
++                $t->text('reason');
++                $t->date('issued_on');
++                $t->timestamps();
++            });
++        }
++    }
++
++    public function index()
++    {
++        $this->ensureTable();
++
++        return view('admin.certificates.index', [
++            'teachers' => Teacher::orderBy('name')->get(['id', 'name', 'designation']),
++            'items' => DB::table('appreciation_certificates')->orderByDesc('id')->limit(100)->get(),
++        ]);
++    }
++
++    public function store(Request $r)
++    {
++        $this->ensureTable();
++        $d = $r->validate([
++            'teacher_id' => 'nullable|string|max:32',
++            'recipient_name' => 'required|string|max:120',
++            'designation' => 'nullable|string|max:120',
++            'title' => 'required|string|max:80',
++            'reason' => 'required|string|max:600',
++            'issued_on' => 'required|date',
++        ]);
++        $year = date('Y', strtotime($d['issued_on']));
++        $n = DB::table('appreciation_certificates')->whereYear('issued_on', $year)->count() + 1;
++        $id = DB::table('appreciation_certificates')->insertGetId($d + [
++            'serial' => sprintf('AC-%s-%03d', $year, $n), 'created_at' => now(), 'updated_at' => now(),
++        ]);
++
++        return redirect(route('admin.certificates.show', $id, false));
++    }
++
++    public function show(int $id)
++    {
++        $this->ensureTable();
++        $c = DB::table('appreciation_certificates')->where('id', $id)->first();
++        abort_unless($c, 404);
++
++        return view('admin.certificates.print', ['c' => $c, 'info' => DB::table('school_info')->first()]);
++    }
++
++    public function destroy(int $id)
++    {
++        $this->ensureTable();
++        DB::table('appreciation_certificates')->where('id', $id)->delete();
++
++        return redirect(route('admin.certificates.index', [], false))->with('success', 'Certificate delete ho gaya.');
++    }
++}
+diff --git a/resources/views/admin/certificates/index.blade.php b/resources/views/admin/certificates/index.blade.php
+new file mode 100644
+index 0000000..8ac45ee
+--- /dev/null
++++ b/resources/views/admin/certificates/index.blade.php
+@@ -0,0 +1,63 @@
++@extends('layouts.portal')
++
++@section('title', 'Appreciation Certificates')
++
++@section('content')
++    <div class="page-title"><h1>Appreciation Certificates</h1></div>
++    <p class="sd sd-note">استادن ۽ اسٽاف جي خدمتن جي اعتراف ۾ سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو.</p>
++    @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++
++    <form class="card" method="POST" action="{{ route('admin.certificates.store', [], false) }}">
++        @csrf
++        <label>Staff member
++            <select name="teacher_id" id="cTeacher">
++                <option value="">— Other (type name below) —</option>
++                @foreach ($teachers as $t)
++                    <option value="{{ $t->id }}" data-name="{{ $t->name }}" data-des="{{ $t->designation }}">{{ $t->name }}{{ $t->designation ? ' — '.$t->designation : '' }}</option>
++                @endforeach
++            </select>
++        </label>
++        <label>Name <input type="text" name="recipient_name" id="cName" value="{{ old('recipient_name') }}" required maxlength="120"></label>
++        <label>Designation <input type="text" name="designation" id="cDes" value="{{ old('designation') }}" maxlength="120" placeholder="e.g. Primary School Teacher"></label>
++        <label>Title <input type="text" name="title" value="{{ old('title', 'Certificate of Appreciation') }}" required maxlength="80"></label>
++        <label>Quick reason
++            <select id="cPreset">
++                <option value="">— choose —</option>
++                <option>for outstanding performance and dedication to teaching during the academic year.</option>
++                <option>for excellent attendance and punctuality throughout the year.</option>
++                <option>for exceptional results achieved by the students of the assigned class.</option>
++                <option>for valuable contribution in school events and activities.</option>
++                <option>for dedicated service and good conduct during his tenure at this school.</option>
++            </select>
++        </label>
++        <label>Reason (printed on certificate) <textarea name="reason" id="cReason" rows="3" required maxlength="600">{{ old('reason') }}</textarea></label>
++        <label>Date <input type="date" name="issued_on" value="{{ old('issued_on', now()->toDateString()) }}" required></label>
++        <button type="submit">Create &amp; Print</button>
++    </form>
++
++    <h2>Issued certificates</h2>
++    @if ($items->isEmpty())
++        <p>ڪو به سرٽيفڪيٽ اڃا ناهي ٺاهيو ويو.</p>
++    @else
++        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
++            <tr style="text-align:left;border-bottom:2px solid #ddd"><th>No.</th><th>Name</th><th>Title</th><th>Date</th><th></th></tr>
++            @foreach ($items as $c)
++                <tr style="border-bottom:1px solid #eee">
++                    <td>{{ $c->serial }}</td><td>{{ $c->recipient_name }}</td><td>{{ $c->title }}</td><td>{{ \Illuminate\Support\Carbon::parse($c->issued_on)->format('d M Y') }}</td>
++                    <td style="white-space:nowrap">
++                        <a href="{{ route('admin.certificates.show', $c->id, false) }}" target="_blank">Print</a>
++                        <form method="POST" action="{{ route('admin.certificates.destroy', $c->id, false) }}" style="display:inline" onsubmit="return confirm('Delete this certificate?')">@csrf @method('DELETE') <button type="submit" style="padding:2px 10px">Delete</button></form>
++                    </td>
++                </tr>
++            @endforeach
++        </table></div>
++    @endif
++    <script>
++    (function () {
++        var t = document.getElementById('cTeacher'), n = document.getElementById('cName'), d = document.getElementById('cDes');
++        t.addEventListener('change', function () { var o = t.options[t.selectedIndex]; if (o.dataset.name) { n.value = o.dataset.name; d.value = o.dataset.des || ''; } });
++        document.getElementById('cPreset').addEventListener('change', function () { if (this.value) { document.getElementById('cReason').value = this.value; } });
++    })();
++    </script>
++@endsection
+diff --git a/resources/views/admin/certificates/print.blade.php b/resources/views/admin/certificates/print.blade.php
+new file mode 100644
+index 0000000..cbed8c9
+--- /dev/null
++++ b/resources/views/admin/certificates/print.blade.php
+@@ -0,0 +1,54 @@
++@php
++    $name = $info->name ?? 'Government Boys Lower Secondary School Garho';
++    $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
++    $principal = $info->principal_name ?? '';
++@endphp
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>{{ $c->title }} - {{ $c->recipient_name }}</title>
++<style>
++    @page { size: A4 landscape; margin: 0; }
++    * { box-sizing: border-box; }
++    body { margin: 0; background: #e9e6da; font-family: Georgia, 'Times New Roman', serif; color: #1f2a24; }
++    .bar { text-align: center; padding: 10px; font-family: system-ui, sans-serif; }
++    .bar button, .bar a { font: inherit; padding: 8px 18px; border-radius: 8px; border: 0; background: #0F5132; color: #fff; text-decoration: none; cursor: pointer; margin: 0 4px; }
++    .sheet { width: 297mm; height: 210mm; margin: 0 auto; background: #fffdf6; padding: 9mm; position: relative; }
++    .b1 { border: 3mm double #0F5132; height: 100%; padding: 3mm; }
++    .b2 { border: 0.6mm solid #DBB43C; height: 100%; text-align: center; padding: 8mm 16mm; display: flex; flex-direction: column; }
++    .logo { width: 24mm; height: 24mm; object-fit: contain; margin: 0 auto; }
++    .school { font-size: 22pt; font-weight: 700; color: #0F5132; margin: 2mm 0 0; letter-spacing: .5px; }
++    .gov { font-size: 11pt; color: #6b6b6b; }
++    .title { font-size: 34pt; color: #9a7b14; margin: 6mm 0 2mm; font-variant: small-caps; letter-spacing: 1.5px; }
++    .line { width: 60mm; height: 0.6mm; background: #DBB43C; margin: 0 auto 6mm; }
++    .pre { font-size: 13pt; font-style: italic; }
++    .who { font-size: 30pt; font-weight: 700; color: #0F5132; margin: 4mm 0 1mm; border-bottom: 0.4mm solid #bbb; display: inline-block; padding: 0 12mm 1mm; align-self: center; }
++    .des { font-size: 13pt; color: #555; }
++    .why { font-size: 15pt; line-height: 1.6; margin: 6mm 12mm 0; }
++    .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-start; font-size: 11pt; }
++    .sig { width: 62mm; border-top: 0.3mm solid #333; padding-top: 1.5mm; }
++    .meta { font-size: 10pt; color: #666; }
++    @media print { body { background: none; } .bar { display: none; } .sheet { margin: 0; } }
++</style>
++</head>
++<body>
++<div class="bar"><button onclick="window.print()">Print</button> <a href="{{ route('admin.certificates.index', [], false) }}">Back</a></div>
++<div class="sheet"><div class="b1"><div class="b2">
++    <img class="logo" src="{{ $logo }}" alt="">
++    <div class="school">{{ $name }}</div>
++    <div class="gov">Education &amp; Literacy Department, Government of Sindh</div>
++    <div class="title">{{ $c->title }}</div>
++    <div class="line"></div>
++    <div class="pre">This certificate is proudly presented to</div>
++    <div class="who">{{ $c->recipient_name }}</div>
++    @if ($c->designation)<div class="des">{{ $c->designation }}</div>@endif
++    <div class="why">{{ $c->reason }}</div>
++    <div class="foot">
++        <div class="sig">Date: {{ \Illuminate\Support\Carbon::parse($c->issued_on)->format('d F Y') }}<div class="meta">No. {{ $c->serial }}</div></div>
++        <div class="sig">{{ $principal ?: 'Head Master' }}<div class="meta">{{ $principal ? 'Head Master' : '' }}</div></div>
++    </div>
++</div></div></div>
++</body>
++</html>
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 99f87cc..4252c20 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -46,6 +46,7 @@
+ <a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
+ <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
++        <a class="tile" href="{{ route('admin.certificates.index', [], false) }}"><b>Appreciation Certificate</b><span>استادن لاءِ تعريفي سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو</span></a>
+         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+         <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>ڪلاس وار، 7 پيريڊ، سومر کان جمعو</span></a>
+         <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>استاد، ڪلاس ۽ مضمون</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index f4ea834..bcdbcfa 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -330,6 +330,7 @@
+             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*'],
+             ['Awards', route('admin.awards', [], false), 'admin/awards*'],
++            ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+@@ -426,6 +427,7 @@
+             ['Dictionary', route('admin.dictionary.index', [], false), 'admin/dictionary*', '📖'],
+             ['Syllabus', route('admin.syllabus.index', [], false), 'admin/syllabus*', '📚'],
+             ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
++            ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*', '🎖️'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+@@ -515,7 +517,7 @@
+             $groupMaps = [
+                 'admin' => [
+                     'Students' => ['Students', 'GR Register', 'Promotions', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
+-                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave'],
++                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation'],
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
+diff --git a/routes/web.php b/routes/web.php
+index 04576a8..57644e4 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -39,6 +39,10 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::post('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'save'])->name('admin.timetable.save');
+     Route::get('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'index'])->name('admin.gender');
+     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
++    Route::get('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'index'])->name('admin.certificates.index');
++    Route::post('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'store'])->name('admin.certificates.store');
++    Route::get('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'show'])->whereNumber('id')->name('admin.certificates.show');
++    Route::delete('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'destroy'])->whereNumber('id')->name('admin.certificates.destroy');
+     Route::get('/admin/awards', [\App\Http\Controllers\AdminAwardsController::class, 'index'])->name('admin.awards');
+     Route::post('/admin/awards/pick', [\App\Http\Controllers\AdminAwardsController::class, 'pick'])->name('admin.awards.pick');
+     Route::post('/admin/awards/hide', [\App\Http\Controllers\AdminAwardsController::class, 'hide'])->name('admin.awards.hide');
