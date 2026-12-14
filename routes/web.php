@@ -28,7 +28,7 @@ Route::get('/password/change', [\App\Http\Controllers\Auth\PasswordController::c
 Route::post('/password/change', [\App\Http\Controllers\Auth\PasswordController::class, 'change'])->middleware('throttle:10,10')->name('password.change.save');
 
 Route::middleware(['auth', 'role:admin'])->group(function () {
-    Route::get('/admin/dashboard', fn (\App\Services\AttendanceOverview $o) => view('dashboards.admin', ['att' => $o->today(now())]))->name('admin.dashboard');
+    Route::get('/admin/dashboard', fn (\App\Services\AttendanceOverview $o, \App\Services\AdminAlerts $al) => view('dashboards.admin', ['att' => $o->today(now()), 'alerts' => $al->build(now())]))->name('admin.dashboard');
     Route::get('/admin/attendance-overview', [\App\Http\Controllers\AttendanceOverviewController::class, 'index'])->name('admin.attendance-overview');
     Route::get('/admin/staff-attendance', [\App\Http\Controllers\StaffAttendanceLogController::class, 'index'])->name('admin.staff-attendance');
     Route::get('/admin/staff-attendance/photo/{id}/{kind}', [\App\Http\Controllers\StaffAttendanceLogController::class, 'photo'])->whereNumber('id')->whereIn('kind', ['in', 'out'])->name('admin.staff-attendance.photo');

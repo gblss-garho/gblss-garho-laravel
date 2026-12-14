@@ -7,6 +7,8 @@
     <p class="sd sd-note">اسڪول جو رڪارڊ، نتيجا، ڪارڊ ۽ سيٽنگون هتان سنڀاليو.</p>
     <p class="who">Logged in as: {{ auth()->user()->name }} ({{ auth()->user()->email }})</p>
 
+    @include('partials.admin-alerts')
+
     @if (! empty($att))
         <link rel="stylesheet" href="{{ asset('css/attendance-overview.css') }}">
         <section class="att-card">
