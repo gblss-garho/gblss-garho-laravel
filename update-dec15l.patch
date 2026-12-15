@@ -1,0 +1,360 @@
+diff --git a/app/Http/Controllers/AdminStaffReportController.php b/app/Http/Controllers/AdminStaffReportController.php
+new file mode 100644
+index 0000000..ab08f22
+--- /dev/null
++++ b/app/Http/Controllers/AdminStaffReportController.php
+@@ -0,0 +1,86 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Services\AttendanceOverview;
++use Carbon\Carbon;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++
++/** Monthly performance report of every staff member: attendance, punctuality, leave, with short bilingual remarks. */
++class AdminStaffReportController extends Controller
++{
++    /** Fewer counted days than this is too little to judge a person by. */
++    private const MIN_DAYS = 5;
++
++    private function data(Request $request, AttendanceOverview $ov): array
++    {
++        $now = Carbon::now();
++        $month = (string) $request->query('month', '');
++        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) ? $month : $now->format('Y-m');
++        $from = Carbon::parse($month.'-01')->startOfMonth();
++        $to = $from->copy()->endOfMonth();
++        $staff = $ov->staff($from, $to, $now, 'month');
++
++        $items = [];
++        foreach ($staff['rows'] as $r) {
++            $counted = $r['present'] + $r['leave'] + $r['absent'];
++            $items[] = $r + ['counted' => $counted, 'enough' => $counted >= self::MIN_DAYS, 'remarks' => $this->remarks($r, $counted)];
++        }
++
++        return [
++            'month' => $month, 'label' => $from->format('F Y'), 'days' => $staff['days'], 'items' => $items,
++            'school' => DB::table('school_info')->first(),
++            'base' => route('admin.staff-report', [], false),
++        ];
++    }
++
++    /** @return array<int, array{0:string,1:string,2:string}> tone, English, Sindhi */
++    private function remarks(array $r, int $counted): array
++    {
++        if ($counted < self::MIN_DAYS) {
++            return [['mid', "Attendance for this month is not complete yet (only {$counted} day(s) counted).", "هن مهيني جي حاضري اڃا مڪمل ناهي (رڳو {$counted} ڏينهن ڳڻيا ويا آهن)."]];
++        }
++        $out = [];
++        $pct = $r['pct'] ?? 0;
++        if ($pct >= 95) {
++            $out[] = ['good', 'Excellent attendance.', 'حاضري شاندار آهي.'];
++        } elseif ($pct >= 85) {
++            $out[] = ['good', 'Good attendance.', 'حاضري سٺي آهي.'];
++        } elseif ($pct >= 70) {
++            $out[] = ['mid', 'Attendance is average and should improve.', 'حاضري اوسط آهي، بهتر ٿيڻ گهرجي.'];
++        } else {
++            $out[] = ['bad', 'Attendance is poor; an explanation is required.', 'حاضري ڪمزور آهي؛ وضاحت گهربل آهي.'];
++        }
++        if ($r['late'] === 0) {
++            $out[] = ['good', 'Always on time.', 'هميشه وقت تي پهتو.'];
++        } elseif ($r['late'] >= 3) {
++            $out[] = ['mid', "Late arrivals: {$r['late']} time(s), {$r['late_minutes']} minutes in total.", "دير سان پهچڻ: {$r['late']} ڀيرا، ڪل {$r['late_minutes']} منٽ."];
++        }
++        if ($r['leave'] > 0) {
++            $out[] = ['mid', "Approved leave: {$r['leave']} day(s).", "منظور ٿيل موڪل: {$r['leave']} ڏينهن."];
++        }
++        if ($r['absent'] > 0) {
++            $out[] = ['bad', "Absent without leave: {$r['absent']} day(s).", "بغير موڪل غير حاضر: {$r['absent']} ڏينهن."];
++        }
++
++        return $out;
++    }
++
++    public function index(Request $request, AttendanceOverview $ov)
++    {
++        return view('admin.staff-report.index', $this->data($request, $ov));
++    }
++
++    public function print(Request $request, AttendanceOverview $ov)
++    {
++        $d = $this->data($request, $ov);
++        $only = (string) $request->query('teacher', '');
++        if ($only !== '') {
++            $d['items'] = array_values(array_filter($d['items'], fn ($i) => (string) $i['teacher']->id === $only));
++        }
++        abort_if(empty($d['items']), 404);
++
++        return view('admin.staff-report.print', $d);
++    }
++}
+diff --git a/resources/views/admin/staff-report/index.blade.php b/resources/views/admin/staff-report/index.blade.php
+new file mode 100644
+index 0000000..ac896fa
+--- /dev/null
++++ b/resources/views/admin/staff-report/index.blade.php
+@@ -0,0 +1,31 @@
++@extends('layouts.portal')
++
++@section('title', 'Staff Performance Report')
++
++@section('content')
++    <style>
++        .pr { width:100%; border-collapse:collapse; font-size:14px; background:#fff; margin:8px 0; }
++        .pr th, .pr td { border:1px solid #d9d9d9; padding:6px 8px; text-align:left; } .pr th { background:#0F5132; color:#fff; }
++        .lv-good { color:#1b7a4d; font-weight:700; } .lv-mid { color:#b7791f; font-weight:700; } .lv-bad { color:#c0392b; font-weight:700; } .lv-none { color:#888; }
++    </style>
++    <div class="page-title"><h1>Staff Performance Report</h1></div>
++    <p class="sd sd-note">اسٽاف جي ماھوار ڪارڪردگي: حاضري، وقت جي پابندي ۽ موڪلون، هر استاد جو الڳ صفحو.</p>
++    <form method="GET" action="{{ $base }}" class="card" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
++        <label>Month <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
++        <a class="btn" target="_blank" href="{{ $base }}/print?month={{ $month }}">Print all staff</a>
++    </form>
++    <h2>{{ $label }}</h2>
++    <div style="overflow-x:auto"><table class="pr">
++        <tr><th>#</th><th>Name</th><th>Designation</th><th>Present</th><th>Late</th><th>Leave</th><th>Absent</th><th>Att. %</th><th></th></tr>
++        @foreach ($items as $i => $r)
++            @php $t = $r['teacher']; $tone = ! $r['enough'] ? 'none' : (($r['pct'] ?? 0) >= 85 ? 'good' : (($r['pct'] ?? 0) >= 70 ? 'mid' : 'bad')); @endphp
++            <tr>
++                <td>{{ $i + 1 }}</td><td>{{ $t->name }}</td><td>{{ $t->designation }}</td>
++                <td>{{ $r['present'] }}</td><td>{{ $r['late'] }}</td><td>{{ $r['leave'] }}</td><td>{{ $r['absent'] }}</td>
++                <td class="lv-{{ $tone }}">{{ $r['pct'] === null ? '—' : $r['pct'].'%' }}</td>
++                <td><a target="_blank" href="{{ $base }}/print?month={{ $month }}&teacher={{ $t->id }}">Print</a></td>
++            </tr>
++        @endforeach
++    </table></div>
++    <p style="font-size:12.5px;color:#666">Att. % = Present (including late) ÷ (Present + Absent). Approved leave is not counted as absent. Grey = fewer than 5 days counted so far.</p>
++@endsection
+diff --git a/resources/views/admin/staff-report/print.blade.php b/resources/views/admin/staff-report/print.blade.php
+new file mode 100644
+index 0000000..94a9755
+--- /dev/null
++++ b/resources/views/admin/staff-report/print.blade.php
+@@ -0,0 +1,162 @@
++@php
++    $sch = $school->name ?? 'Government Boys Lower Secondary School Garho';
++    $schSd = $school->sindhi_name ?? '';
++    $principal = $school->principal_name ?? '';
++    $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
++    $col = fn ($v) => $v === null ? '#bbb' : ($v >= 85 ? '#1b7a4d' : ($v >= 70 ? '#d99a1b' : '#c0392b'));
++@endphp
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Staff Report {{ $label }}</title>
++<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
++<style>
++    @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); }
++    @page { size: A4 portrait; margin: 8mm; }
++    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
++    :root { --g: #0F5132; --g2: #1b7a4d; --gold: #DBB43C; --ink: #1f2a24; }
++    body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); font-size: 12.5px; margin: 0; padding: 8px; background: #eef1ee; }
++    .sd { font-family: 'CustomSindhi', 'Noto Naskh Arabic', serif; direction: rtl; unicode-bidi: embed; line-height: 1.7; }
++    .pg { width: 194mm; min-height: 280mm; margin: 0 auto 10px; background: #fff; border-radius: 14px; overflow: hidden; position: relative; page-break-after: always; box-shadow: 0 2px 12px rgba(0,0,0,.15); padding-bottom: 26mm; }
++    .pg:last-of-type { page-break-after: auto; }
++    .head { background: linear-gradient(135deg, #0a3a24, #1b7a4d); color: #fff; padding: 12px 16px 10px; text-align: center; border-bottom: 4px solid var(--gold); position: relative; }
++    .head img { position: absolute; left: 14px; top: 12px; width: 54px; height: 54px; background: #fff; border-radius: 50%; padding: 3px; object-fit: contain; }
++    .head h1 { font-family: 'Baloo 2', 'Inter', sans-serif; font-size: 19px; margin: 0; letter-spacing: .3px; }
++    .head .sd-n { font-size: 15px; color: #f4e4a6; }
++    .pill { display: inline-block; margin-top: 6px; background: var(--gold); color: #3a2c00; border-radius: 999px; padding: 3px 16px; font-weight: 700; font-size: 13px; }
++    .pill .sd { font-size: 14px; margin-left: 8px; }
++    .stu { display: flex; align-items: center; gap: 14px; margin: 14px 16px 6px; padding: 12px; background: linear-gradient(135deg, #f4f8f4, #fffbea); border: 1px solid #d8e4d8; border-radius: 14px; }
++    .ph { width: 74px; height: 74px; border-radius: 50%; background: var(--g2); color: #fff; font: 800 30px 'Baloo 2', sans-serif; display: grid; place-items: center; overflow: hidden; border: 3px solid var(--gold); flex: none; }
++    .ph img { width: 100%; height: 100%; object-fit: cover; }
++    .stu .nm { font: 800 21px 'Baloo 2', sans-serif; color: var(--g); line-height: 1.15; }
++    .kv { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 4px; } .kv span { font-size: 12px; } .kv small { color: #6a6a6a; } .kv .sd { font-size: 11.5px; color: #6a6a6a; margin: 0 4px; }
++    .sec { margin: 12px 16px 0; }
++    .st { display: flex; justify-content: space-between; align-items: center; background: var(--g); color: #fff; border-radius: 10px 10px 0 0; padding: 5px 12px; font-weight: 700; font-size: 13px; }
++    .st .sd { font-size: 14px; color: #f4e4a6; }
++    .body { border: 1px solid #d8e4d8; border-top: 0; border-radius: 0 0 10px 10px; padding: 10px 12px; }
++    .att { display: flex; gap: 14px; align-items: center; }
++    .ring { --p: 0; --c: #1b7a4d; width: 92px; height: 92px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), #e6e6e6 0); display: grid; place-items: center; flex: none; }
++    .ring i { width: 68px; height: 68px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 800 19px 'Baloo 2', sans-serif; font-style: normal; color: var(--c); }
++    .face { font-size: 38px; line-height: 1; flex: none; text-align: center; }
++    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
++    .tile { text-align: center; border-radius: 10px; padding: 5px 2px; background: #f6f8f6; border: 1px solid #e0e8e0; }
++    .tile b { display: block; font: 800 20px 'Baloo 2', sans-serif; line-height: 1.1; } .tile span { display: block; font-size: 10.5px; color: #555; } .tile .sd { font-size: 11.5px; }
++    .t-p b { color: #1b7a4d; } .t-a b { color: #c0392b; } .t-l b { color: #2f6fd0; }
++    .trend { margin-top: 6px; font-size: 11.5px; color: #444; } .up { color: #1b7a4d; font-weight: 700; } .down { color: #c0392b; font-weight: 700; }
++    .subj { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
++    .subj .n { width: 92px; font-weight: 600; flex: none; }
++    .subj .tr { flex: 1; height: 15px; background: #e9ece9; border-radius: 99px; overflow: hidden; }
++    .subj .tr i { display: block; height: 100%; border-radius: 99px; }
++    .subj .v { width: 42px; text-align: right; font-weight: 800; flex: none; }
++    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
++    .sum div { text-align: center; border-radius: 12px; padding: 7px 4px; background: #f6f8f6; border: 1px solid #e0e8e0; }
++    .sum b { display: block; font: 800 20px 'Baloo 2', sans-serif; line-height: 1.15; } .sum span { font-size: 10.5px; color: #555; display: block; } .sum .sd { font-size: 11.5px; }
++    .ok { background: #e4f4ea !important; border-color: #8fcfa7 !important; } .ok b { color: #1b7a4d; } .no { background: #fde8e6 !important; border-color: #eba39c !important; } .no b { color: #c0392b; }
++    .rm { list-style: none; margin: 0; padding: 0; }
++    .rm li { display: flex; gap: 10px; align-items: center; margin: 5px 0; padding: 6px 10px; border-radius: 10px; border-left: 5px solid; }
++    .rm .good { background: #e8f5ee; border-color: #1b7a4d; } .rm .mid { background: #fff6dc; border-color: #e0a52b; } .rm .bad { background: #fde8e6; border-color: #c0392b; }
++    .rm .e { flex: 1; font-size: 12px; } .rm .s { flex: 1; font-size: 14px; text-align: right; }
++    .lines div { border-bottom: 1px solid #9a9a9a; height: 24px; }
++    .sign { position: absolute; left: 16px; right: 16px; bottom: 10px; display: flex; justify-content: space-between; }
++    .sign div { width: 30%; border-top: 1px solid #333; text-align: center; padding-top: 2px; font-size: 11px; } .sign .sd { font-size: 12.5px; display: block; }
++    .bar { text-align: center; margin: 4px 0 10px; } .bar button { padding: 8px 22px; border-radius: 8px; border: 0; background: var(--g); color: #fff; font-size: 14px; }
++
++    .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
++    .dd { text-align: center; border-radius: 7px; padding: 2px 0; font-size: 10px; border: 1px solid #dde4dd; background: #f6f8f6; }
++    .dd b { display: block; font-size: 13px; line-height: 1.2; } .dd i { font-style: normal; font-size: 9px; color: #777; }
++    .dd.P { background: #e4f4ea; border-color: #8fcfa7; } .dd.P b { color: #1b7a4d; }
++    .dd.T { background: #fff3cf; border-color: #e0c060; } .dd.T b { color: #a87400; }
++    .dd.V { background: #e6efff; border-color: #a9c4f0; } .dd.V b { color: #2f6fd0; }
++    .dd.A { background: #fde8e6; border-color: #eba39c; } .dd.A b { color: #c0392b; }
++    .leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 11px; color: #444; } .leg .sd { font-size: 12px; margin-left: 3px; }
++    .stars { font-size: 22px; letter-spacing: 3px; color: #DBB43C; } .stars .off { color: #d9d9d9; }
++    .rate { text-align: center; flex: none; } .rate b { display: block; font: 800 15px 'Baloo 2', sans-serif; color: var(--g); }
++    @media print { body { background: #fff; padding: 0; } .bar { display: none; } .pg { margin: 0; border-radius: 0; box-shadow: none; width: auto; min-height: 281mm; } }
++</style>
++</head>
++<body>
++<div class="bar"><button onclick="window.print()">Print</button></div>
++@foreach ($items as $it)
++    @php
++        $t = $it['teacher']; $pct = $it['pct']; $ok = $it['enough'];
++        $stars = $ok ? (int) round(($pct ?? 0) / 20) : 0;
++        [$rEn, $rSd] = ! $ok ? ['Not enough days yet', 'اڃا ڪافي ڏينهن ناهن'] : ($pct >= 95 ? ['Excellent', 'شاندار'] : ($pct >= 85 ? ['Good', 'سٺو'] : ($pct >= 70 ? ['Average', 'اوسط'] : ['Needs improvement', 'بهتر ٿيڻ گهرجي'])));
++    @endphp
++    <div class="pg">
++        <div class="head">
++            <img src="{{ $logo }}" alt="">
++            <h1>{{ $sch }}</h1>
++            @if ($schSd)<div class="sd sd-n">{{ $schSd }}</div>@endif
++            <div class="pill">Staff Monthly Performance Report &bull; {{ $label }}<span class="sd">اسٽاف ماھوار ڪارڪردگي رپورٽ</span></div>
++        </div>
++
++        <div class="stu">
++            <div class="ph">@if (! empty($t->photo_url))<img src="{{ \Illuminate\Support\Str::startsWith($t->photo_url, ['data:','http','/']) ? $t->photo_url : '/'.$t->photo_url }}" alt="" onerror="this.remove()">@else{{ mb_strtoupper(mb_substr($t->name, 0, 1)) }}@endif</div>
++            <div style="flex:1">
++                <div class="nm">{{ $t->name }}</div>
++                <div class="kv">
++                    <span><small>Designation</small><span class="sd">عهدو</span> <b>{{ $t->designation ?: '—' }}</b></span>
++                    @if ($t->subject)<span><small>Subject</small><span class="sd">مضمون</span> <b>{{ $t->subject }}</b></span>@endif
++                    @if ($t->qualification)<span><small>Qualification</small><span class="sd">تعليم</span> <b>{{ $t->qualification }}</b></span>@endif
++                </div>
++            </div>
++            <div class="rate"><div class="stars">@for ($i = 1; $i <= 5; $i++)<span class="{{ $i <= $stars ? '' : 'off' }}">★</span>@endfor</div><b>{{ $rEn }}</b><span class="sd" style="font-size:12.5px">{{ $rSd }}</span></div>
++        </div>
++
++        <div class="sec">
++            <div class="st"><span>Attendance &amp; punctuality &mdash; {{ $label }}</span><span class="sd">حاضري ۽ وقت جي پابندي</span></div>
++            <div class="body">
++                <div class="att">
++                    <div class="ring" style="--p: {{ $pct ?? 0 }}; --c: {{ $ok ? $col($pct) : '#8a8a8a' }}"><i>{{ $pct === null ? '—' : $pct.'%' }}</i></div>
++                    <div class="tiles" style="grid-template-columns: repeat(5, 1fr)">
++                        <div class="tile t-p"><b>{{ $it['present'] }}</b><span>Present</span><span class="sd">حاضر</span></div>
++                        <div class="tile"><b style="color:#a87400">{{ $it['late'] }}</b><span>Late</span><span class="sd">دير سان</span></div>
++                        <div class="tile t-l"><b>{{ $it['leave'] }}</b><span>Leave</span><span class="sd">موڪل</span></div>
++                        <div class="tile t-a"><b>{{ $it['absent'] }}</b><span>Absent</span><span class="sd">غير حاضر</span></div>
++                        <div class="tile"><b>{{ $it['late_minutes'] }}</b><span>Late minutes</span><span class="sd">دير جا منٽ</span></div>
++                    </div>
++                </div>
++            </div>
++        </div>
++
++        <div class="sec">
++            <div class="st"><span>Day by day</span><span class="sd">ڏينهون ڏينهن</span></div>
++            <div class="body">
++                <div class="days">
++                    @foreach ($days as $k => $day)
++                        @php $code = $it['cells'][$k]['code'] ?? '-'; @endphp
++                        <div class="dd {{ $code }}"><b>{{ $day['date']->format('j') }}</b><i>{{ $code === '-' || $code === 'O' ? '' : $code }}</i></div>
++                    @endforeach
++                </div>
++                <div class="leg">
++                    <span><b style="color:#1b7a4d">P</b> Present<span class="sd">حاضر</span></span>
++                    <span><b style="color:#a87400">T</b> Late<span class="sd">دير سان</span></span>
++                    <span><b style="color:#2f6fd0">V</b> Leave<span class="sd">موڪل</span></span>
++                    <span><b style="color:#c0392b">A</b> Absent<span class="sd">غير حاضر</span></span>
++                </div>
++            </div>
++        </div>
++
++        <div class="sec">
++            <div class="st"><span>Remarks</span><span class="sd">ريمارڪس</span></div>
++            <div class="body">
++                <ul class="rm">
++                    @foreach ($it['remarks'] as [$tone, $en, $sd])
++                        <li class="{{ $tone }}"><span class="e">{{ $en }}</span><span class="s sd">{{ $sd }}</span></li>
++                    @endforeach
++                </ul>
++                <div class="lines"><div></div><div></div></div>
++            </div>
++        </div>
++
++        <div class="sign">
++            <div>Teacher<span class="sd">استاد</span></div>
++            <div>Date<span class="sd">تاريخ</span></div>
++            <div>{{ $principal ?: 'Head Master' }}<span class="sd">هيڊ ماستر</span></div>
++        </div>
++    </div>
++@endforeach
++</body>
++</html>
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 3c6da9e..9a40173 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -46,6 +46,7 @@
+ <a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
+ <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
++        <a class="tile" href="{{ route('admin.staff-report', [], false) }}"><b>Staff Performance Report</b><span>اسٽاف جي ماھوار ڪارڪردگي، هر استاد جو الڳ صفحو</span></a>
+         <a class="tile" href="{{ route('admin.monthly-report', [], false) }}"><b>Monthly Report</b><span>مهيني جي رپورٽ، پرنٽ ۽ Excel</span></a>
+         <a class="tile" href="{{ route('admin.certificates.index', [], false) }}"><b>Appreciation Certificate</b><span>استادن لاءِ تعريفي سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو</span></a>
+         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 1735e9f..5a42c7f 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -333,6 +333,7 @@
+             ['Awards', route('admin.awards', [], false), 'admin/awards*'],
+             ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*'],
+             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*'],
++            ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+@@ -431,6 +432,7 @@
+             ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
+             ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*', '🎖️'],
+             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*', '🗓️'],
++            ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*', '🧑‍🏫'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+@@ -520,7 +522,7 @@
+             $groupMaps = [
+                 'admin' => [
+                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
+-                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report'],
++                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report'],
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
+@@ -590,7 +592,7 @@
+ @php
+     $iconOf = [];
+     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
+-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
++    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
+ @endphp
+ <aside class="sb" id="sb" aria-label="Menu">
+diff --git a/routes/web.php b/routes/web.php
+index f8338b5..0acae72 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -41,6 +41,8 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
+     Route::get('/admin/progress-report', [\App\Http\Controllers\AdminProgressReportController::class, 'index'])->name('admin.progress-report');
+     Route::get('/admin/progress-report/print', [\App\Http\Controllers\AdminProgressReportController::class, 'print'])->name('admin.progress-report.print');
++    Route::get('/admin/staff-report', [\App\Http\Controllers\AdminStaffReportController::class, 'index'])->name('admin.staff-report');
++    Route::get('/admin/staff-report/print', [\App\Http\Controllers\AdminStaffReportController::class, 'print'])->name('admin.staff-report.print');
+     Route::get('/admin/monthly-report', [\App\Http\Controllers\AdminMonthlyReportController::class, 'index'])->name('admin.monthly-report');
+     Route::get('/admin/monthly-report/csv', [\App\Http\Controllers\AdminMonthlyReportController::class, 'csv'])->name('admin.monthly-report.csv');
+     Route::get('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'index'])->name('admin.certificates.index');
