@@ -333,6 +333,7 @@
             ['Awards', route('admin.awards', [], false), 'admin/awards*'],
             ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*'],
             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*'],
+            ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
@@ -431,6 +432,7 @@
             ['Month Awards', route('admin.awards', [], false), 'admin/awards*', '🏅'],
             ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*', '🎖️'],
             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*', '🗓️'],
+            ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*', '🧑‍🏫'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
             ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
@@ -520,7 +522,7 @@
             $groupMaps = [
                 'admin' => [
                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
-                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report'],
+                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report'],
                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
@@ -590,7 +592,7 @@
 @php
     $iconOf = [];
     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
 @endphp
 <aside class="sb" id="sb" aria-label="Menu">
