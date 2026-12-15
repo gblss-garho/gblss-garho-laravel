@@ -3,7 +3,7 @@
     $schSd = $school->sindhi_name ?? '';
     $principal = $school->principal_name ?? '';
     $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
-    $faces = ['regular' => '😊', 'average' => '😐', 'irregular' => '😟', 'none' => '📅'];
+    $faces = ['regular' => '😊', 'average' => '😐', 'irregular' => '😟', 'none' => '⏳'];
     $col = fn ($v) => $v === null ? '#bbb' : ($v >= 85 ? '#1b7a4d' : ($v >= 70 ? '#d99a1b' : '#c0392b'));
     $bar = fn ($v) => $v < 33 ? '#c0392b' : ($v < 50 ? '#e0a52b' : '#1b7a4d');
 @endphp
