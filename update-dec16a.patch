@@ -1,0 +1,450 @@
+diff --git a/app/Http/Controllers/AdminReliefController.php b/app/Http/Controllers/AdminReliefController.php
+new file mode 100644
+index 0000000..9aee3f1
+--- /dev/null
++++ b/app/Http/Controllers/AdminReliefController.php
+@@ -0,0 +1,210 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Teacher;
++use App\Models\TeacherAttendance;
++use App\Models\TimetableEntry;
++use App\Services\SchoolScheduleService;
++use App\Services\TimetableService;
++use Carbon\Carbon;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * Relief roster: when a teacher is away, their timetable periods are covered by free teachers.
++ * Suggestions prefer the same subject, then whoever has done the fewest relief duties this month.
++ */
++class AdminReliefController extends Controller
++{
++    /** The table is created on first use, so no migration has to be run on the server. */
++    private function ensureTable(): void
++    {
++        if (! Schema::hasTable('relief_assignments')) {
++            Schema::create('relief_assignments', function ($t) {
++                $t->id();
++                $t->date('date')->index();
++                $t->unsignedTinyInteger('period');
++                $t->string('class_name', 30);
++                $t->string('subject', 60)->nullable();
++                $t->string('absent_teacher_id', 32);
++                $t->string('relief_teacher_id', 32)->nullable();
++                $t->timestamps();
++                $t->unique(['date', 'period', 'class_name']);
++            });
++        }
++    }
++
++    private function dateFrom(Request $r): Carbon
++    {
++        $v = (string) ($r->input('date') ?: $r->query('date', ''));
++        try {
++            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? Carbon::parse($v)->startOfDay() : Carbon::today();
++        } catch (\Throwable $e) {
++            return Carbon::today();
++        }
++    }
++
++    private function build(Request $request, TimetableService $tt, SchoolScheduleService $sch): array
++    {
++        $this->ensureTable();
++        $now = Carbon::now();
++        $date = $this->dateFrom($request);
++        $ds = $date->toDateString();
++        $day = $date->dayOfWeekIso;
++        $hasTT = isset(TimetableService::DAYS[$day]);
++
++        $teachers = Teacher::orderBy('name')->get(['id', 'name', 'subject', 'designation']);
++        $byId = $teachers->keyBy('id');
++        $entries = $hasTT ? TimetableEntry::where('day', $day)->get() : collect();
++
++        $busy = [];
++        foreach ($entries as $e) {
++            if ($e->teacher_id) {
++                $busy[(int) $e->period][$e->teacher_id] = true;
++            }
++        }
++
++        // Who is away: approved leave, or no check-in once the morning is over.
++        $leaveIds = DB::table('leave_requests')->where('status', 'approved')->whereDate('date', $ds)->pluck('teacher_id')->filter()->all();
++        $checked = TeacherAttendance::whereDate('date', $ds)->whereNotNull('check_in_at')->pluck('teacher_id')->all();
++        $morningOver = $date->lt($now->copy()->startOfDay()) || ($date->isSameDay($now) && $now->hour >= 10);
++        $reason = [];
++        foreach ($teachers as $t) {
++            if (in_array($t->id, $leaveIds, true)) {
++                $reason[$t->id] = 'leave';
++            } elseif ($morningOver && $sch->isSchoolDay($date) && ! in_array($t->id, $checked, true)) {
++                $reason[$t->id] = 'nocheck';
++            }
++        }
++
++        $saved = DB::table('relief_assignments')->where('date', $ds)->get()->keyBy(fn ($r) => $r->period.'|'.$r->class_name);
++        if ($request->query('go')) {
++            $absent = array_values(array_intersect((array) $request->query('absent', []), $teachers->pluck('id')->all()));
++        } elseif ($saved->isNotEmpty()) {
++            $absent = $saved->pluck('absent_teacher_id')->unique()->values()->all();
++        } else {
++            $absent = array_keys($reason);
++        }
++
++        // Relief duties already done this month (not counting this date), for fair sharing.
++        $load = DB::table('relief_assignments')->whereBetween('date', [$date->copy()->startOfMonth()->toDateString(), $date->copy()->endOfMonth()->toDateString()])
++            ->where('date', '!=', $ds)->whereNotNull('relief_teacher_id')->selectRaw('relief_teacher_id, count(*) c')->groupBy('relief_teacher_id')->pluck('c', 'relief_teacher_id')->all();
++
++        $periods = $tt->periods();
++        $needs = [];
++        foreach ($entries->whereIn('teacher_id', $absent)->sortBy(fn ($e) => sprintf('%02d-%s', $e->period, $e->class_name)) as $e) {
++            $p = (int) $e->period;
++            $options = $teachers->filter(fn ($t) => ! isset($busy[$p][$t->id]) && ! in_array($t->id, $absent, true))->values();
++            $needs[] = [
++                'period' => $p, 'time' => trim(($periods[$p]['starts_at'] ?? '').' - '.($periods[$p]['ends_at'] ?? ''), ' -'),
++                'class' => $e->class_name, 'subject' => $e->subject, 'absent' => $byId->get($e->teacher_id),
++                'options' => $options, 'chosen' => null, 'saved' => false,
++            ];
++        }
++
++        $used = [];
++        foreach ($needs as $i => $n) {
++            $key = $n['period'].'|'.$n['class'];
++            $s = $saved->get($key);
++            if ($s && $s->absent_teacher_id === $n['absent']?->id) {
++                $needs[$i]['chosen'] = $s->relief_teacher_id;
++                $needs[$i]['saved'] = true;
++                if ($s->relief_teacher_id) {
++                    $used[$n['period']][$s->relief_teacher_id] = true;
++                    $load[$s->relief_teacher_id] = ($load[$s->relief_teacher_id] ?? 0) + 1;
++                }
++            }
++        }
++        foreach ($needs as $i => $n) {
++            if ($n['saved']) {
++                continue;
++            }
++            $subj = mb_strtolower(trim((string) $n['subject']));
++            $cands = $n['options']->reject(fn ($t) => isset($used[$n['period']][$t->id]))
++                ->sortBy(fn ($t) => [mb_strtolower(trim((string) $t->subject)) === $subj ? 0 : 1, $load[$t->id] ?? 0, $t->name])->values();
++            $pick = $cands->first();
++            if ($pick) {
++                $needs[$i]['chosen'] = $pick->id;
++                $used[$n['period']][$pick->id] = true;
++                $load[$pick->id] = ($load[$pick->id] ?? 0) + 1;
++            }
++        }
++
++        $month = DB::table('relief_assignments')->whereBetween('date', [$date->copy()->startOfMonth()->toDateString(), $date->copy()->endOfMonth()->toDateString()])
++            ->whereNotNull('relief_teacher_id')->selectRaw('relief_teacher_id, count(*) c')->groupBy('relief_teacher_id')->orderByDesc('c')->pluck('c', 'relief_teacher_id')->all();
++
++        return [
++            'date' => $ds, 'dateLabel' => $date->format('d M Y'), 'dayName' => $hasTT ? TimetableService::DAYS[$day] : $date->format('l'),
++            'hasTT' => $hasTT, 'teachers' => $teachers, 'byId' => $byId, 'absent' => $absent, 'reason' => $reason, 'needs' => $needs,
++            'month' => $month, 'monthLabel' => $date->format('F Y'), 'savedAny' => $saved->isNotEmpty(),
++            'school' => DB::table('school_info')->first(),
++        ];
++    }
++
++    public function index(Request $request, TimetableService $tt, SchoolScheduleService $sch)
++    {
++        return view('admin.relief.index', $this->build($request, $tt, $sch));
++    }
++
++    public function print(Request $request, TimetableService $tt, SchoolScheduleService $sch)
++    {
++        return view('admin.relief.print', $this->build($request, $tt, $sch));
++    }
++
++    public function save(Request $request)
++    {
++        $this->ensureTable();
++        $date = $this->dateFrom($request);
++        $ds = $date->toDateString();
++        $day = $date->dayOfWeekIso;
++        abort_unless(isset(TimetableService::DAYS[$day]), 422, 'Weekend par timetable nahi.');
++
++        $rows = (array) $request->input('rows', []);
++        $entries = TimetableEntry::where('day', $day)->get();
++        $lookup = $entries->keyBy(fn ($e) => $e->period.'|'.$e->class_name);
++        $busy = [];
++        foreach ($entries as $e) {
++            if ($e->teacher_id) {
++                $busy[(int) $e->period][$e->teacher_id] = true;
++            }
++        }
++        $valid = Teacher::pluck('id')->all();
++
++        $insert = [];
++        $taken = [];
++        foreach ($rows as $r) {
++            $p = (int) ($r['period'] ?? 0);
++            $class = (string) ($r['class'] ?? '');
++            $e = $lookup->get($p.'|'.$class);
++            if (! $e || ! $e->teacher_id) {
++                continue;
++            }
++            $relief = (string) ($r['relief'] ?? '');
++            if ($relief !== '') {
++                if (! in_array($relief, $valid, true)) {
++                    return back()->withErrors(['relief' => 'Relief teacher theek nahi.'])->withInput();
++                }
++                if (isset($busy[$p][$relief])) {
++                    return back()->withErrors(['relief' => "Period $p mein ek chuna hua teacher pehle se class mein hai."])->withInput();
++                }
++                if (isset($taken[$p][$relief])) {
++                    return back()->withErrors(['relief' => "Period $p mein ek hi teacher do jagah nahi ho sakta."])->withInput();
++                }
++                $taken[$p][$relief] = true;
++            }
++            $insert[] = ['date' => $ds, 'period' => $p, 'class_name' => $class, 'subject' => $e->subject, 'absent_teacher_id' => $e->teacher_id,
++                'relief_teacher_id' => $relief === '' ? null : $relief, 'created_at' => now(), 'updated_at' => now()];
++        }
++
++        DB::transaction(function () use ($ds, $insert) {
++            DB::table('relief_assignments')->where('date', $ds)->delete();
++            if ($insert) {
++                DB::table('relief_assignments')->insert($insert);
++            }
++        });
++
++        return redirect(route('admin.relief', ['date' => $ds], false))->with('success', 'Relief roster save ho gaya.');
++    }
++}
+diff --git a/resources/views/admin/relief/index.blade.php b/resources/views/admin/relief/index.blade.php
+new file mode 100644
+index 0000000..db9c835
+--- /dev/null
++++ b/resources/views/admin/relief/index.blade.php
+@@ -0,0 +1,73 @@
++@extends('layouts.portal')
++
++@section('title', 'Relief Roster')
++
++@section('content')
++    <div class="page-title"><h1>Relief Roster</h1></div>
++    <p class="sd sd-note">استاد غير حاضر هجي ته سندس پيريڊ ٻئي فري استاد کي ڏيو. فهرست ٽائيم ٽيبل مان پاڻ ٺهندي آهي.</p>
++    @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++
++    <form class="card" method="GET" action="{{ route('admin.relief', [], false) }}">
++        <input type="hidden" name="go" value="1">
++        <label>Date <input type="date" name="date" value="{{ $date }}"></label>
++        <p style="margin:6px 0 4px"><b>Absent teachers</b> <span class="sd">(غير حاضر استاد)</span></p>
++        <div style="display:flex;flex-wrap:wrap;gap:6px">
++            @foreach ($teachers as $t)
++                <label style="display:inline-flex;align-items:center;gap:5px;border:1px solid #cfd8cf;border-radius:999px;padding:3px 11px;font-size:13px;background:{{ in_array($t->id, $absent, true) ? '#fde8e6' : '#fff' }}">
++                    <input type="checkbox" name="absent[]" value="{{ $t->id }}" @checked(in_array($t->id, $absent, true)) style="width:auto">
++                    {{ $t->name }}@if (isset($reason[$t->id])) <small style="color:#a33">· {{ $reason[$t->id] === 'leave' ? 'Leave' : 'No check-in' }}</small>@endif
++                </label>
++            @endforeach
++        </div>
++        <button type="submit" style="margin-top:10px">Show / Update list</button>
++    </form>
++
++    <h2>{{ $dayName }}, {{ $dateLabel }}</h2>
++
++    @if (! $hasTT)
++        <p>هن ڏينهن تي ٽائيم ٽيبل ناهي (هفتو ۽ آچر موڪل).</p>
++    @elseif (empty($needs))
++        <p>{{ count($absent) ? 'چونڊيل استادن جا هن ڏينهن تي ڪي پيريڊ ناهن.' : 'ڪو به استاد غير حاضر نه چونڊيو ويو آهي.' }}</p>
++    @else
++        <form method="POST" action="{{ route('admin.relief.save', [], false) }}">
++            @csrf
++            <input type="hidden" name="date" value="{{ $date }}">
++            <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
++                <tr style="text-align:left;border-bottom:2px solid #ddd"><th>Period</th><th>Class</th><th>Subject</th><th>Absent teacher</th><th>Relief teacher</th></tr>
++                @foreach ($needs as $i => $n)
++                    <tr style="border-bottom:1px solid #eee">
++                        <td>{{ $n['period'] }}@if ($n['time'])<br><small style="color:#777">{{ $n['time'] }}</small>@endif
++                            <input type="hidden" name="rows[{{ $i }}][period]" value="{{ $n['period'] }}"><input type="hidden" name="rows[{{ $i }}][class]" value="{{ $n['class'] }}"></td>
++                        <td>{{ $n['class'] }}</td>
++                        <td>{{ $n['subject'] }}</td>
++                        <td>{{ $n['absent']?->name }}</td>
++                        <td>
++                            <select name="rows[{{ $i }}][relief]">
++                                <option value="">— none —</option>
++                                @foreach ($n['options'] as $o)
++                                    <option value="{{ $o->id }}" @selected($n['chosen'] === $o->id)>{{ $o->name }}{{ $o->subject ? ' ('.$o->subject.')' : '' }}</option>
++                                @endforeach
++                            </select>
++                        </td>
++                    </tr>
++                @endforeach
++            </table></div>
++            <p style="margin-top:10px">
++                <button type="submit">Save roster</button>
++                @if ($savedAny)<a href="{{ route('admin.relief.print', ['date' => $date], false) }}" target="_blank" style="margin-left:12px">🖨 Print</a>@endif
++            </p>
++            <p class="sd sd-note">ڊراپ ڊائون ۾ رڳو اهي استاد ايندا جيڪي ان پيريڊ ۾ فري آهن. تجويز: ساڳيو مضمون پهرين، پوءِ جنهن جون هن مهيني گھٽ ريليف ڊيوٽيون آهن. پرنٽ لاءِ پهرين Save ڪريو.</p>
++        </form>
++    @endif
++
++    @if (! empty($month))
++        <h2>Relief duties — {{ $monthLabel }}</h2>
++        <p class="sd sd-note">هن مهيني ۾ هر استاد جون ريليف ڊيوٽيون (Save ٿيل).</p>
++        <div style="display:flex;flex-wrap:wrap;gap:6px">
++            @foreach ($month as $tid => $c)
++                <span style="border:1px solid #cfd8cf;border-radius:999px;padding:3px 12px;font-size:13px;background:#f4f8f4">{{ $byId->get($tid)?->name ?? $tid }} <b>{{ $c }}</b></span>
++            @endforeach
++        </div>
++    @endif
++@endsection
+diff --git a/resources/views/admin/relief/print.blade.php b/resources/views/admin/relief/print.blade.php
+new file mode 100644
+index 0000000..043dce1
+--- /dev/null
++++ b/resources/views/admin/relief/print.blade.php
+@@ -0,0 +1,85 @@
++@php
++    $sch = $school->name ?? 'Government Boys Lower Secondary School Garho';
++    $schSd = $school->sindhi_name ?? '';
++    $principal = $school->principal_name ?? '';
++    $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
++@endphp
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Relief Roster {{ $dateLabel }}</title>
++<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
++<style>
++    @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); }
++    @page { size: A4 portrait; margin: 8mm; }
++    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
++    :root { --g: #0F5132; --g2: #1b7a4d; --gold: #DBB43C; --ink: #1f2a24; }
++    body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); font-size: 12.5px; margin: 0; padding: 8px; background: #eef1ee; }
++    .sd { font-family: 'CustomSindhi', 'Noto Naskh Arabic', serif; direction: rtl; unicode-bidi: embed; line-height: 1.7; }
++    .pg { width: 194mm; min-height: 280mm; margin: 0 auto; background: #fff; border-radius: 14px; overflow: hidden; position: relative; box-shadow: 0 2px 12px rgba(0,0,0,.15); padding-bottom: 26mm; }
++    .head { background: linear-gradient(135deg, #0a3a24, #1b7a4d); color: #fff; padding: 12px 16px 10px; text-align: center; border-bottom: 4px solid var(--gold); position: relative; }
++    .head img { position: absolute; left: 14px; top: 12px; width: 54px; height: 54px; background: #fff; border-radius: 50%; padding: 3px; object-fit: contain; }
++    .head h1 { font-family: 'Baloo 2', 'Inter', sans-serif; font-size: 19px; margin: 0; }
++    .head .sd-n { font-size: 15px; color: #f4e4a6; }
++    .pill { display: inline-block; margin-top: 6px; background: var(--gold); color: #3a2c00; border-radius: 999px; padding: 3px 16px; font-weight: 700; font-size: 13px; }
++    .pill .sd { font-size: 14px; margin-left: 8px; }
++    .meta { display: flex; justify-content: space-between; margin: 14px 16px 8px; font-size: 14px; font-weight: 700; color: var(--g); }
++    .meta .sd { display: inline-block; font-size: 14px; font-weight: 400; color: #555; margin: 0 6px; }
++    table { width: calc(100% - 32px); margin: 0 16px; border-collapse: collapse; }
++    th { background: var(--g); color: #fff; padding: 6px 5px; font-size: 11.5px; text-align: left; vertical-align: top; }
++    th .sd { display: block; font-size: 12px; color: #f4e4a6; font-weight: 400; text-align: left; direction: ltr; }
++    td { padding: 8px 5px; border-bottom: 1px solid #d8e4d8; font-size: 12.5px; vertical-align: middle; }
++    tr:nth-child(even) td { background: #f6f9f6; }
++    td small { color: #777; display: block; font-size: 10.5px; }
++    .sig { width: 70px; }
++    .none { color: #c0392b; font-style: italic; }
++    .sign { position: absolute; left: 16px; right: 16px; bottom: 10px; display: flex; justify-content: space-between; }
++    .sign div { width: 30%; border-top: 1px solid #333; text-align: center; padding-top: 2px; font-size: 11px; } .sign .sd { font-size: 12.5px; display: block; }
++    .bar { text-align: center; margin: 4px 0 10px; } .bar button { padding: 8px 22px; border-radius: 8px; border: 0; background: var(--g); color: #fff; font-size: 14px; }
++    @media print { body { background: #fff; padding: 0; } .bar { display: none; } .pg { margin: 0; border-radius: 0; box-shadow: none; width: auto; min-height: 281mm; } }
++</style>
++</head>
++<body>
++<div class="bar"><button onclick="window.print()">Print</button></div>
++<div class="pg">
++    <div class="head">
++        <img src="{{ $logo }}" alt="">
++        <h1>{{ $sch }}</h1>
++        @if ($schSd)<div class="sd sd-n">{{ $schSd }}</div>@endif
++        <div class="pill">Relief Roster<span class="sd">ريليف ڊيوٽي جي لسٽ</span></div>
++    </div>
++    <div class="meta"><span>Date <span class="sd">تاريخ</span> : <span dir="ltr">{{ $dateLabel }}</span></span><span>{{ $dayName }}</span></div>
++    @if (empty($needs))
++        <p style="text-align:center;margin-top:30px">No relief needed.<span class="sd" style="display:block">ڪا ريليف ڊيوٽي گهربل ناهي.</span></p>
++    @else
++        <table>
++            <tr>
++                <th>Period<span class="sd">پيريڊ</span></th>
++                <th>Class<span class="sd">ڪلاس</span></th>
++                <th>Subject<span class="sd">مضمون</span></th>
++                <th>Absent teacher<span class="sd">غير حاضر استاد</span></th>
++                <th>Relief teacher<span class="sd">ريليف استاد</span></th>
++                <th class="sig">Sign<span class="sd">دستخط</span></th>
++            </tr>
++            @foreach ($needs as $n)
++                <tr>
++                    <td><b>{{ $n['period'] }}</b>@if ($n['time'])<small>{{ $n['time'] }}</small>@endif</td>
++                    <td>{{ $n['class'] }}</td>
++                    <td>{{ $n['subject'] }}</td>
++                    <td>{{ $n['absent']?->name }}</td>
++                    <td>@if ($n['chosen'])<b>{{ $byId->get($n['chosen'])?->name }}</b>@else<span class="none">—</span>@endif</td>
++                    <td></td>
++                </tr>
++            @endforeach
++        </table>
++    @endif
++    <div class="sign">
++        <div>Time Table In-charge<span class="sd">ٽائيم ٽيبل انچارج</span></div>
++        <div>Date<span class="sd">تاريخ</span></div>
++        <div>{{ $principal ?: 'Head Master' }}<span class="sd">هيڊ ماستر</span></div>
++    </div>
++</div>
++</body>
++</html>
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 9a40173..8d42dde 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -46,6 +46,7 @@
+ <a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
+ <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
+ <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
++        <a class="tile" href="{{ route('admin.relief', [], false) }}"><b>Relief Roster</b><span>غير حاضر استاد جا پيريڊ ٻين استادن کي ورهايو</span></a>
+         <a class="tile" href="{{ route('admin.staff-report', [], false) }}"><b>Staff Performance Report</b><span>اسٽاف جي ماھوار ڪارڪردگي، هر استاد جو الڳ صفحو</span></a>
+         <a class="tile" href="{{ route('admin.monthly-report', [], false) }}"><b>Monthly Report</b><span>مهيني جي رپورٽ، پرنٽ ۽ Excel</span></a>
+         <a class="tile" href="{{ route('admin.certificates.index', [], false) }}"><b>Appreciation Certificate</b><span>استادن لاءِ تعريفي سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 5a42c7f..354c54c 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -334,6 +334,7 @@
+             ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*'],
+             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*'],
+             ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*'],
++            ['Relief Roster', route('admin.relief', [], false), 'admin/relief*'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+@@ -433,6 +434,7 @@
+             ['Appreciation', route('admin.certificates.index', [], false), 'admin/certificates*', '🎖️'],
+             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*', '🗓️'],
+             ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*', '🧑‍🏫'],
++            ['Relief Roster', route('admin.relief', [], false), 'admin/relief*', '🔄'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+@@ -522,7 +524,7 @@
+             $groupMaps = [
+                 'admin' => [
+                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
+-                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report'],
++                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster'],
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
+@@ -592,7 +594,7 @@
+ @php
+     $iconOf = [];
+     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
+-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
++    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
+ @endphp
+ <aside class="sb" id="sb" aria-label="Menu">
+diff --git a/routes/web.php b/routes/web.php
+index 0acae72..8a00bef 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -41,6 +41,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
+     Route::get('/admin/progress-report', [\App\Http\Controllers\AdminProgressReportController::class, 'index'])->name('admin.progress-report');
+     Route::get('/admin/progress-report/print', [\App\Http\Controllers\AdminProgressReportController::class, 'print'])->name('admin.progress-report.print');
++    Route::get('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'index'])->name('admin.relief');
++    Route::post('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'save'])->name('admin.relief.save');
++    Route::get('/admin/relief/print', [\App\Http\Controllers\AdminReliefController::class, 'print'])->name('admin.relief.print');
+     Route::get('/admin/staff-report', [\App\Http\Controllers\AdminStaffReportController::class, 'index'])->name('admin.staff-report');
+     Route::get('/admin/staff-report/print', [\App\Http\Controllers\AdminStaffReportController::class, 'print'])->name('admin.staff-report.print');
+     Route::get('/admin/monthly-report', [\App\Http\Controllers\AdminMonthlyReportController::class, 'index'])->name('admin.monthly-report');
