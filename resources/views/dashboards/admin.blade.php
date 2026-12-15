@@ -46,6 +46,7 @@
 <a class="tile" href="{{ route('results.mine', [], false) }}"><b>My Results</b><span>مضمون وار نتيجي جو پرنٽ</span></a>
 <a class="tile" href="{{ route('results.gazette', [], false) }}"><b>Class Gazette</b><span>نتيجي جي شيٽ ۽ پرنٽ</span></a>
 <a class="tile" href="{{ route('admin.attendance-overview', [], false) }}"><b>Attendance Overview</b><span>اسٽاف + شاگرد، ڪو به هفتو يا مهينو</span></a>
+        <a class="tile" href="{{ route('admin.monthly-report', [], false) }}"><b>Monthly Report</b><span>مهيني جي رپورٽ، پرنٽ ۽ Excel</span></a>
         <a class="tile" href="{{ route('admin.certificates.index', [], false) }}"><b>Appreciation Certificate</b><span>استادن لاءِ تعريفي سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو</span></a>
         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
         <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>ڪلاس وار، 7 پيريڊ، سومر کان جمعو</span></a>

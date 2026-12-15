@@ -39,6 +39,8 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'save'])->name('admin.timetable.save');
     Route::get('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'index'])->name('admin.gender');
     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
+    Route::get('/admin/monthly-report', [\App\Http\Controllers\AdminMonthlyReportController::class, 'index'])->name('admin.monthly-report');
+    Route::get('/admin/monthly-report/csv', [\App\Http\Controllers\AdminMonthlyReportController::class, 'csv'])->name('admin.monthly-report.csv');
     Route::get('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'index'])->name('admin.certificates.index');
     Route::post('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'store'])->name('admin.certificates.store');
     Route::get('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'show'])->whereNumber('id')->name('admin.certificates.show');
