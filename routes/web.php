@@ -41,6 +41,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
     Route::get('/admin/progress-report', [\App\Http\Controllers\AdminProgressReportController::class, 'index'])->name('admin.progress-report');
     Route::get('/admin/progress-report/print', [\App\Http\Controllers\AdminProgressReportController::class, 'print'])->name('admin.progress-report.print');
+    Route::get('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'index'])->name('admin.relief');
+    Route::post('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'save'])->name('admin.relief.save');
+    Route::get('/admin/relief/print', [\App\Http\Controllers\AdminReliefController::class, 'print'])->name('admin.relief.print');
     Route::get('/admin/staff-report', [\App\Http\Controllers\AdminStaffReportController::class, 'index'])->name('admin.staff-report');
     Route::get('/admin/staff-report/print', [\App\Http\Controllers\AdminStaffReportController::class, 'print'])->name('admin.staff-report.print');
     Route::get('/admin/monthly-report', [\App\Http\Controllers\AdminMonthlyReportController::class, 'index'])->name('admin.monthly-report');
