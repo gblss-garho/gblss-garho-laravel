@@ -6,7 +6,7 @@
 @endphp
 <table class="mr">
     <tr><th colspan="2">Overview</th></tr>
-    <tr><td>School days in month</td><td>{{ $schoolDays }}</td></tr>
+    <tr><td>School days in the full month</td><td>{{ $schoolDays }}</td></tr>
     <tr><td>Total students (current strength)</td><td>{{ $st['strength'] }}</td></tr>
     <tr><td>New admissions this month</td><td>{{ $ad }}</td></tr>
     <tr><td>Students left (Leaving Certificates issued)</td><td>{{ $left }}</td></tr>
