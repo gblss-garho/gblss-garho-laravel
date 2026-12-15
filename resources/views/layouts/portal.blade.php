@@ -323,6 +323,7 @@
             ['Book Bank', route('admin.bookbank.index', [], false), 'admin/bookbank*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
             ['Teacher Leave', route('admin.leave.index', [], false), 'admin/leave*'],
+            ['Leave Balance', route('admin.leave-balance', [], false), 'admin/leave-balance*'],
             ['Student Leave', route('admin.student-leave.index', [], false), 'admin/student-leave*'],
             ['Gallery', route('admin.media.index', [], false), 'admin/media*'],
             ['Contact Msgs', route('admin.contact.index', [], false), 'admin/contact*'],
@@ -422,6 +423,7 @@
             ['Book Bank', route('admin.bookbank.index', [], false), 'admin/bookbank*', '📖'],
             ['Downloads', route('downloads.index', [], false), 'downloads*', '⬇️'],
             ['Teacher Leave', route('admin.leave.index', [], false), 'admin/leave*', '🏖️'],
+            ['Leave Balance', route('admin.leave-balance', [], false), 'admin/leave-balance*', '🧮'],
             ['Student Leave', route('admin.student-leave.index', [], false), 'admin/student-leave*', '📝'],
             ['Gallery & Textbooks', route('admin.media.index', [], false), 'admin/media*', '🖼️'],
             ['School Settings', route('admin.settings.edit', [], false), 'admin/settings*', '⚙️'],
@@ -524,7 +526,7 @@
             $groupMaps = [
                 'admin' => [
                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
-                    'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster'],
+                    'Staff' => ['Teachers', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster'],
                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
@@ -594,7 +596,7 @@
 @php
     $iconOf = [];
     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Leave Balance' => '🧮', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
 @endphp
 <aside class="sb" id="sb" aria-label="Menu">

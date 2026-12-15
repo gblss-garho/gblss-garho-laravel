@@ -41,6 +41,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
     Route::get('/admin/progress-report', [\App\Http\Controllers\AdminProgressReportController::class, 'index'])->name('admin.progress-report');
     Route::get('/admin/progress-report/print', [\App\Http\Controllers\AdminProgressReportController::class, 'print'])->name('admin.progress-report.print');
+    Route::get('/admin/leave-balance', [\App\Http\Controllers\AdminLeaveBalanceController::class, 'index'])->name('admin.leave-balance');
+    Route::post('/admin/leave-balance/quotas', [\App\Http\Controllers\AdminLeaveBalanceController::class, 'quotas'])->name('admin.leave-balance.quotas');
+    Route::get('/admin/leave-balance/{id}', [\App\Http\Controllers\AdminLeaveBalanceController::class, 'show'])->name('admin.leave-balance.show');
     Route::get('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'index'])->name('admin.relief');
     Route::post('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'save'])->name('admin.relief.save');
     Route::get('/admin/relief/print', [\App\Http\Controllers\AdminReliefController::class, 'print'])->name('admin.relief.print');
