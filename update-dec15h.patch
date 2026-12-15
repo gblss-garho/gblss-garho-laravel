@@ -1,0 +1,434 @@
+diff --git a/app/Http/Controllers/AdminProgressReportController.php b/app/Http/Controllers/AdminProgressReportController.php
+new file mode 100644
+index 0000000..7daa5f7
+--- /dev/null
++++ b/app/Http/Controllers/AdminProgressReportController.php
+@@ -0,0 +1,140 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\Student;
++use App\Services\ClassAttendanceReport;
++use App\Services\ResultSessionFix;
++use App\Support\ResultSheet;
++use Carbon\Carbon;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++
++/** Monthly progress report of every student: attendance of the month, marks of one exam, short remarks. */
++class AdminProgressReportController extends Controller
++{
++    private function data(Request $request, ClassAttendanceReport $rep): array
++    {
++        $order = ResultSessionFix::ORDER;
++        $classes = Student::where('passed_out', false)->distinct()->pluck('class')->filter()->values()->all();
++        usort($classes, function ($a, $b) use ($order) {
++            $ia = array_search($a, $order, true);
++            $ib = array_search($b, $order, true);
++
++            return [$ia === false ? 99 : $ia, $a] <=> [$ib === false ? 99 : $ib, $b];
++        });
++        $class = (string) $request->query('class', $classes[0] ?? '');
++        if (! in_array($class, $classes, true)) {
++            $class = $classes[0] ?? '';
++        }
++
++        $month = (string) $request->query('month', '');
++        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) ? $month : Carbon::now()->format('Y-m');
++        $from = Carbon::parse($month.'-01')->startOfMonth();
++        $to = $from->copy()->endOfMonth();
++
++        $years = DB::table('student_results')->where('class', $class)->distinct()->orderByDesc('academic_year')->pluck('academic_year')->filter()->values();
++        $year = (string) $request->query('year', $years->first() ?? '');
++        $exams = DB::table('student_results')->where('class', $class)->where('academic_year', $year)->distinct()->orderBy('exam_type')->pluck('exam_type')->filter()->values();
++        $exam = (string) $request->query('exam', '');
++        if ($exam !== '' && ! $exams->contains($exam)) {
++            $exam = '';
++        }
++
++        $students = ResultSheet::sortStudents(Student::where('class', $class)->where('passed_out', false)->get());
++
++        $att = $class === '' ? ['students' => []] : $rep->build($class, $from, $to, 'month');
++        $att = collect($att['students'])->keyBy(fn ($r) => $r['student']->id);
++        $prev = $class === '' ? collect() : collect($rep->build($class, $from->copy()->subMonthNoOverflow()->startOfMonth(), $from->copy()->subMonthNoOverflow()->endOfMonth(), 'month')['students'])->keyBy(fn ($r) => $r['student']->id);
++        $days = $class === '' ? 0 : $rep->build($class, $from, $to, 'month')['summary']['class_days'];
++
++        $sheet = null;
++        $marks = collect();
++        if ($exam !== '') {
++            $results = DB::table('student_results')->where('class', $class)->where('academic_year', $year)->where('exam_type', $exam)->get();
++            $sheet = ResultSheet::build($students, $results, 100, []);
++            $marks = collect($sheet['rows'])->keyBy(fn ($r) => $r['student']->id);
++            // position among those who appeared; equal totals share a position
++            $pos = 0;
++            $n = 0;
++            $prevTotal = null;
++            foreach (collect($sheet['rows'])->where('appeared', true)->sortByDesc('total') as $r) {
++                $n++;
++                if ($prevTotal === null || $r['total'] < $prevTotal) {
++                    $pos = $n;
++                }
++                $prevTotal = $r['total'];
++                $marks[$r['student']->id] = $r + ['position' => $pos];
++            }
++        }
++
++        $items = [];
++        foreach ($students as $s) {
++            $a = $att->get($s->id);
++            $p = $prev->get($s->id);
++            $m = $marks->get($s->id);
++            $items[] = [
++                'student' => $s,
++                'att' => $a, 'prevPct' => $p['pct'] ?? null,
++                'mark' => $m, 'remarks' => $this->remarks($a, $m, $sheet),
++            ];
++        }
++
++        return [
++            'classes' => $classes, 'class' => $class, 'month' => $month, 'label' => $from->format('F Y'),
++            'years' => $years, 'year' => $year, 'exams' => $exams, 'exam' => $exam,
++            'items' => $items, 'columns' => $sheet['columns'] ?? [], 'days' => $days,
++            'school' => DB::table('school_info')->first(),
++            'base' => route('admin.progress-report', [], false),
++        ];
++    }
++
++    /** Short remarks in English and Sindhi (many parents read Sindhi only). */
++    private function remarks(?array $a, ?array $m, ?array $sheet): array
++    {
++        $out = [];
++        $lvl = $a['level'] ?? 'none';
++        $out[] = match ($lvl) {
++            'regular' => ['good', 'Attendance is regular. Keep it up.', 'حاضري باقاعدي آهي. جاري رکو.'],
++            'average' => ['mid', 'Attendance is average and should improve.', 'حاضري اوسط آهي، بهتر ٿيڻ گهرجي.'],
++            'irregular' => ['bad', 'Attendance is poor. Parents are requested to send the child daily.', 'حاضري ڪمزور آهي. والدين کي گذارش آهي ته ٻار کي روزانو اسڪول موڪليو.'],
++            default => ['mid', 'No attendance was recorded for this month.', 'هن مهيني جي حاضري درج نه ٿي آهي.'],
++        };
++        if ($m && $m['appeared']) {
++            $pct = round($m['pct'], 1);
++            $out[] = $m['pass']
++                ? ['good', "Passed the exam with {$pct}%.", "امتحان ۾ {$pct}% نمبرن سان پاس ٿيو."]
++                : ['bad', 'Did not reach the pass mark; extra effort is needed.', 'پاس ٿيڻ جا نمبر حاصل نه ڪري سگهيو؛ وڌيڪ محنت گهرجي.'];
++            $weak = [];
++            foreach ($sheet['columns'] as $i => $c) {
++                $v = $m['cells'][$i] ?? '';
++                if (is_numeric($v) && (float) $v < 40) {
++                    $weak[] = $c['label'];
++                }
++            }
++            if ($weak) {
++                $list = implode(', ', array_slice($weak, 0, 4));
++                $out[] = ['mid', "Needs more attention in: {$list}.", "هنن مضمونن ڏانهن وڌيڪ ڌيان گهرجي: \u{2066}{$list}\u{2069}."];
++            }
++        }
++
++        return $out;
++    }
++
++    public function index(Request $request, ClassAttendanceReport $rep)
++    {
++        return view('admin.progress-report.index', $this->data($request, $rep));
++    }
++
++    public function print(Request $request, ClassAttendanceReport $rep)
++    {
++        $d = $this->data($request, $rep);
++        $only = (string) $request->query('student', '');
++        if ($only !== '') {
++            $d['items'] = array_values(array_filter($d['items'], fn ($i) => (string) $i['student']->id === $only));
++        }
++        abort_if(empty($d['items']), 404);
++
++        return view('admin.progress-report.print', $d);
++    }
++}
+diff --git a/resources/views/admin/monthly-report/_summary.blade.php b/resources/views/admin/monthly-report/_summary.blade.php
+index 1cd025f..44f8474 100644
+--- a/resources/views/admin/monthly-report/_summary.blade.php
++++ b/resources/views/admin/monthly-report/_summary.blade.php
+@@ -6,7 +6,7 @@
+ @endphp
+ <table class="mr">
+     <tr><th colspan="2">Overview</th></tr>
+-    <tr><td>School days in month</td><td>{{ $schoolDays }}</td></tr>
++    <tr><td>School days in the full month</td><td>{{ $schoolDays }}</td></tr>
+     <tr><td>Total students (current strength)</td><td>{{ $st['strength'] }}</td></tr>
+     <tr><td>New admissions this month</td><td>{{ $ad }}</td></tr>
+     <tr><td>Students left (Leaving Certificates issued)</td><td>{{ $left }}</td></tr>
+diff --git a/resources/views/admin/progress-report/index.blade.php b/resources/views/admin/progress-report/index.blade.php
+new file mode 100644
+index 0000000..d9ca3a4
+--- /dev/null
++++ b/resources/views/admin/progress-report/index.blade.php
+@@ -0,0 +1,46 @@
++@extends('layouts.portal')
++
++@section('title', 'Student Progress Report')
++
++@section('content')
++    <style>
++        .pr { width:100%; border-collapse:collapse; font-size:14px; background:#fff; margin:8px 0; }
++        .pr th, .pr td { border:1px solid #d9d9d9; padding:6px 8px; text-align:left; } .pr th { background:#0F5132; color:#fff; }
++        .lv-regular { color:#1b7a4d; font-weight:700; } .lv-average { color:#b7791f; font-weight:700; } .lv-irregular { color:#c0392b; font-weight:700; }
++        .pr-filter { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; align-items:end; }
++    </style>
++    <div class="page-title"><h1>Student Progress Report</h1></div>
++    <p class="sd sd-note">شاگردن جي مهيني جي ترقي: حاضري، امتحان جا نمبر ۽ ريمارڪس، هر شاگرد جو الڳ صفحو.</p>
++
++    <form method="GET" action="{{ $base }}" class="card pr-filter">
++        <label>Class <select name="class" onchange="this.form.submit()">@foreach ($classes as $c)<option value="{{ $c }}" @selected($c === $class)>{{ $c }}</option>@endforeach</select></label>
++        <label>Month <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"></label>
++        <label>Exam marks
++            <select name="exam" onchange="this.form.submit()">
++                <option value="">— Attendance only —</option>
++                @foreach ($exams as $e)<option value="{{ $e }}" @selected($e === $exam)>{{ $e }}</option>@endforeach
++            </select>
++        </label>
++        <input type="hidden" name="year" value="{{ $year }}">
++        <div><a class="btn" target="_blank" href="{{ $base }}/print?class={{ urlencode($class) }}&month={{ $month }}&year={{ urlencode($year) }}&exam={{ urlencode($exam) }}">Print whole class</a></div>
++    </form>
++
++    <h2>Class {{ $class }} &mdash; {{ $label }} <small style="font-weight:400">({{ $days }} school days with attendance)</small></h2>
++    <div style="overflow-x:auto"><table class="pr">
++        <tr><th>#</th><th>GR</th><th>Name</th><th>Present</th><th>Absent</th><th>Att. %</th>@if ($exam !== '')<th>Marks %</th><th>Result</th>@endif<th></th></tr>
++        @foreach ($items as $i => $it)
++            @php $a = $it['att']; $m = $it['mark']; @endphp
++            <tr>
++                <td>{{ $i + 1 }}</td><td>{{ $it['student']->gr_number }}</td><td>{{ $it['student']->name }}</td>
++                <td>{{ $a['p'] ?? '—' }}</td><td>{{ $a['a'] ?? '—' }}</td>
++                <td class="lv-{{ $a['level'] ?? 'none' }}">{{ isset($a['pct']) && $a['pct'] !== null ? $a['pct'].'%' : '—' }}</td>
++                @if ($exam !== '')
++                    <td>{{ $m && $m['appeared'] ? round($m['pct'], 1).'%' : '—' }}</td>
++                    <td>{{ $m && $m['appeared'] ? ($m['pass'] ? 'Pass' : 'Fail') : '—' }}</td>
++                @endif
++                <td><a target="_blank" href="{{ $base }}/print?class={{ urlencode($class) }}&month={{ $month }}&year={{ urlencode($year) }}&exam={{ urlencode($exam) }}&student={{ $it['student']->id }}">Print</a></td>
++            </tr>
++        @endforeach
++    </table></div>
++    <p style="font-size:12.5px;color:#666">Att. % = Present ÷ (Present + Absent). Green: 85% or more, amber: 70–84%, red: below 70%.</p>
++@endsection
+diff --git a/resources/views/admin/progress-report/print.blade.php b/resources/views/admin/progress-report/print.blade.php
+new file mode 100644
+index 0000000..204d6a6
+--- /dev/null
++++ b/resources/views/admin/progress-report/print.blade.php
+@@ -0,0 +1,162 @@
++@php
++    $sch = $school->name ?? 'Government Boys Lower Secondary School Garho';
++    $schSd = $school->sindhi_name ?? '';
++    $principal = $school->principal_name ?? '';
++    $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
++    $faces = ['regular' => '😊', 'average' => '😐', 'irregular' => '😟', 'none' => '—'];
++    $col = fn ($v) => $v === null ? '#bbb' : ($v >= 85 ? '#1b7a4d' : ($v >= 70 ? '#d99a1b' : '#c0392b'));
++    $bar = fn ($v) => $v < 33 ? '#c0392b' : ($v < 50 ? '#e0a52b' : '#1b7a4d');
++@endphp
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Progress Report {{ $class }} {{ $label }}</title>
++<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
++<style>
++    @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); }
++    @page { size: A4 portrait; margin: 8mm; }
++    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
++    :root { --g: #0F5132; --g2: #1b7a4d; --gold: #DBB43C; --ink: #1f2a24; }
++    body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); font-size: 12.5px; margin: 0; padding: 8px; background: #eef1ee; }
++    .sd { font-family: 'CustomSindhi', 'Noto Naskh Arabic', serif; direction: rtl; unicode-bidi: embed; line-height: 1.7; }
++    .pg { width: 194mm; min-height: 280mm; margin: 0 auto 10px; background: #fff; border-radius: 14px; overflow: hidden; position: relative; page-break-after: always; box-shadow: 0 2px 12px rgba(0,0,0,.15); padding-bottom: 26mm; }
++    .pg:last-of-type { page-break-after: auto; }
++    .head { background: linear-gradient(135deg, #0a3a24, #1b7a4d); color: #fff; padding: 12px 16px 10px; text-align: center; border-bottom: 4px solid var(--gold); position: relative; }
++    .head img { position: absolute; left: 14px; top: 12px; width: 54px; height: 54px; background: #fff; border-radius: 50%; padding: 3px; object-fit: contain; }
++    .head h1 { font-family: 'Baloo 2', 'Inter', sans-serif; font-size: 19px; margin: 0; letter-spacing: .3px; }
++    .head .sd-n { font-size: 15px; color: #f4e4a6; }
++    .pill { display: inline-block; margin-top: 6px; background: var(--gold); color: #3a2c00; border-radius: 999px; padding: 3px 16px; font-weight: 700; font-size: 13px; }
++    .pill .sd { font-size: 14px; margin-left: 8px; }
++    .stu { display: flex; align-items: center; gap: 14px; margin: 14px 16px 6px; padding: 12px; background: linear-gradient(135deg, #f4f8f4, #fffbea); border: 1px solid #d8e4d8; border-radius: 14px; }
++    .ph { width: 74px; height: 74px; border-radius: 50%; background: var(--g2); color: #fff; font: 800 30px 'Baloo 2', sans-serif; display: grid; place-items: center; overflow: hidden; border: 3px solid var(--gold); flex: none; }
++    .ph img { width: 100%; height: 100%; object-fit: cover; }
++    .stu .nm { font: 800 21px 'Baloo 2', sans-serif; color: var(--g); line-height: 1.15; }
++    .kv { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 4px; } .kv span { font-size: 12px; } .kv small { color: #6a6a6a; } .kv .sd { font-size: 11.5px; color: #6a6a6a; margin: 0 4px; }
++    .sec { margin: 12px 16px 0; }
++    .st { display: flex; justify-content: space-between; align-items: center; background: var(--g); color: #fff; border-radius: 10px 10px 0 0; padding: 5px 12px; font-weight: 700; font-size: 13px; }
++    .st .sd { font-size: 14px; color: #f4e4a6; }
++    .body { border: 1px solid #d8e4d8; border-top: 0; border-radius: 0 0 10px 10px; padding: 10px 12px; }
++    .att { display: flex; gap: 14px; align-items: center; }
++    .ring { --p: 0; --c: #1b7a4d; width: 92px; height: 92px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), #e6e6e6 0); display: grid; place-items: center; flex: none; }
++    .ring i { width: 68px; height: 68px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 800 19px 'Baloo 2', sans-serif; font-style: normal; color: var(--c); }
++    .face { font-size: 38px; line-height: 1; flex: none; text-align: center; }
++    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
++    .tile { text-align: center; border-radius: 10px; padding: 5px 2px; background: #f6f8f6; border: 1px solid #e0e8e0; }
++    .tile b { display: block; font: 800 20px 'Baloo 2', sans-serif; line-height: 1.1; } .tile span { display: block; font-size: 10.5px; color: #555; } .tile .sd { font-size: 11.5px; }
++    .t-p b { color: #1b7a4d; } .t-a b { color: #c0392b; } .t-l b { color: #2f6fd0; }
++    .trend { margin-top: 6px; font-size: 11.5px; color: #444; } .up { color: #1b7a4d; font-weight: 700; } .down { color: #c0392b; font-weight: 700; }
++    .subj { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
++    .subj .n { width: 92px; font-weight: 600; flex: none; }
++    .subj .tr { flex: 1; height: 15px; background: #e9ece9; border-radius: 99px; overflow: hidden; }
++    .subj .tr i { display: block; height: 100%; border-radius: 99px; }
++    .subj .v { width: 42px; text-align: right; font-weight: 800; flex: none; }
++    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
++    .sum div { text-align: center; border-radius: 12px; padding: 7px 4px; background: #f6f8f6; border: 1px solid #e0e8e0; }
++    .sum b { display: block; font: 800 20px 'Baloo 2', sans-serif; line-height: 1.15; } .sum span { font-size: 10.5px; color: #555; display: block; } .sum .sd { font-size: 11.5px; }
++    .ok { background: #e4f4ea !important; border-color: #8fcfa7 !important; } .ok b { color: #1b7a4d; } .no { background: #fde8e6 !important; border-color: #eba39c !important; } .no b { color: #c0392b; }
++    .rm { list-style: none; margin: 0; padding: 0; }
++    .rm li { display: flex; gap: 10px; align-items: center; margin: 5px 0; padding: 6px 10px; border-radius: 10px; border-left: 5px solid; }
++    .rm .good { background: #e8f5ee; border-color: #1b7a4d; } .rm .mid { background: #fff6dc; border-color: #e0a52b; } .rm .bad { background: #fde8e6; border-color: #c0392b; }
++    .rm .e { flex: 1; font-size: 12px; } .rm .s { flex: 1; font-size: 14px; text-align: right; }
++    .lines div { border-bottom: 1px solid #9a9a9a; height: 24px; }
++    .sign { position: absolute; left: 16px; right: 16px; bottom: 10px; display: flex; justify-content: space-between; }
++    .sign div { width: 30%; border-top: 1px solid #333; text-align: center; padding-top: 2px; font-size: 11px; } .sign .sd { font-size: 12.5px; display: block; }
++    .bar { text-align: center; margin: 4px 0 10px; } .bar button { padding: 8px 22px; border-radius: 8px; border: 0; background: var(--g); color: #fff; font-size: 14px; }
++    @media print { body { background: #fff; padding: 0; } .bar { display: none; } .pg { margin: 0; border-radius: 0; box-shadow: none; width: auto; min-height: 281mm; } }
++</style>
++</head>
++<body>
++<div class="bar"><button onclick="window.print()">Print</button></div>
++@foreach ($items as $it)
++    @php $s = $it['student']; $a = $it['att']; $m = $it['mark']; $pct = $a['pct'] ?? null; $pp = $it['prevPct'];
++         $trend = ($pct !== null && $pp !== null) ? $pct - $pp : null; $lvl = $a['level'] ?? 'none'; @endphp
++    <div class="pg">
++        <div class="head">
++            <img src="{{ $logo }}" alt="">
++            <h1>{{ $sch }}</h1>
++            @if ($schSd)<div class="sd sd-n">{{ $schSd }}</div>@endif
++            <div class="pill">Monthly Performance Report &bull; {{ $label }}<span class="sd">ماھوار ڪارڪردگي رپورٽ</span></div>
++        </div>
++
++        <div class="stu">
++            <div class="ph">@if (! empty($s->photo_url))<img src="{{ $s->photo_url }}" alt="" onerror="this.remove()">@else{{ mb_strtoupper(mb_substr($s->name, 0, 1)) }}@endif</div>
++            <div>
++                <div class="nm">{{ $s->name }}</div>
++                <div class="kv">
++                    <span><small>Father</small><span class="sd">پيءُ</span> <b>{{ $s->father_name ?: '—' }}</b></span>
++                    <span><small>GR No.</small><span class="sd">GR نمبر</span> <b>{{ $s->gr_number }}</b></span>
++                    <span><small>Class</small><span class="sd">ڪلاس</span> <b>{{ $class }}</b></span>
++                </div>
++            </div>
++        </div>
++
++        <div class="sec">
++            <div class="st"><span>Attendance &mdash; {{ $label }}</span><span class="sd">حاضري</span></div>
++            <div class="body">
++                <div class="att">
++                    <div class="ring" style="--p: {{ $pct ?? 0 }}; --c: {{ $col($pct) }}"><i>{{ $pct === null ? '—' : $pct.'%' }}</i></div>
++                    <div class="face">{{ $faces[$lvl] }}</div>
++                    <div class="tiles">
++                        <div class="tile"><b>{{ $days }}</b><span>School days</span><span class="sd">اسڪول جا ڏينهن</span></div>
++                        <div class="tile t-p"><b>{{ $a['p'] ?? '—' }}</b><span>Present</span><span class="sd">حاضر</span></div>
++                        <div class="tile t-a"><b>{{ $a['a'] ?? '—' }}</b><span>Absent</span><span class="sd">غير حاضر</span></div>
++                        <div class="tile t-l"><b>{{ $a['l'] ?? '—' }}</b><span>Leave</span><span class="sd">موڪل</span></div>
++                    </div>
++                </div>
++                @if ($trend !== null)
++                    <div class="trend"><span>Compared with last month</span>
++                        <b class="{{ $trend >= 0 ? 'up' : 'down' }}">{{ $trend > 0 ? '▲ +' : ($trend < 0 ? '▼ ' : '= ') }}{{ $trend }}%</b>
++                        <span class="sd" style="display:inline-block">گذريل مهيني جي ڀيٽ ۾</span></div>
++                @endif
++            </div>
++        </div>
++
++        @if ($exam !== '')
++            <div class="sec">
++                <div class="st"><span>{{ $exam }} &mdash; {{ $year }}</span><span class="sd">امتحان جا نمبر</span></div>
++                <div class="body">
++                    @if ($m && $m['appeared'])
++                        @foreach ($columns as $ci => $c)
++                            @php $v = $m['cells'][$ci] ?? ''; @endphp
++                            <div class="subj">
++                                <span class="n">{{ $c['label'] }}</span>
++                                <span class="tr">@if (is_numeric($v))<i style="width: {{ min(100, max(2, (float) $v)) }}%; background: {{ $bar((float) $v) }}"></i>@endif</span>
++                                <span class="v">{{ $v === null ? 'Abs' : ($v === '' ? '—' : \App\Support\ResultSheet::fmt($v, 0)) }}</span>
++                            </div>
++                        @endforeach
++                        <div class="sum">
++                            <div><b>{{ \App\Support\ResultSheet::fmt($m['total'], 0) }}</b><span>Total</span><span class="sd">ڪل نمبر</span></div>
++                            <div><b>{{ round($m['pct'], 1) }}%</b><span>Percentage</span><span class="sd">سيڪڙو</span></div>
++                            <div class="{{ $m['pass'] ? 'ok' : 'no' }}"><b>{{ $m['pass'] ? 'Pass ✓' : 'Fail ✗' }}</b><span>Result</span><span class="sd">{{ $m['pass'] ? 'پاس' : 'فيل' }}</span></div>
++                            <div><b>{{ $m['position'] ?? '—' }}</b><span>Position</span><span class="sd">پوزيشن</span></div>
++                        </div>
++                    @else
++                        <p>Marks not entered. <span class="sd">نمبر داخل نه ڪيا ويا آهن.</span></p>
++                    @endif
++                </div>
++            </div>
++        @endif
++
++        <div class="sec">
++            <div class="st"><span>Remarks</span><span class="sd">ريمارڪس</span></div>
++            <div class="body">
++                <ul class="rm">
++                    @foreach ($it['remarks'] as [$tone, $en, $sd])
++                        <li class="{{ $tone }}"><span class="e">{{ $en }}</span><span class="s sd">{{ $sd }}</span></li>
++                    @endforeach
++                </ul>
++                <div class="lines"><div></div><div></div><div></div></div>
++            </div>
++        </div>
++
++        <div class="sign">
++            <div>Class Teacher<span class="sd">ڪلاس ٽيچر</span></div>
++            <div>Parent / Guardian<span class="sd">والدين / سرپرست</span></div>
++            <div>{{ $principal ?: 'Head Master' }}<span class="sd">{{ $principal ? 'هيڊ ماستر' : 'هيڊ ماستر' }}</span></div>
++        </div>
++    </div>
++@endforeach
++</body>
++</html>
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 5dabed9..3c6da9e 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -61,6 +61,7 @@
+         <a class="tile" href="{{ route('admin.results.history', [], false) }}"><b>Results History</b><span>پراڻن سالن جا نتيجا</span></a>
+         <a class="tile" href="{{ route('admin.promotions.history') }}"><b>Promotion History</b><span>ڪلاس پروموشن جو رڪارڊ</span></a>
+         <a class="tile" href="{{ route('admin.content.index', [], false) }}"><b>Notices &amp; Calendar</b><span>نوٽيس ۽ ايونٽس</span></a>
++        <a class="tile" href="{{ route('admin.progress-report', [], false) }}"><b>Student Progress Report</b><span>هر شاگرد جي مهيني جي ترقي ۽ پرنٽ</span></a>
+         <a class="tile" href="{{ route('admin.leaving-certificates.index', [], false) }}"><b>Leaving Certificates</b><span>اسڪول ڇڏڻ جو سرٽيفڪيٽ</span></a>
+         <a class="tile" href="{{ route('admin.id-cards.index', [], false) }}"><b>ID Cards</b><span>شاگردن جا ID ڪارڊ</span></a>
+         <a class="tile" href="{{ route('admin.admit-cards.index', [], false) }}"><b>Admit Cards</b><span>امتحان جا سلپ</span></a>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index b7588bd..1735e9f 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -318,6 +318,7 @@
+             ['GR Register', route('admin.gr-register', [], false), 'admin/gr-register*'],
+             ['Notices', route('admin.content.index', [], false), 'admin/content*'],
+             ['Leaving Certs', route('admin.leaving-certificates.index', [], false), 'admin/leaving-certificates*'],
++            ['Progress Report', route('admin.progress-report', [], false), 'admin/progress-report*'],
+             ['Promotions', route('admin.promotions.history', [], false), 'admin/promotions*'],
+             ['Book Bank', route('admin.bookbank.index', [], false), 'admin/bookbank*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+@@ -518,7 +519,7 @@
+             // Tabs are grouped (one chip per group) so the bar stays short. Links and routes are the same as before; only the arrangement changes.
+             $groupMaps = [
+                 'admin' => [
+-                    'Students' => ['Students', 'GR Register', 'Promotions', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
++                    'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
+                     'Staff' => ['Teachers', 'Teacher Leave', 'Student Leave', 'Appreciation', 'Monthly Report'],
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+@@ -589,7 +590,7 @@
+ @php
+     $iconOf = [];
+     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
+-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄'];
++    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
+ @endphp
+ <aside class="sb" id="sb" aria-label="Menu">
+diff --git a/routes/web.php b/routes/web.php
+index eb860c1..f8338b5 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -39,6 +39,8 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::post('/admin/timetable', [\App\Http\Controllers\TimetableController::class, 'save'])->name('admin.timetable.save');
+     Route::get('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'index'])->name('admin.gender');
+     Route::post('/admin/gender-check', [\App\Http\Controllers\AdminGenderController::class, 'save'])->name('admin.gender.save');
++    Route::get('/admin/progress-report', [\App\Http\Controllers\AdminProgressReportController::class, 'index'])->name('admin.progress-report');
++    Route::get('/admin/progress-report/print', [\App\Http\Controllers\AdminProgressReportController::class, 'print'])->name('admin.progress-report.print');
+     Route::get('/admin/monthly-report', [\App\Http\Controllers\AdminMonthlyReportController::class, 'index'])->name('admin.monthly-report');
+     Route::get('/admin/monthly-report/csv', [\App\Http\Controllers\AdminMonthlyReportController::class, 'csv'])->name('admin.monthly-report.csv');
+     Route::get('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'index'])->name('admin.certificates.index');
