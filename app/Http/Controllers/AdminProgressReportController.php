@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 /** Monthly progress report of every student: attendance of the month, marks of one exam, short remarks. */
 class AdminProgressReportController extends Controller
 {
+    /** Fewer attendance days than this in a month is too little to judge a child by. */
+    private const MIN_DAYS = 5;
+
     private function data(Request $request, ClassAttendanceReport $rep): array
     {
         $order = ResultSessionFix::ORDER;
@@ -43,10 +46,12 @@ class AdminProgressReportController extends Controller
 
         $students = ResultSheet::sortStudents(Student::where('class', $class)->where('passed_out', false)->get());
 
-        $att = $class === '' ? ['students' => []] : $rep->build($class, $from, $to, 'month');
-        $att = collect($att['students'])->keyBy(fn ($r) => $r['student']->id);
-        $prev = $class === '' ? collect() : collect($rep->build($class, $from->copy()->subMonthNoOverflow()->startOfMonth(), $from->copy()->subMonthNoOverflow()->endOfMonth(), 'month')['students'])->keyBy(fn ($r) => $r['student']->id);
-        $days = $class === '' ? 0 : $rep->build($class, $from, $to, 'month')['summary']['class_days'];
+        $cur = $class === '' ? null : $rep->build($class, $from, $to, 'month');
+        $att = collect($cur['students'] ?? [])->keyBy(fn ($r) => $r['student']->id);
+        $days = $cur['summary']['class_days'] ?? 0;
+        $pb = $class === '' ? null : $rep->build($class, $from->copy()->subMonthNoOverflow()->startOfMonth(), $from->copy()->subMonthNoOverflow()->endOfMonth(), 'month');
+        $prev = collect($pb['students'] ?? [])->keyBy(fn ($r) => $r['student']->id);
+        $prevDays = $pb['summary']['class_days'] ?? 0;
 
         $sheet = null;
         $marks = collect();
@@ -75,26 +80,27 @@ class AdminProgressReportController extends Controller
             $m = $marks->get($s->id);
             $items[] = [
                 'student' => $s,
-                'att' => $a, 'prevPct' => $p['pct'] ?? null,
-                'mark' => $m, 'remarks' => $this->remarks($a, $m, $sheet),
+                'att' => $a, 'prevPct' => ($days >= self::MIN_DAYS && $prevDays >= self::MIN_DAYS) ? ($p['pct'] ?? null) : null,
+                'mark' => $m, 'remarks' => $this->remarks($a, $m, $sheet, $days),
             ];
         }
 
         return [
             'classes' => $classes, 'class' => $class, 'month' => $month, 'label' => $from->format('F Y'),
             'years' => $years, 'year' => $year, 'exams' => $exams, 'exam' => $exam,
-            'items' => $items, 'columns' => $sheet['columns'] ?? [], 'days' => $days,
+            'items' => $items, 'columns' => $sheet['columns'] ?? [], 'days' => $days, 'enough' => $days >= self::MIN_DAYS,
             'school' => DB::table('school_info')->first(),
             'base' => route('admin.progress-report', [], false),
         ];
     }
 
     /** Short remarks in English and Sindhi (many parents read Sindhi only). */
-    private function remarks(?array $a, ?array $m, ?array $sheet): array
+    private function remarks(?array $a, ?array $m, ?array $sheet, int $days): array
     {
         $out = [];
-        $lvl = $a['level'] ?? 'none';
+        $lvl = $days >= self::MIN_DAYS ? ($a['level'] ?? 'none') : 'few';
         $out[] = match ($lvl) {
+            'few' => ['mid', "Attendance for this month is not complete yet (only {$days} day(s) recorded).", "هن مهيني جي حاضري اڃا مڪمل ناهي (رڳو {$days} ڏينهن درج ٿيا آهن)."],
             'regular' => ['good', 'Attendance is regular. Keep it up.', 'حاضري باقاعدي آهي. جاري رکو.'],
             'average' => ['mid', 'Attendance is average and should improve.', 'حاضري اوسط آهي، بهتر ٿيڻ گهرجي.'],
             'irregular' => ['bad', 'Attendance is poor. Parents are requested to send the child daily.', 'حاضري ڪمزور آهي. والدين کي گذارش آهي ته ٻار کي روزانو اسڪول موڪليو.'],

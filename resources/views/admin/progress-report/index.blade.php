@@ -33,7 +33,7 @@
             <tr>
                 <td>{{ $i + 1 }}</td><td>{{ $it['student']->gr_number }}</td><td>{{ $it['student']->name }}</td>
                 <td>{{ $a['p'] ?? '—' }}</td><td>{{ $a['a'] ?? '—' }}</td>
-                <td class="lv-{{ $a['level'] ?? 'none' }}">{{ isset($a['pct']) && $a['pct'] !== null ? $a['pct'].'%' : '—' }}</td>
+                <td class="lv-{{ $days >= 5 ? ($a['level'] ?? 'none') : 'none' }}">{{ isset($a['pct']) && $a['pct'] !== null ? $a['pct'].'%' : '—' }}</td>
                 @if ($exam !== '')
                     <td>{{ $m && $m['appeared'] ? round($m['pct'], 1).'%' : '—' }}</td>
                     <td>{{ $m && $m['appeared'] ? ($m['pass'] ? 'Pass' : 'Fail') : '—' }}</td>

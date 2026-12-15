@@ -3,7 +3,7 @@
     $schSd = $school->sindhi_name ?? '';
     $principal = $school->principal_name ?? '';
     $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
-    $faces = ['regular' => '😊', 'average' => '😐', 'irregular' => '😟', 'none' => '—'];
+    $faces = ['regular' => '😊', 'average' => '😐', 'irregular' => '😟', 'none' => '📅'];
     $col = fn ($v) => $v === null ? '#bbb' : ($v >= 85 ? '#1b7a4d' : ($v >= 70 ? '#d99a1b' : '#c0392b'));
     $bar = fn ($v) => $v < 33 ? '#c0392b' : ($v < 50 ? '#e0a52b' : '#1b7a4d');
 @endphp
@@ -71,7 +71,7 @@
 <div class="bar"><button onclick="window.print()">Print</button></div>
 @foreach ($items as $it)
     @php $s = $it['student']; $a = $it['att']; $m = $it['mark']; $pct = $a['pct'] ?? null; $pp = $it['prevPct'];
-         $trend = ($pct !== null && $pp !== null) ? $pct - $pp : null; $lvl = $a['level'] ?? 'none'; @endphp
+         $trend = ($pct !== null && $pp !== null) ? $pct - $pp : null; $lvl = $enough ? ($a['level'] ?? 'none') : 'none'; @endphp
     <div class="pg">
         <div class="head">
             <img src="{{ $logo }}" alt="">
@@ -96,7 +96,7 @@
             <div class="st"><span>Attendance &mdash; {{ $label }}</span><span class="sd">حاضري</span></div>
             <div class="body">
                 <div class="att">
-                    <div class="ring" style="--p: {{ $pct ?? 0 }}; --c: {{ $col($pct) }}"><i>{{ $pct === null ? '—' : $pct.'%' }}</i></div>
+                    <div class="ring" style="--p: {{ $pct ?? 0 }}; --c: {{ $enough ? $col($pct) : '#8a8a8a' }}"><i>{{ $pct === null ? '—' : $pct.'%' }}</i></div>
                     <div class="face">{{ $faces[$lvl] }}</div>
                     <div class="tiles">
                         <div class="tile"><b>{{ $days }}</b><span>School days</span><span class="sd">اسڪول جا ڏينهن</span></div>
