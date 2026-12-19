@@ -55,6 +55,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/admin/certificates', [\App\Http\Controllers\AdminCertificateController::class, 'store'])->name('admin.certificates.store');
     Route::get('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'show'])->whereNumber('id')->name('admin.certificates.show');
     Route::delete('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'destroy'])->whereNumber('id')->name('admin.certificates.destroy');
+    Route::get('/admin/assets', [\App\Http\Controllers\AdminAssetController::class, 'index'])->name('admin.assets.index');
+    Route::post('/admin/assets', [\App\Http\Controllers\AdminAssetController::class, 'store'])->name('admin.assets.store');
+    Route::post('/admin/assets/import-hto', [\App\Http\Controllers\AdminAssetController::class, 'importHto'])->name('admin.assets.import-hto');
+    Route::get('/admin/assets/print', [\App\Http\Controllers\AdminAssetController::class, 'print'])->name('admin.assets.print');
+    Route::get('/admin/assets/{id}/edit', [\App\Http\Controllers\AdminAssetController::class, 'edit'])->whereNumber('id')->name('admin.assets.edit');
+    Route::put('/admin/assets/{id}', [\App\Http\Controllers\AdminAssetController::class, 'update'])->whereNumber('id')->name('admin.assets.update');
+    Route::delete('/admin/assets/{id}', [\App\Http\Controllers\AdminAssetController::class, 'destroy'])->whereNumber('id')->name('admin.assets.destroy');
     Route::get('/admin/awards', [\App\Http\Controllers\AdminAwardsController::class, 'index'])->name('admin.awards');
     Route::post('/admin/awards/pick', [\App\Http\Controllers\AdminAwardsController::class, 'pick'])->name('admin.awards.pick');
     Route::post('/admin/awards/hide', [\App\Http\Controllers\AdminAwardsController::class, 'hide'])->name('admin.awards.hide');
