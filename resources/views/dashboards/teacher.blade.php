@@ -41,6 +41,7 @@
 <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>چهري سان Check In / Check Out</span></a>
                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Face Registration</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
                 <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>My Timetable</b><span>هفتي جا پيريڊ</span></a>
+                <a class="tile" href="{{ route('teacher.register.index', [], false) }}"><b>Office Register</b><span>آيل ۽ روانو ڊاڪ (رڳو ڏسڻ لاءِ)</span></a>
                 <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
                 <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>QR ڪوڊ سان شاگردن جي حاضري</span></a>
             </div>

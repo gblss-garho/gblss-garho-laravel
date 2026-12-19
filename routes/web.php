@@ -57,6 +57,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'destroy'])->whereNumber('id')->name('admin.certificates.destroy');
     Route::get('/admin/assets', [\App\Http\Controllers\AdminAssetController::class, 'index'])->name('admin.assets.index');
     Route::post('/admin/assets', [\App\Http\Controllers\AdminAssetController::class, 'store'])->name('admin.assets.store');
+    Route::get('/admin/register', [\App\Http\Controllers\OfficeRegisterController::class, 'index'])->name('admin.register.index');
+    Route::post('/admin/register', [\App\Http\Controllers\OfficeRegisterController::class, 'store'])->name('admin.register.store');
+    Route::get('/admin/register/print', [\App\Http\Controllers\OfficeRegisterController::class, 'print'])->name('admin.register.print');
+    Route::get('/admin/register/{id}/edit', [\App\Http\Controllers\OfficeRegisterController::class, 'edit'])->whereNumber('id')->name('admin.register.edit');
+    Route::put('/admin/register/{id}', [\App\Http\Controllers\OfficeRegisterController::class, 'update'])->whereNumber('id')->name('admin.register.update');
+    Route::patch('/admin/register/{id}/done', [\App\Http\Controllers\OfficeRegisterController::class, 'done'])->whereNumber('id')->name('admin.register.done');
+    Route::delete('/admin/register/{id}', [\App\Http\Controllers\OfficeRegisterController::class, 'destroy'])->whereNumber('id')->name('admin.register.destroy');
     Route::post('/admin/assets/import-hto', [\App\Http\Controllers\AdminAssetController::class, 'importHto'])->name('admin.assets.import-hto');
     Route::get('/admin/assets/print', [\App\Http\Controllers\AdminAssetController::class, 'print'])->name('admin.assets.print');
     Route::get('/admin/assets/{id}/edit', [\App\Http\Controllers\AdminAssetController::class, 'edit'])->whereNumber('id')->name('admin.assets.edit');
@@ -178,6 +185,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher/leave')->name('teac
     Route::post('/', [\App\Http\Controllers\TeacherLeaveController::class, 'store'])->name('store');
 });
 
+Route::middleware(['auth', 'role:teacher'])->get('/teacher/register', [\App\Http\Controllers\OfficeRegisterController::class, 'index'])->name('teacher.register.index');
 Route::middleware(['auth', 'role:teacher'])->prefix('teacher/student-leave')->name('teacher.student-leave.')->group(function () {
     Route::get('/', [\App\Http\Controllers\StudentLeaveController::class, 'index'])->name('index');
     Route::put('/{id}', [\App\Http\Controllers\StudentLeaveController::class, 'update'])->name('update');

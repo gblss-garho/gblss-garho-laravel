@@ -52,6 +52,7 @@
         <a class="tile" href="{{ route('admin.monthly-report', [], false) }}"><b>Monthly Report</b><span>مهيني جي رپورٽ، پرنٽ ۽ Excel</span></a>
         <a class="tile" href="{{ route('admin.certificates.index', [], false) }}"><b>Appreciation Certificate</b><span>استادن لاءِ تعريفي سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو</span></a>
         <a class="tile" href="{{ route('admin.assets.index', [], false) }}"><b>Asset Register</b><span>اسڪول جي سامان جو رجسٽر، تعداد ۽ حالت</span></a>
+        <a class="tile" href="{{ route('admin.register.index', [], false) }}"><b>Inward / Outward Register</b><span>آيل ۽ روانو خط/ڊاڪ جو رجسٽر</span></a>
         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
         <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>ڪلاس وار، 7 پيريڊ، سومر کان جمعو</span></a>
         <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>استاد، ڪلاس ۽ مضمون</span></a>
