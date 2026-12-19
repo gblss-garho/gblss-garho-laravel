@@ -1,0 +1,470 @@
+diff --git a/app/Http/Controllers/OfficeRegisterController.php b/app/Http/Controllers/OfficeRegisterController.php
+new file mode 100644
+index 0000000..8c6f906
+--- /dev/null
++++ b/app/Http/Controllers/OfficeRegisterController.php
+@@ -0,0 +1,169 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/** Inward / Outward (dak) register of the school office. The admin makes the entries; teachers can only look. */
++class OfficeRegisterController extends Controller
++{
++    public const MODES = ['By hand' => 'هٿ مرفت', 'Post' => 'ڊاڪ', 'Courier' => 'ڪوريئر', 'Email' => 'اي ميل', 'WhatsApp' => 'واٽس ايپ', 'Other' => 'ٻيو'];
++
++    /** The table is created on first use, so no migration has to be run on the server. */
++    private function ensureTable(): void
++    {
++        if (! Schema::hasTable('office_register')) {
++            Schema::create('office_register', function ($t) {
++                $t->id();
++                $t->string('direction', 3);            // in = inward, out = outward
++                $t->string('diary_no', 24)->nullable()->index();
++                $t->date('entry_date')->index();
++                $t->string('letter_no', 60)->nullable();
++                $t->date('letter_date')->nullable();
++                $t->string('party', 160);              // received from (in) / sent to (out)
++                $t->string('subject', 240);
++                $t->string('mode', 20)->nullable();
++                $t->string('status', 10)->default('Pending');
++                $t->string('remarks', 300)->nullable();
++                $t->timestamps();
++            });
++        }
++    }
++
++    private function isAdmin(Request $r): bool
++    {
++        return $r->user()->role === 'admin';
++    }
++
++    private function filters(Request $r): array
++    {
++        $dir = (string) $r->query('dir', '');
++        $date = fn ($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $r->query($k)) ? (string) $r->query($k) : '';
++
++        return [
++            'dir' => in_array($dir, ['in', 'out'], true) ? $dir : '',
++            'q' => trim((string) $r->query('q', '')),
++            'status' => in_array($r->query('status'), ['Pending', 'Done'], true) ? (string) $r->query('status') : '',
++            'from' => $date('from'), 'to' => $date('to'),
++        ];
++    }
++
++    private function query(array $f)
++    {
++        $q = DB::table('office_register');
++        if ($f['dir'] !== '') {
++            $q->where('direction', $f['dir']);
++        }
++        if ($f['status'] !== '') {
++            $q->where('status', $f['status']);
++        }
++        if ($f['from'] !== '') {
++            $q->where('entry_date', '>=', $f['from']);
++        }
++        if ($f['to'] !== '') {
++            $q->where('entry_date', '<=', $f['to']);
++        }
++        if ($f['q'] !== '') {
++            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $f['q']).'%';
++            $q->where(fn ($w) => $w->where('subject', 'like', $like)->orWhere('party', 'like', $like)->orWhere('letter_no', 'like', $like)->orWhere('diary_no', 'like', $like)->orWhere('remarks', 'like', $like));
++        }
++
++        return $q->orderByDesc('entry_date')->orderByDesc('id');
++    }
++
++    private function rules(): array
++    {
++        return [
++            'direction' => 'required|in:in,out',
++            'entry_date' => 'required|date|before_or_equal:today',
++            'letter_no' => 'nullable|string|max:60',
++            'letter_date' => 'nullable|date',
++            'party' => 'required|string|max:160',
++            'subject' => 'required|string|max:240',
++            'mode' => 'nullable|in:'.implode(',', array_keys(self::MODES)),
++            'status' => 'required|in:Pending,Done',
++            'remarks' => 'nullable|string|max:300',
++        ];
++    }
++
++    /** IN-2026-001 / OUT-2026-001: numbering restarts every year, separately for inward and outward. */
++    private function nextDiary(string $dir, string $date): string
++    {
++        $year = substr($date, 0, 4);
++        $prefix = strtoupper($dir).'-'.$year.'-';
++        $last = DB::table('office_register')->where('diary_no', 'like', $prefix.'%')->orderByDesc('diary_no')->value('diary_no');
++        $n = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
++
++        return $prefix.str_pad((string) $n, 3, '0', STR_PAD_LEFT);
++    }
++
++    public function index(Request $request)
++    {
++        $this->ensureTable();
++        $f = $this->filters($request);
++        $base = DB::table('office_register');
++
++        return view('register.index', [
++            'items' => $this->query($f)->limit(500)->get(), 'f' => $f, 'isAdmin' => $this->isAdmin($request), 'a' => null,
++            'counts' => [
++                'in' => (clone $base)->where('direction', 'in')->count(), 'out' => (clone $base)->where('direction', 'out')->count(),
++                'pending' => (clone $base)->where('status', 'Pending')->count(),
++            ],
++        ]);
++    }
++
++    public function print(Request $request)
++    {
++        $this->ensureTable();
++        $f = $this->filters($request);
++
++        return view('register.print', ['items' => $this->query($f)->get()->reverse()->values(), 'f' => $f, 'school' => DB::table('school_info')->first()]);
++    }
++
++    public function store(Request $request)
++    {
++        $this->ensureTable();
++        $d = $request->validate($this->rules());
++        $diary = $this->nextDiary($d['direction'], $d['entry_date']);
++        DB::table('office_register')->insert($d + ['diary_no' => $diary, 'created_at' => now(), 'updated_at' => now()]);
++
++        return redirect(route('admin.register.index', ['dir' => $d['direction']], false))->with('success', 'Register mein darj ho gaya: '.$diary);
++    }
++
++    public function edit(int $id)
++    {
++        $this->ensureTable();
++
++        return view('register.edit', ['a' => DB::table('office_register')->where('id', $id)->firstOrFail()]);
++    }
++
++    public function update(Request $request, int $id)
++    {
++        $this->ensureTable();
++        $d = $request->validate($this->rules());
++        $row = DB::table('office_register')->where('id', $id)->firstOrFail();
++        unset($d['direction']);   // the diary number belongs to the direction it was made in
++        DB::table('office_register')->where('id', $row->id)->update($d + ['updated_at' => now()]);
++
++        return redirect(route('admin.register.index', ['dir' => $row->direction], false))->with('success', 'Update ho gaya.');
++    }
++
++    public function done(int $id)
++    {
++        $this->ensureTable();
++        $row = DB::table('office_register')->where('id', $id)->firstOrFail();
++        DB::table('office_register')->where('id', $id)->update(['status' => $row->status === 'Done' ? 'Pending' : 'Done', 'updated_at' => now()]);
++
++        return back();
++    }
++
++    public function destroy(int $id)
++    {
++        $this->ensureTable();
++        DB::table('office_register')->where('id', $id)->delete();
++
++        return back()->with('success', 'Hata diya.');
++    }
++}
+diff --git a/resources/views/dashboards/admin.blade.php b/resources/views/dashboards/admin.blade.php
+index 9c26381..88fa081 100644
+--- a/resources/views/dashboards/admin.blade.php
++++ b/resources/views/dashboards/admin.blade.php
+@@ -52,6 +52,7 @@
+         <a class="tile" href="{{ route('admin.monthly-report', [], false) }}"><b>Monthly Report</b><span>مهيني جي رپورٽ، پرنٽ ۽ Excel</span></a>
+         <a class="tile" href="{{ route('admin.certificates.index', [], false) }}"><b>Appreciation Certificate</b><span>استادن لاءِ تعريفي سرٽيفڪيٽ ٺاهيو ۽ پرنٽ ڪريو</span></a>
+         <a class="tile" href="{{ route('admin.assets.index', [], false) }}"><b>Asset Register</b><span>اسڪول جي سامان جو رجسٽر، تعداد ۽ حالت</span></a>
++        <a class="tile" href="{{ route('admin.register.index', [], false) }}"><b>Inward / Outward Register</b><span>آيل ۽ روانو خط/ڊاڪ جو رجسٽر</span></a>
+         <a class="tile" href="{{ route('admin.staff-attendance', [], false) }}"><b>Staff Time In/Out</b><span>هر استاد جو وقت ۽ لوڪيشن</span></a>
+         <a class="tile" href="{{ route('admin.timetable.edit', [], false) }}"><b>Timetable</b><span>ڪلاس وار، 7 پيريڊ، سومر کان جمعو</span></a>
+         <a class="tile" href="{{ route('admin.teaching.index', [], false) }}"><b>Teaching Assignment</b><span>استاد، ڪلاس ۽ مضمون</span></a>
+diff --git a/resources/views/dashboards/teacher.blade.php b/resources/views/dashboards/teacher.blade.php
+index e925997..90c6977 100644
+--- a/resources/views/dashboards/teacher.blade.php
++++ b/resources/views/dashboards/teacher.blade.php
+@@ -41,6 +41,7 @@
+ <a class="tile" href="{{ route('teacher.attendance.index', [], false) }}"><b>Attendance</b><span>چهري سان Check In / Check Out</span></a>
+                 <a class="tile" href="{{ route('teacher.face.enroll', [], false) }}"><b>Face Registration</b><span>پنهنجو چهرو رجسٽر ڪريو</span></a>
+                 <a class="tile" href="{{ route('teacher.timetable', [], false) }}"><b>My Timetable</b><span>هفتي جا پيريڊ</span></a>
++                <a class="tile" href="{{ route('teacher.register.index', [], false) }}"><b>Office Register</b><span>آيل ۽ روانو ڊاڪ (رڳو ڏسڻ لاءِ)</span></a>
+                 <a class="tile" href="{{ route('teacher.daily-attendance', [], false) }}"><b>Daily Attendance</b><span>Present / Absent / Leave هٿ سان</span></a>
+                 <a class="tile" href="{{ route('teacher.qr.scan', [], false) }}"><b>QR Attendance</b><span>QR ڪوڊ سان شاگردن جي حاضري</span></a>
+             </div>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index a0d4910..6586a04 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -296,6 +296,7 @@
+             ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*'],
+             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
++            ['Office Register', route('teacher.register.index', [], false), 'teacher/register*'],
+             ['Notices', route('public.notices', [], false), 'notices*'],
+             ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*'],
+             ['Syllabus', route('public.syllabus', [], false), 'syllabus*'],
+@@ -338,6 +339,7 @@
+             ['Relief Roster', route('admin.relief', [], false), 'admin/relief*'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
+             ['Asset Register', route('admin.assets.index', [], false), 'admin/assets*'],
++            ['Office Register', route('admin.register.index', [], false), 'admin/register*'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
+@@ -440,6 +442,7 @@
+             ['Relief Roster', route('admin.relief', [], false), 'admin/relief*', '🔄'],
+             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
+             ['Asset Register', route('admin.assets.index', [], false), 'admin/assets*', '🗃️'],
++            ['Office Register', route('admin.register.index', [], false), 'admin/register*', '📮'],
+             ['E-Library', route('public.elibrary', [], false), 'e-library*', '📚'],
+             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*', '🧸'],
+             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*', '🎬'],
+@@ -483,6 +486,7 @@
+                 ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*', '🏖️'],
+                 ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*', '📝'],
+                 ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*', '🕒'],
++                ['Office Register', route('teacher.register.index', [], false), 'teacher/register*', '📮'],
+                 ['Notices', route('public.notices', [], false), 'notices*', '📢'],
+                 ['Date Sheet', route('public.datesheet', [], false), 'date-sheet*', '🗓️'],
+                 ['Syllabus', route('public.syllabus', [], false), 'syllabus*', '📚'],
+@@ -532,7 +536,7 @@
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
+-                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints'],
++                    'Inbox' => ['Contact Msgs', 'Contact Messages', 'Complaints', 'Office Register'],
+                     'System' => ['Security', 'Security Logs', 'Activity', 'Activity Log', 'Backups', 'Settings', 'School Settings', 'Asset Register'],
+                 ],
+                 'teacher' => [
+@@ -541,7 +545,7 @@
+                     'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
+                     'Library' => ['E-Library', 'Kids Corner', 'Dictionary', 'Library Manage'],
+                     'Cards' => ['ID Card', 'Staff ID Card', 'Admit Card'],
+-                    'Info' => ['Notices', 'Downloads'],
++                    'Info' => ['Notices', 'Downloads', 'Office Register'],
+                 ],
+                 'public' => [
+                     'Results' => ['Results', 'Toppers'],
+diff --git a/resources/views/register/_form.blade.php b/resources/views/register/_form.blade.php
+new file mode 100644
+index 0000000..38b5626
+--- /dev/null
++++ b/resources/views/register/_form.blade.php
+@@ -0,0 +1,15 @@
++@php $v = fn ($k, $d = '') => old($k, $a->$k ?? $d); $modes = \App\Http\Controllers\OfficeRegisterController::MODES; @endphp
++@if (! $a)
++    <label>Type <span class="sd">(قسم)</span>
++        <select name="direction"><option value="in" @selected($v('direction', $dir ?? 'in') === 'in')>Inward — آيل</option><option value="out" @selected($v('direction', $dir ?? 'in') === 'out')>Outward — روانو</option></select></label>
++@endif
++<label>Date <span class="sd">(تاريخ)</span> <input type="date" name="entry_date" value="{{ substr($v('entry_date', now()->toDateString()), 0, 10) }}" max="{{ now()->toDateString() }}" required></label>
++<label>Letter No. <span class="sd">(خط نمبر)</span> <input type="text" name="letter_no" value="{{ $v('letter_no') }}" maxlength="60"></label>
++<label>Letter date <span class="sd">(خط جي تاريخ)</span> <input type="date" name="letter_date" value="{{ $v('letter_date') ? substr($v('letter_date'), 0, 10) : '' }}"></label>
++<label>From / To <span class="sd">(ڪنهن کان آيو / ڪنهن ڏانهن موڪليو)</span> <input type="text" name="party" value="{{ $v('party') }}" required maxlength="160" placeholder="e.g. ADEO Ketibandar, DEO Thatta"></label>
++<label>Subject <span class="sd">(موضوع)</span> <input type="text" name="subject" value="{{ $v('subject') }}" required maxlength="240"></label>
++<label>Mode <span class="sd">(ذريعو)</span>
++    <select name="mode"><option value="">—</option>@foreach ($modes as $k => $sd)<option value="{{ $k }}" @selected($v('mode') === $k)>{{ $k }} — {{ $sd }}</option>@endforeach</select></label>
++<label>Status <span class="sd">(حالت)</span>
++    <select name="status"><option value="Pending" @selected($v('status', 'Pending') === 'Pending')>Pending — باقي</option><option value="Done" @selected($v('status') === 'Done')>Done — مڪمل</option></select></label>
++<label>Remarks <span class="sd">(ريمارڪس)</span> <input type="text" name="remarks" value="{{ $v('remarks') }}" maxlength="300"></label>
+diff --git a/resources/views/register/edit.blade.php b/resources/views/register/edit.blade.php
+new file mode 100644
+index 0000000..0c39337
+--- /dev/null
++++ b/resources/views/register/edit.blade.php
+@@ -0,0 +1,14 @@
++@extends('layouts.portal')
++
++@section('title', 'Edit Register Entry')
++
++@section('content')
++    <div class="page-title"><h1>Edit {{ $a->diary_no }}</h1></div>
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++    <form class="card" method="POST" action="{{ route('admin.register.update', $a->id, false) }}">
++        @csrf @method('PUT')
++        <input type="hidden" name="direction" value="{{ $a->direction }}">
++        @include('register._form')
++        <button type="submit">Save</button> <a href="{{ route('admin.register.index', ['dir' => $a->direction], false) }}">Cancel</a>
++    </form>
++@endsection
+diff --git a/resources/views/register/index.blade.php b/resources/views/register/index.blade.php
+new file mode 100644
+index 0000000..afd71fb
+--- /dev/null
++++ b/resources/views/register/index.blade.php
+@@ -0,0 +1,65 @@
++@extends('layouts.portal')
++
++@section('title', 'Office Register')
++
++@section('content')
++    @php $base = $isAdmin ? 'admin.register.index' : 'teacher.register.index'; @endphp
++    <div class="page-title"><h1>Inward / Outward Register</h1></div>
++    <p class="sd sd-note">اسڪول آفيس جو آيل ۽ روانو ٿيل خط/ڊاڪ جو رجسٽر.@if (! $isAdmin) رڳو ڏسڻ لاءِ؛ اندراج هيڊ ماستر ڪندو.@endif</p>
++    @if (session('success'))<div class="ok">{{ session('success') }}</div>@endif
++    @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
++
++    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
++        <a href="{{ route($base, [], false) }}" style="padding:5px 14px;border-radius:999px;border:1px solid #cfd8cf;{{ $f['dir'] === '' ? 'background:#0F5132;color:#fff' : '' }}">All <b>{{ $counts['in'] + $counts['out'] }}</b></a>
++        <a href="{{ route($base, ['dir' => 'in'], false) }}" style="padding:5px 14px;border-radius:999px;border:1px solid #cfd8cf;{{ $f['dir'] === 'in' ? 'background:#0F5132;color:#fff' : '' }}">Inward <span class="sd">آيل</span> <b>{{ $counts['in'] }}</b></a>
++        <a href="{{ route($base, ['dir' => 'out'], false) }}" style="padding:5px 14px;border-radius:999px;border:1px solid #cfd8cf;{{ $f['dir'] === 'out' ? 'background:#0F5132;color:#fff' : '' }}">Outward <span class="sd">روانو</span> <b>{{ $counts['out'] }}</b></a>
++        <a href="{{ route($base, ['status' => 'Pending'], false) }}" style="padding:5px 14px;border-radius:999px;border:1px solid #e2c27a;background:#fff6dc">Pending <span class="sd">باقي</span> <b>{{ $counts['pending'] }}</b></a>
++    </div>
++
++    @if ($isAdmin)
++        <details @if ($errors->any()) open @endif>
++            <summary><b>＋ New entry</b> <span class="sd">(نئون اندراج)</span></summary>
++            <form class="card" method="POST" action="{{ route('admin.register.store', [], false) }}">
++                @csrf
++                @include('register._form', ['dir' => $f['dir'] ?: 'in'])
++                <button type="submit">Save</button>
++            </form>
++        </details>
++    @endif
++
++    <form class="card" method="GET" action="{{ route($base, [], false) }}" style="margin-top:10px">
++        <input type="hidden" name="dir" value="{{ $f['dir'] }}">
++        <label>Search <input type="text" name="q" value="{{ $f['q'] }}" placeholder="subject / from / letter no / IN-2026-001"></label>
++        <label>From date <input type="date" name="from" value="{{ $f['from'] }}"></label>
++        <label>To date <input type="date" name="to" value="{{ $f['to'] }}"></label>
++        <label>Status <select name="status"><option value="">All</option><option value="Pending" @selected($f['status'] === 'Pending')>Pending</option><option value="Done" @selected($f['status'] === 'Done')>Done</option></select></label>
++        <button type="submit">Filter</button>
++        @if ($isAdmin)<a href="{{ route('admin.register.print', array_filter($f), false) }}" target="_blank" style="margin-left:10px">🖨 Print</a>@endif
++    </form>
++
++    @if ($items->isEmpty())
++        <p>ڪو اندراج ناهي.</p>
++    @else
++        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
++            <tr style="text-align:left;border-bottom:2px solid #ddd"><th>Diary No</th><th>Date</th><th>Letter</th><th>From / To</th><th>Subject</th><th>Status</th>@if ($isAdmin)<th></th>@endif</tr>
++            @foreach ($items as $i)
++                <tr style="border-bottom:1px solid #eee;vertical-align:top">
++                    <td style="white-space:nowrap"><b style="color:{{ $i->direction === 'in' ? '#1E4E8C' : '#9A2A5C' }}">{{ $i->diary_no }}</b><br><small style="color:#777">{{ $i->direction === 'in' ? 'Inward' : 'Outward' }}</small></td>
++                    <td style="white-space:nowrap">{{ \Illuminate\Support\Carbon::parse($i->entry_date)->format('d M Y') }}</td>
++                    <td>{{ $i->letter_no }}@if ($i->letter_date)<br><small style="color:#777">{{ \Illuminate\Support\Carbon::parse($i->letter_date)->format('d M Y') }}</small>@endif</td>
++                    <td>{{ $i->party }}@if ($i->mode)<br><small style="color:#777">{{ $i->mode }}</small>@endif</td>
++                    <td>{{ $i->subject }}@if ($i->remarks)<br><small style="color:#777">{{ $i->remarks }}</small>@endif</td>
++                    <td style="font-weight:700;color:{{ $i->status === 'Done' ? '#1b7a4d' : '#a87400' }}">{{ $i->status }}</td>
++                    @if ($isAdmin)
++                        <td style="white-space:nowrap">
++                            <form method="POST" action="{{ route('admin.register.done', $i->id, false) }}" style="display:inline">@csrf @method('PATCH')<button type="submit" style="padding:2px 10px">{{ $i->status === 'Done' ? 'Reopen' : 'Done' }}</button></form>
++                            <a href="{{ route('admin.register.edit', $i->id, false) }}">Edit</a>
++                            <form method="POST" action="{{ route('admin.register.destroy', $i->id, false) }}" style="display:inline" onsubmit="return confirm('Delete this entry?')">@csrf @method('DELETE')<button type="submit" style="padding:2px 10px">Delete</button></form>
++                        </td>
++                    @endif
++                </tr>
++            @endforeach
++        </table></div>
++        @if ($items->count() >= 500)<p class="sd sd-note">پهرين 500 اندراج ڏيکاريا ويا آهن. فلٽر استعمال ڪريو.</p>@endif
++    @endif
++@endsection
+diff --git a/resources/views/register/print.blade.php b/resources/views/register/print.blade.php
+new file mode 100644
+index 0000000..355d111
+--- /dev/null
++++ b/resources/views/register/print.blade.php
+@@ -0,0 +1,73 @@
++@php
++    $sch = $school->name ?? 'Government Boys Lower Secondary School Garho';
++    $schSd = $school->sindhi_name ?? '';
++    $principal = $school->principal_name ?? '';
++    $logo = file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg');
++    $title = ['in' => ['Inward Register', 'آيل رجسٽر'], 'out' => ['Outward Register', 'روانو رجسٽر'], '' => ['Inward / Outward Register', 'آيل / روانو رجسٽر']][$f['dir']];
++    $sub = collect([$f['from'] ? 'From '.\Illuminate\Support\Carbon::parse($f['from'])->format('d M Y') : null, $f['to'] ? 'To '.\Illuminate\Support\Carbon::parse($f['to'])->format('d M Y') : null, $f['status'] ? 'Status: '.$f['status'] : null, $f['q'] ? 'Search: '.$f['q'] : null])->filter()->implode(' · ');
++@endphp
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>{{ $title[0] }}</title>
++<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
++<style>
++    @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); }
++    @page { size: A4 landscape; margin: 8mm; }
++    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
++    :root { --g: #0F5132; --g2: #1b7a4d; --gold: #DBB43C; --ink: #1f2a24; }
++    body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); font-size: 11.5px; margin: 0; padding: 8px; background: #eef1ee; }
++    .sd { font-family: 'CustomSindhi', 'Noto Naskh Arabic', serif; direction: rtl; unicode-bidi: embed; line-height: 1.6; }
++    .pg { width: 281mm; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,.15); padding-bottom: 14px; }
++    .head { background: linear-gradient(135deg, #0a3a24, #1b7a4d); color: #fff; padding: 8px 16px; text-align: center; border-bottom: 4px solid var(--gold); position: relative; }
++    .head img { position: absolute; left: 14px; top: 8px; width: 46px; height: 46px; background: #fff; border-radius: 50%; padding: 3px; object-fit: contain; }
++    .head h1 { font-family: 'Baloo 2', 'Inter', sans-serif; font-size: 17px; margin: 0; }
++    .head .sd-n { font-size: 14px; color: #f4e4a6; }
++    .pill { display: inline-block; margin-top: 4px; background: var(--gold); color: #3a2c00; border-radius: 999px; padding: 2px 16px; font-weight: 700; font-size: 12.5px; }
++    .pill .sd { font-size: 13px; margin-left: 8px; }
++    .sub { margin: 8px 14px 4px; color: #555; font-size: 11px; }
++    table { width: calc(100% - 28px); margin: 4px 14px; border-collapse: collapse; }
++    th { background: var(--g); color: #fff; padding: 5px 4px; font-size: 10.5px; text-align: left; vertical-align: top; }
++    th .sd { display: block; font-size: 11px; color: #f4e4a6; font-weight: 400; direction: ltr; text-align: left; }
++    td { padding: 5px 4px; border-bottom: 1px solid #d8e4d8; font-size: 11px; vertical-align: top; }
++    tr:nth-child(even) td { background: #f6f9f6; }
++    td small { color: #777; display: block; }
++    .sign { display: flex; justify-content: space-between; margin: 28px 14px 0; }
++    .sign div { width: 28%; border-top: 1px solid #333; text-align: center; padding-top: 2px; font-size: 11px; } .sign .sd { font-size: 12px; display: block; }
++    .bar { text-align: center; margin: 4px 0 10px; } .bar button { padding: 8px 22px; border-radius: 8px; border: 0; background: var(--g); color: #fff; font-size: 14px; }
++    @media print { body { background: #fff; padding: 0; } .bar { display: none; } .pg { margin: 0; border-radius: 0; box-shadow: none; width: auto; } thead { display: table-header-group; } tr { page-break-inside: avoid; } }
++</style>
++</head>
++<body>
++<div class="bar"><button onclick="window.print()">Print</button></div>
++<div class="pg">
++    <div class="head">
++        <img src="{{ $logo }}" alt="">
++        <h1>{{ $sch }}</h1>
++        @if ($schSd)<div class="sd sd-n">{{ $schSd }}</div>@endif
++        <div class="pill">{{ $title[0] }}<span class="sd">{{ $title[1] }}</span></div>
++    </div>
++    <div class="sub">As on {{ now()->format('d M Y') }}@if ($sub) · {{ $sub }}@endif · {{ $items->count() }} entries</div>
++    <table>
++        <thead><tr>
++            <th>Diary No<span class="sd">ڊائري نمبر</span></th><th>Date<span class="sd">تاريخ</span></th><th>Letter No / Date<span class="sd">خط نمبر / تاريخ</span></th>
++            <th>From / To<span class="sd">کان / ڏانهن</span></th><th>Subject<span class="sd">موضوع</span></th><th>Mode<span class="sd">ذريعو</span></th><th>Status<span class="sd">حالت</span></th><th>Remarks<span class="sd">ريمارڪس</span></th>
++        </tr></thead>
++        @foreach ($items as $i)
++            <tr>
++                <td><b>{{ $i->diary_no }}</b></td><td>{{ \Illuminate\Support\Carbon::parse($i->entry_date)->format('d M Y') }}</td>
++                <td>{{ $i->letter_no }}@if ($i->letter_date)<small>{{ \Illuminate\Support\Carbon::parse($i->letter_date)->format('d M Y') }}</small>@endif</td>
++                <td>{{ $i->party }}</td><td>{{ $i->subject }}</td><td>{{ $i->mode }}</td><td>{{ $i->status }}</td><td>{{ $i->remarks }}</td>
++            </tr>
++        @endforeach
++    </table>
++    <div class="sign">
++        <div>Clerk / In-charge<span class="sd">ڪلارڪ / انچارج</span></div>
++        <div>Date<span class="sd">تاريخ</span></div>
++        <div>{{ $principal ?: 'Head Master' }}<span class="sd">هيڊ ماستر</span></div>
++    </div>
++</div>
++</body>
++</html>
+diff --git a/routes/web.php b/routes/web.php
+index 32b138a..7f21232 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -57,6 +57,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
+     Route::delete('/admin/certificates/{id}', [\App\Http\Controllers\AdminCertificateController::class, 'destroy'])->whereNumber('id')->name('admin.certificates.destroy');
+     Route::get('/admin/assets', [\App\Http\Controllers\AdminAssetController::class, 'index'])->name('admin.assets.index');
+     Route::post('/admin/assets', [\App\Http\Controllers\AdminAssetController::class, 'store'])->name('admin.assets.store');
++    Route::get('/admin/register', [\App\Http\Controllers\OfficeRegisterController::class, 'index'])->name('admin.register.index');
++    Route::post('/admin/register', [\App\Http\Controllers\OfficeRegisterController::class, 'store'])->name('admin.register.store');
++    Route::get('/admin/register/print', [\App\Http\Controllers\OfficeRegisterController::class, 'print'])->name('admin.register.print');
++    Route::get('/admin/register/{id}/edit', [\App\Http\Controllers\OfficeRegisterController::class, 'edit'])->whereNumber('id')->name('admin.register.edit');
++    Route::put('/admin/register/{id}', [\App\Http\Controllers\OfficeRegisterController::class, 'update'])->whereNumber('id')->name('admin.register.update');
++    Route::patch('/admin/register/{id}/done', [\App\Http\Controllers\OfficeRegisterController::class, 'done'])->whereNumber('id')->name('admin.register.done');
++    Route::delete('/admin/register/{id}', [\App\Http\Controllers\OfficeRegisterController::class, 'destroy'])->whereNumber('id')->name('admin.register.destroy');
+     Route::post('/admin/assets/import-hto', [\App\Http\Controllers\AdminAssetController::class, 'importHto'])->name('admin.assets.import-hto');
+     Route::get('/admin/assets/print', [\App\Http\Controllers\AdminAssetController::class, 'print'])->name('admin.assets.print');
+     Route::get('/admin/assets/{id}/edit', [\App\Http\Controllers\AdminAssetController::class, 'edit'])->whereNumber('id')->name('admin.assets.edit');
+@@ -178,6 +185,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher/leave')->name('teac
+     Route::post('/', [\App\Http\Controllers\TeacherLeaveController::class, 'store'])->name('store');
+ });
+ 
++Route::middleware(['auth', 'role:teacher'])->get('/teacher/register', [\App\Http\Controllers\OfficeRegisterController::class, 'index'])->name('teacher.register.index');
+ Route::middleware(['auth', 'role:teacher'])->prefix('teacher/student-leave')->name('teacher.student-leave.')->group(function () {
+     Route::get('/', [\App\Http\Controllers\StudentLeaveController::class, 'index'])->name('index');
+     Route::put('/{id}', [\App\Http\Controllers\StudentLeaveController::class, 'update'])->name('update');
