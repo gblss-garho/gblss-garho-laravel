@@ -603,17 +603,19 @@
     </div>
     <div class="ajrak"></div>
 </header>
-@if (in_array($role, ['admin', 'teacher'], true))
+@if (true)
 @php
     $iconOf = [];
     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
     $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Leave Balance' => '🧮', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
+    $iconOf += ['Parents Corner' => '♧', 'Textbooks' => '📚', 'Leaving Cert.' => '📜', 'Downloads' => '⬇️'];
+    $groupIcon += ['Results' => '📊', 'Learning' => '📖', 'Notices' => '📢', 'School' => '🏫', 'Contact' => '📞'];
 @endphp
 <aside class="sb" id="sb" aria-label="Menu">
     <div class="sb-head">
         <img src="{{ $logo }}" alt="">
-        <div><b>{{ \Illuminate\Support\Str::limit($u->name ?? 'User', 22) }}</b><small>{{ $role === 'admin' ? 'Admin' : 'Teacher' }}</small></div>
+        <div><b>{{ \Illuminate\Support\Str::limit($u->name ?? 'GBLSS Garho', 22) }}</b><small>{{ $role === 'admin' ? 'Admin' : ($role === 'teacher' ? 'Teacher' : 'Parents &amp; Visitors') }}</small></div>
         <button type="button" class="sb-x" id="sbClose" aria-label="Close">&#10005;</button>
     </div>
     <div class="sb-list">
@@ -631,6 +633,9 @@
                 </details>
             @endif
         @endforeach
+        @if (! $u)
+            <a href="{{ route('login', [], false) }}" class="sb-i"><span class="ic">🔑</span>Staff Login</a>
+        @endif
     </div>
 </aside>
 <div class="sb-back" id="sbBack"></div>
@@ -724,6 +729,22 @@
 })();
 </script>
 
+<style>
+body:not(.has-sb) .sb { display:flex; visibility:hidden; transition:transform .22s ease, visibility 0s linear .22s; }
+body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease; }
+</style>
+<script>
+(function () {
+    var sb = document.getElementById('sb'), x0 = null;
+    if (!sb) { return; }
+    sb.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    sb.addEventListener('touchend', function (e) {
+        if (x0 === null) { return; }
+        var dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (dx < -70) { var c = document.getElementById('sbClose'); if (c) { c.click(); } }
+    });
+})();
+</script>
 <main>
     <div class="wrap">
         @yield('content')
