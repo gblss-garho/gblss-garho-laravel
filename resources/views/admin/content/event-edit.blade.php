@@ -10,7 +10,7 @@
     @endif
     <form method="POST" action="{{ route('admin.content.event.update', $event->id) }}">
         @csrf @method('PUT')
-        <p>Naam: <input name="title" value="{{ old('title', $event->title) }}" style="width:80%" required></p>
+        <p>Name / نالو: <input name="title" value="{{ old('title', $event->title) }}" style="width:80%" required></p>
         <p>Date: <input type="date" name="date" value="{{ old('date', substr($event->date, 0, 10)) }}" required></p>
         <p>Type: <input name="type" list="etypes" value="{{ old('type', $event->type) }}">
             <datalist id="etypes"><option value="event"><option value="holiday"><option value="celebration"><option value="exam"></datalist></p>

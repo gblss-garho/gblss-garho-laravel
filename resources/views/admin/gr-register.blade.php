@@ -8,7 +8,7 @@
     <p class="sd sd-note">جنرل رجسٽر: GR نمبر 1 کان وٺي تازو داخلا تائين سمورا شاگرد.</p>
 
     <p><a class="btn" href="{{ route('admin.students.create', ['gr' => $last + 1], false) }}">+ نئون داخلو (New Entry) &mdash; GR {{ $last + 1 }}</a>
-        <form method="POST" action="{{ route('admin.gr-register.sync') }}" style="display:inline" onsubmit="return confirm('Jo students register mein nahi hain unki entries add ho jayengi. Theek hai?')">@csrf <button type="submit">↻ Sync GR Register</button></form></p>
+        <form method="POST" action="{{ route('admin.gr-register.sync') }}" style="display:inline" onsubmit="return confirm('Entries will be added for students not yet in the register. Continue? / جيڪي شاگرد رجسٽر ۾ ناهن تن جون داخلائون شامل ٿينديون. ٺيڪ آهي؟')">@csrf <button type="submit">↻ Sync GR Register</button></form></p>
 
     <div class="fb-sum" style="flex-wrap:wrap">
         <span>Total: <b>{{ $total }}</b></span>
@@ -34,7 +34,7 @@
     </details>
 
     <form method="GET" action="{{ route('admin.gr-register', [], false) }}">
-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
+        <input type="text" name="q" value="{{ $q }}" placeholder="Name, father or GR number / نالو، والد يا GR نمبر" style="width:55%">
         <select name="f">
             <option value="all" @selected($f === 'all')>سڀ (1 &ndash; {{ $last }})</option>
             <option value="active" @selected($f === 'active')>Active</option>
@@ -73,7 +73,7 @@
     </table></div>
 
     <p>
-        @if ($page > 1)<a href="{{ request()->fullUrlWithQuery(['page' => $page - 1]) }}">&larr; Pichla</a>@endif
+        @if ($page > 1)<a href="{{ request()->fullUrlWithQuery(['page' => $page - 1]) }}">&larr; Previous / اڳيون</a>@endif
         @if ($page < $pages) <a href="{{ request()->fullUrlWithQuery(['page' => $page + 1]) }}">Agla &rarr;</a>@endif
     </p>
 @endsection

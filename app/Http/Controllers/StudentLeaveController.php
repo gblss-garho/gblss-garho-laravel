@@ -55,7 +55,7 @@ class StudentLeaveController extends Controller
             }
         }
 
-        return back()->with('ok', 'Status badal gaya.');
+        return back()->with('ok', 'Status changed. / حالت بدلجي وئي.');
     }
 
     public function file(Request $request, string $id)

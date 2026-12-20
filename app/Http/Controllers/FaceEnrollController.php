@@ -27,7 +27,7 @@ class FaceEnrollController extends Controller
     {
         $teacher = $request->user()->teacher;
         if (! $teacher) {
-            return back()->withErrors(['face' => 'Aapke account se koi teacher record linked nahi hai.']);
+            return back()->withErrors(['face' => 'No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.']);
         }
 
         if ($err = $this->liveness->verify($request, $teacher, 'enroll')) {
@@ -40,7 +40,7 @@ class FaceEnrollController extends Controller
         $teacher->save();
 
         return redirect(route('teacher.attendance.index', [], false))
-            ->with('status', 'Chehra successfully enroll ho gaya. Ab aap face se check-in/check-out kar sakte hain.');
+            ->with('status', 'Face enrolled successfully. You can now check in/out with your face. / چهرو ڪامياب رجسٽر ٿي ويو. هاڻي توهان چهري سان چيڪ ان/آئوٽ ڪري سگهو ٿا.');
     }
 
     /** Shared by the attendance controller too — decode + validate a descriptor JSON string. */
@@ -50,14 +50,14 @@ class FaceEnrollController extends Controller
 
         if (! is_array($data) || count($data) !== 128) {
             throw ValidationException::withMessages([
-                'attendance' => 'Chehra capture theek se nahi hua. Dobara try karen.',
+                'attendance' => 'Face capture failed. Please try again. / چهرو صحيح ڪئپچر نه ٿيو. ٻيهر ڪوشش ڪريو.',
             ]);
         }
 
         foreach ($data as $value) {
             if (! is_numeric($value)) {
                 throw ValidationException::withMessages([
-                    'attendance' => 'Chehra capture theek se nahi hua. Dobara try karen.',
+                    'attendance' => 'Face capture failed. Please try again. / چهرو صحيح ڪئپچر نه ٿيو. ٻيهر ڪوشش ڪريو.',
                 ]);
             }
         }

@@ -29,7 +29,7 @@
         </table>
     @endif
 
-    <h2>Jari kiye gaye certificates</h2>
+    <h2>Issued certificates <span class="sd">/ جاري ڪيل سرٽيفڪيٽ</span></h2>
     @if ($certificates->isEmpty())
         <p class="sd">هن سال ۾ ڪو رڪارڊ نه مليو.</p>
     @else

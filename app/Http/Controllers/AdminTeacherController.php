@@ -91,7 +91,7 @@ class AdminTeacherController extends Controller
             $this->saveClasses($teacher->id, $data['classes'] ?? '');
         });
 
-        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher add ho gaya.');
+        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher added. / استاد شامل ٿيو.');
     }
 
     public function edit(Teacher $teacher)
@@ -121,7 +121,7 @@ class AdminTeacherController extends Controller
             $this->saveClasses($teacher->id, $data['classes'] ?? '');
         });
 
-        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher update ho gaya.');
+        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher updated. / استاد اپڊيٽ ٿيو.');
     }
 
     public function destroy(Teacher $teacher)
@@ -134,6 +134,6 @@ class AdminTeacherController extends Controller
             }
         });
 
-        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher delete ho gaya.');
+        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher deleted. / استاد ڊليٽ ٿيو.');
     }
 }

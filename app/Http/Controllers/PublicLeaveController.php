@@ -44,6 +44,6 @@ class PublicLeaveController extends PublicLookupController
 
         \App\Services\HeadMasterNotifier::leaveApplied($student->name, (string) $student->class, (string) $request->input('leave_date'), (string) $request->input('purpose'));
 
-        return $this->renderStudent($student, $request->input('dob'), 'Aap ki arzi school ko bhej di gayi hai. Shukriya.');
+        return $this->renderStudent($student, $request->input('dob'), 'Your application has been sent to the school. Thank you. / توهان جي درخواست اسڪول ڏانهن موڪلي وئي آهي. مهرباني.');
     }
 }

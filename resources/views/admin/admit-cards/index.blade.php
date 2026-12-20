@@ -7,7 +7,7 @@
     <p class="sd sd-note">امتحان لاءِ ايڊمٽ ڪارڊ ڏسو ۽ پرنٽ ڪريو. پوري ڪلاس لاءِ "Print All" استعمال ڪريو.</p>
 
     <form method="GET" action="{{ route('admin.admit-cards.index', [], false) }}">
-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
+        <input type="text" name="q" value="{{ $q }}" placeholder="Name or GR number / نالو يا GR نمبر" style="width:70%">
         <button type="submit">Search</button>
     </form>
 

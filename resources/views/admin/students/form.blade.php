@@ -4,7 +4,7 @@
 
 @section('content')
     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
-    <h1>{{ $student ? 'Student edit' : 'Naya student' }}</h1>
+    <h1>{{ $student ? 'Student edit' : 'New student / نئون شاگرد' }}</h1>
 
     @if ($errors->any())
         <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
@@ -30,7 +30,7 @@
         @else
             <p id="grBox">GR number<br><input name="gr_number" value="{{ $student ? $f('gr_number') : old('gr_number', $nextGr ?? '') }}" inputmode="numeric" @if (! $student) data-req @else required @endif></p>
         @endif
-        <p>Naam<br><input name="name" value="{{ $f('name') }}" required></p>
+        <p>Name / نالو<br><input name="name" value="{{ $f('name') }}" required></p>
         <p>پيءُ جو نالو<br><input name="father_name" value="{{ $f('father_name') }}"></p>
         <p>Date of birth<br><input type="date" name="dob" value="{{ $f('dob') }}"></p>
         <p>Class<br><input name="class" value="{{ $f('class') }}" required></p>

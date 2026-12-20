@@ -18,7 +18,7 @@
     @endif
 
     <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-        <form method="POST" action="{{ route('admin.assets.import-hto', [], false) }}" onsubmit="return confirm('HTO list (12-10-2024) ke 23 items register mein daalein?')">@csrf
+        <form method="POST" action="{{ route('admin.assets.import-hto', [], false) }}" onsubmit="return confirm('Add the 23 items of the HTO list (12-10-2024) to the register? / HTO لسٽ (12-10-2024) جون 23 شيون رجسٽر ۾ داخل ڪجن؟')">@csrf
             <button type="submit">⬇ Import HTO list (12-10-2024)</button></form>
         <a href="{{ route('admin.assets.print', ['hto' => 1], false) }}" target="_blank">🖨 Print HTO format</a>
         <span class="sd sd-note" style="margin:0">هينڊنگ ٽيڪنگ اوور (HTO) جي لسٽ هڪ ڪلڪ ۾ رجسٽر ۾ شامل ڪريو يا ان فارميٽ ۾ پرنٽ ڪريو.</span>

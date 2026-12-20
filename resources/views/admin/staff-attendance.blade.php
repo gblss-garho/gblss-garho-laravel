@@ -22,7 +22,7 @@
                     @foreach ($teachers as $t)<option value="{{ $t->id }}" @selected($t->id === $teacherId)>{{ $t->name }}</option>@endforeach
                 </select>
             </label>
-            <button class="sa-btn" type="submit">Dikhayein</button>
+            <button class="sa-btn" type="submit">Show / ڏيکاريو</button>
         </form>
 
         <div class="sa-scroll"><table class="sa-t">
@@ -40,12 +40,12 @@
                         <td><b>{{ $r['in'] }}</b></td>
                         <td>{{ $r['out'] ?? '—' }}</td>
                         <td>{{ $r['hours'] ?? '—' }}</td>
-                        <td>{{ $r['late'] > 0 ? $r['late'].' min' : 'Waqt par' }}</td>
+                        <td>{{ $r['late'] > 0 ? $r['late'].' min' : 'On time / وقت تي' }}</td>
                         <td>{{ $r['in_dist'] !== null ? $r['in_dist'].' m' : '—' }} / {{ $r['out_dist'] !== null ? $r['out_dist'].' m' : '—' }}@if ($r['in_acc'] !== null)<small>GPS &plusmn;{{ $r['in_acc'] }} m</small>@endif</td>
                         <td>@if ($r['in_photo'])<a href="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'in'], false) }}" target="_blank" rel="noopener"><img class="sa-ph" loading="lazy" alt="In" src="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'in'], false) }}"></a>@endif @if ($r['out_photo'])<a href="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'out'], false) }}" target="_blank" rel="noopener"><img class="sa-ph" loading="lazy" alt="Out" src="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'out'], false) }}"></a>@endif @unless ($r['in_photo'] || $r['out_photo'])—@endunless</td>
                         <td>@foreach ($r['flags'] as $f)<span class="sa-flag">{{ $f }}</span>@endforeach</td>
                     @else
-                        <td colspan="7" class="sa-none">{{ ['absent' => 'Absent', 'leave' => 'Chhutti (approved)', 'off' => 'School band', 'pending' => 'Abhi baqi'][$r['status']] ?? '' }}</td>
+                        <td colspan="7" class="sa-none">{{ ['absent' => 'Absent', 'leave' => 'Leave (approved) / موڪل (منظور)', 'off' => 'School off / اسڪول بند', 'pending' => 'Pending / باقي'][$r['status']] ?? '' }}</td>
                     @endif
                 </tr>
             @empty
@@ -58,7 +58,7 @@
         <h3 class="sa-h">Refused koshishen</h3>
         <p class="sa-note">جڏهن ڪنهن اسڪول کان ٻاهران يا ڪمزور/غلط لوڪيشن سان حاضري لڳائڻ جي ڪوشش ڪئي، يا چهرو ميچ نه ٿيو.</p>
         <div class="sa-scroll"><table class="sa-t">
-            <thead><tr><th class="nm">Teacher</th><th>Waqt</th><th>Kya hua</th></tr></thead>
+            <thead><tr><th class="nm">Teacher</th><th>Time / وقت</th><th>Status / ڪهڙي حالت</th></tr></thead>
             <tbody>
             @forelse ($attempts as $a)
                 <tr><td class="nm">{{ $a['name'] }}</td><td>{{ $a['at']->format('d M, h:i A') }}</td><td>{{ $a['what'] }}</td></tr>

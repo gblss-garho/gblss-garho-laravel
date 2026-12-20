@@ -18,7 +18,7 @@
         <form method="POST" action="{{ route('admin.datesheets.publish', $sheet->id, false) }}" style="margin-top:8px">
             @csrf @method('PUT')
             <input type="hidden" name="publish" value="{{ $sheet->published ? 0 : 1 }}">
-            <button type="submit">{{ $sheet->published ? 'Chhupayein' : 'Abhi public karein' }}</button>
+            <button type="submit">{{ $sheet->published ? 'Hide / لڪايو' : 'Publish now / هاڻي شايع ڪريو' }}</button>
         </form>
     </div>
 
@@ -67,7 +67,7 @@
         <h3>Class {{ $c }}</h3>
         <div style="overflow-x:auto">
         <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
-            <tr><th>Tareekh</th><th>Din</th><th>Mazmoon</th><th>Waqt</th><th>Note</th><th></th></tr>
+            <tr><th>Date / تاريخ</th><th>Day / ڏينهن</th><th>Subject / مضمون</th><th>Time / وقت</th><th>Note / نوٽ</th><th></th></tr>
             @forelse ($byClass[$c] ?? [] as $e)
                 <tr>
                     <td>{{ $e->paper_date->format('d M Y') }}</td><td>{{ $e->paper_date->format('l') }}</td>

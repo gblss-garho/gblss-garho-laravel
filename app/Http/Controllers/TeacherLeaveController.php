@@ -37,6 +37,6 @@ class TeacherLeaveController extends Controller
             'date' => $d['date'], 'reason' => $d['reason'], 'submitted_at' => now(),
             'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        return redirect()->route('teacher.leave.index')->with('ok', 'Darkhwast bhej di gayi.');
+        return redirect()->route('teacher.leave.index')->with('ok', 'Request sent. / درخواست موڪلي وئي.');
     }
 }

@@ -81,7 +81,7 @@ class AdminExtractorController extends Controller
         $picked = $r->query('go') ? array_values(array_intersect(array_keys($defs), (array) $r->query('cols', []))) : array_keys(array_filter($defs, fn ($d) => $d[2]));
         $out = ['title' => self::SOURCES[$src][0], 'note' => '', 'headers' => [], 'rows' => [], 'error' => null, 'picked' => $picked];
         if (! $picked) {
-            $out['error'] = 'Kam az kam ek column chunein.';
+            $out['error'] = 'Select at least one column. / گهٽ ۾ گهٽ هڪ ڪالم چونڊيو.';
 
             return $out;
         }
@@ -91,7 +91,7 @@ class AdminExtractorController extends Controller
             $year = (string) $r->query('year', '');
             $exam = (string) $r->query('exam', '');
             if ($class === '' || $year === '' || $exam === '') {
-                $out['error'] = 'Class, Year aur Exam teeno chunein.';
+                $out['error'] = 'Select Class, Year and Exam. / ڪلاس، سال ۽ امتحان ٽيئي چونڊيو.';
 
                 return $out;
             }
@@ -157,7 +157,7 @@ class AdminExtractorController extends Controller
             $items = $q->orderBy('serial_no')->orderBy('name')->get();
         } else {
             if (! Schema::hasTable('appreciation_certificates')) {
-                $out['error'] = 'Abhi koi Appreciation Certificate nahi bana.';
+                $out['error'] = 'No Appreciation Certificate has been made yet. / اڃا ڪو تعريفي سرٽيفڪيٽ ناهي ٺهيو.';
 
                 return $out;
             }

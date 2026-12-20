@@ -24,6 +24,6 @@ class AdminLeaveController extends Controller
             $upd['leave_type'] = $d['leave_type'];
         }
         DB::table('leave_requests')->where('id', $id)->update($upd);
-        return redirect()->route('admin.leave.index')->with('ok', 'Status badal gaya.');
+        return redirect()->route('admin.leave.index')->with('ok', 'Status changed. / حالت بدلجي وئي.');
     }
 }

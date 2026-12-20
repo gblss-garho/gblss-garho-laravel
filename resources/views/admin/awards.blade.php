@@ -23,7 +23,7 @@
             @endif
             @if ($cand[$kind])
                 <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px">
-                    <tr style="text-align:left"><th>#</th><th>Naam</th><th>Class / Post</th><th>Present</th><th>Absent</th><th>Late</th><th>%</th><th>Score</th><th></th></tr>
+                    <tr style="text-align:left"><th>#</th><th>Name / نالو</th><th>Class / Post</th><th>Present</th><th>Absent</th><th>Late</th><th>%</th><th>Score</th><th></th></tr>
                     @foreach ($cand[$kind] as $i => $c)
                         <tr style="border-top:1px solid #eee">
                             <td>{{ $i + 1 }}</td><td>{{ $c['name'] }}</td><td>{{ $c['label'] }}</td><td>{{ $c['present'] }}</td><td>{{ $c['absent'] }}</td><td>{{ $c['late'] }}</td><td>{{ $c['pct'] }}%</td><td>{{ $c['score'] }}</td>

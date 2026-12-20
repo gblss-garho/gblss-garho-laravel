@@ -17,6 +17,6 @@ class AdminContactController extends Controller
     {
         DB::table('contact_messages')->where('id', $id)->delete();
 
-        return redirect(route('admin.contact.index', [], false))->with('ok', 'Message delete ho gaya.');
+        return redirect(route('admin.contact.index', [], false))->with('ok', 'Message deleted. / پيغام ڊليٽ ٿي ويو.');
     }
 }

@@ -30,7 +30,7 @@ class PublicCardsController extends PublicLookupController
         $student = $this->lookupStudent($request, $error);
         if ($student && $student->passed_out) {
             $student = null;
-            $error = 'Yeh student ab school mein enrolled nahi (passed out / LC issued), is liye ID card jari nahi ho sakta.';
+            $error = 'This student is no longer enrolled (passed out / LC issued), so an ID card cannot be issued. / هي شاگرد هاڻي اسڪول ۾ داخل ناهي (پاس آئوٽ / LC جاري)، تنهنڪري ID ڪارڊ جاري نٿو ٿي سگهي.';
         }
         if (! $student) {
             return view('pages.id-cards', ['error' => $error, 'terror' => null, 'card' => null, 'tab' => 'student']);
@@ -57,7 +57,7 @@ class PublicCardsController extends PublicLookupController
         $tries = DB::table('lookup_attempts')->where('scope', 'teacher')->where('identifier', $key)
             ->where('created_at', '>', now()->subMinutes(15)->toDateTimeString())->count();
         if ($tries >= 8) {
-            $error = 'Bohat zyada koshishein ho gayi hain. 15 minute baad dobara try karein.';
+            $error = 'Too many attempts. Try again after 15 minutes. / ڪوششون تمام گهڻيون ٿي ويون. 15 منٽن کان پوءِ ٻيهر ڪوشش ڪريو.';
 
             return null;
         }
@@ -67,7 +67,7 @@ class PublicCardsController extends PublicLookupController
             preg_replace('/[\s-]+/', '', (string) $t->pid) === $key || preg_replace('/[\s-]+/', '', (string) $t->getRawOriginal('cnic')) === $key
         ));
         if (! $teacher) {
-            $error = 'Is CNIC / PID ka koi staff record nahi mila.';
+            $error = 'No staff record found for this CNIC / PID. / هن CNIC / PID جو ڪو اسٽاف رڪارڊ ڪونه مليو.';
         }
 
         return $teacher;

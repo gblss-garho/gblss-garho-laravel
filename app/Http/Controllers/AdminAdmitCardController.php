@@ -41,7 +41,7 @@ class AdminAdmitCardController extends Controller
         $r = $seats->assign($class, $reset);
         $msg = $r['assigned'].' students ko seat number lag gaya.';
         if ($r['overflow'] > 0) {
-            $msg .= ' '.$r['overflow'].' students ko nahi laga, kyunke is class me 99 se zyada students hain.';
+            $msg .= ' '.$r['overflow'].' students not numbered because this class has more than 99 students. / شاگردن کي نمبر نه لڳو ڇاڪاڻ ته هن ڪلاس ۾ 99 کان وڌيڪ شاگرد آهن.';
         }
 
         return redirect(route('admin.admit-cards.index', ['class' => $class], false))->with('status', $msg);

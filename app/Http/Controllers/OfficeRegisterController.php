@@ -129,7 +129,7 @@ class OfficeRegisterController extends Controller
         $diary = $this->nextDiary($d['direction'], $d['entry_date']);
         DB::table('office_register')->insert($d + ['diary_no' => $diary, 'created_at' => now(), 'updated_at' => now()]);
 
-        return redirect(route('admin.register.index', ['dir' => $d['direction']], false))->with('success', 'Register mein darj ho gaya: '.$diary);
+        return redirect(route('admin.register.index', ['dir' => $d['direction']], false))->with('success', 'Entered in register / رجسٽر ۾ درج ٿيو: '.$diary);
     }
 
     public function edit(int $id)
@@ -147,7 +147,7 @@ class OfficeRegisterController extends Controller
         unset($d['direction']);   // the diary number belongs to the direction it was made in
         DB::table('office_register')->where('id', $row->id)->update($d + ['updated_at' => now()]);
 
-        return redirect(route('admin.register.index', ['dir' => $row->direction], false))->with('success', 'Update ho gaya.');
+        return redirect(route('admin.register.index', ['dir' => $row->direction], false))->with('success', 'Updated. / اپڊيٽ ٿي ويو.');
     }
 
     public function done(int $id)
@@ -164,6 +164,6 @@ class OfficeRegisterController extends Controller
         $this->ensureTable();
         DB::table('office_register')->where('id', $id)->delete();
 
-        return back()->with('success', 'Hata diya.');
+        return back()->with('success', 'Removed. / هٽايو ويو.');
     }
 }

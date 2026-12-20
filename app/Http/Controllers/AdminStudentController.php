@@ -110,15 +110,15 @@ class AdminStudentController extends Controller
         $class = trim($data['class']);
         $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
         if ($base === null) {
-            return back()->withInput()->withErrors(['class' => 'Class VI, VII ya VIII chunein.']);
+            return back()->withInput()->withErrors(['class' => 'Select Class VI, VII or VIII. / ڪلاس VI، VII يا VIII چونڊيو.']);
         }
         if ($this->unseatedCount($class) > 0) {
-            return back()->withInput()->withErrors(['lines' => 'Pehle is class ke maujooda students ko seat number dein (Admit Cards > "Seat No lagayen"), warna seat numbers takra jayenge.']);
+            return back()->withInput()->withErrors(['lines' => 'First give seat numbers to current students of this class (Admit Cards > "Seat No"), otherwise seat numbers will clash. / پهرين هن ڪلاس جي موجوده شاگردن کي سيٽ نمبر ڏيو (Admit Cards > "Seat No")، ٻي صورت ۾ سيٽ نمبر ٽڪرائجي ويندا.']);
         }
         $rows = collect(preg_split('/\r\n|\r|\n/', $data['lines']))->map(fn ($l) => trim($l))->filter()->values();
         $seat = $this->nextSeatFor($class);
         if ($seat + $rows->count() - 1 > $base + \App\Services\SeatNumbers::MAX_PER_CLASS) {
-            return back()->withInput()->withErrors(['lines' => 'Itne seat numbers is class mein nahi bachay.']);
+            return back()->withInput()->withErrors(['lines' => 'Not enough seat numbers left in this class. / هن ڪلاس ۾ ايترا سيٽ نمبر باقي ناهن.']);
         }
         DB::transaction(function () use ($rows, $class, &$seat) {
             foreach ($rows as $line) {
@@ -159,7 +159,7 @@ class AdminStudentController extends Controller
         $gr = (int) $request->input('gr_number', 0) ?: $this->nextGr();
         $hasReg = Schema::hasTable('gr_register');
         if (DB::table('students')->where('gr_number', (string) $gr)->exists() || ($hasReg && DB::table('gr_register')->where('reg_no', $gr)->exists())) {
-            return back()->withErrors(['gr_number' => "GR {$gr} pehle se maujood hai. Doosra GR number likhein."]);
+            return back()->withErrors(['gr_number' => "GR {$gr} already exists. Enter another GR number. / GR {$gr} اڳ ۾ ئي موجود آهي. ٻيو GR نمبر لکو."]);
         }
         DB::transaction(function () use ($student, $gr, $hasReg) {
             $student->update(['gr_number' => (string) $gr]);
@@ -173,7 +173,7 @@ class AdminStudentController extends Controller
             }
         });
 
-        return redirect(route('admin.gr-register', ['q' => $gr], false))->with('ok', "Student ko GR {$gr} mil gaya aur General Register mein darj ho gaya. Result pehle jaisa hi rahega.");
+        return redirect(route('admin.gr-register', ['q' => $gr], false))->with('ok', "Student got GR {$gr} and was entered in the General Register. Result stays as before. / شاگرد کي GR {$gr} مليو ۽ جنرل رجسٽر ۾ درج ٿيو. نتيجو اڳ جهڙو ئي رهندو.");
     }
 
     public function store(Request $request)
@@ -195,7 +195,7 @@ class AdminStudentController extends Controller
         $reg = ctype_digit(trim($data['gr_number'])) ? (int) $data['gr_number'] : null;   // provisional (P-n) students stay out of the register
         $hasReg = Schema::hasTable('gr_register');
         if ($reg && $hasReg && DB::table('gr_register')->where('reg_no', $reg)->exists()) {
-            return back()->withInput()->withErrors(['gr_number' => "GR {$reg} General Register me pehle se maujood hai (purana/left student). Naya GR number likhein."]);
+            return back()->withInput()->withErrors(['gr_number' => "GR {$reg} already exists in the General Register (old/left student). Enter a new GR number. / GR {$reg} جنرل رجسٽر ۾ اڳ ۾ ئي موجود آهي (پراڻو/ڇڏي ويل شاگرد). نئون GR نمبر لکو."]);
         }
         $data['id'] = str_replace('-', '', (string) Str::uuid());   // students.id is varchar(32)
         $data = $this->applyPhoto($request, $data, $data['id']);
@@ -215,7 +215,7 @@ class AdminStudentController extends Controller
             }
         });
 
-        return redirect()->route('admin.gr-register', ['q' => $data['gr_number']])->with('ok', $reg ? 'Naya student add ho gaya aur GR register me darj ho gaya (GR '.$data['gr_number'].').' : 'Student add ho gaya (abhi GR nahi, number '.$data['gr_number'].'). Marks entry aur result mein aa jayega; documents poore hon to Edit mein "GR dein" dabayen.');
+        return redirect()->route('admin.gr-register', ['q' => $data['gr_number']])->with('ok', $reg ? 'New student added and entered in GR register / نئون شاگرد شامل ٿيو ۽ GR رجسٽر ۾ درج ٿيو (GR '.$data['gr_number'].').' : 'Student added (no GR yet, number '.$data['gr_number'].'). He will appear in marks entry and results; when documents are complete press "Give GR" in Edit. / شاگرد شامل ٿيو (اڃا GR ناهي، نمبر '.$data['gr_number'].'). مارڪس انٽري ۽ نتيجي ۾ ايندو؛ دستاويز پورا ٿين ته Edit ۾ "Give GR" دٻايو.');
     }
 
     public function edit(Student $student)
@@ -233,13 +233,13 @@ class AdminStudentController extends Controller
             app(\App\Services\StudentStatusService::class)->apply((int) $student->gr_number, $student->fresh(), $status);
         }
 
-        return redirect()->route('admin.students.index')->with('ok', 'Student update ho gaya.');
+        return redirect()->route('admin.students.index')->with('ok', 'Student updated. / شاگرد اپڊيٽ ٿيو.');
     }
 
     public function destroy(Student $student)
     {
         $student->delete();
 
-        return redirect()->route('admin.students.index')->with('ok', 'Student delete ho gaya.');
+        return redirect()->route('admin.students.index')->with('ok', 'Student deleted. / شاگرد ڊليٽ ٿيو.');
     }
 }

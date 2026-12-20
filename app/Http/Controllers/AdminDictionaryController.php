@@ -23,7 +23,7 @@ class AdminDictionaryController extends Controller
         ]);
         $w = DictionaryWord::updateOrCreate(['en' => trim($d['en'])], ['ur' => trim($d['ur'] ?? ''), 'sd' => trim($d['sd'] ?? ''), 'cat' => trim($d['cat'] ?? '') ?: 'General']);
 
-        return back()->with('success', '"'.$w->en.'" save ho gaya.');
+        return back()->with('success', '"'.$w->en.'" saved. / محفوظ ٿيو.');
     }
 
     public function update(Request $request, DictionaryWord $word)
@@ -34,14 +34,14 @@ class AdminDictionaryController extends Controller
         ]);
         $word->update(['en' => trim($d['en']), 'ur' => trim($d['ur'] ?? ''), 'sd' => trim($d['sd'] ?? ''), 'cat' => trim($d['cat'] ?? '') ?: 'General']);
 
-        return back()->with('success', '"'.$word->en.'" update ho gaya.');
+        return back()->with('success', '"'.$word->en.'" updated. / اپڊيٽ ٿيو.');
     }
 
     public function destroy(DictionaryWord $word)
     {
         $word->delete();
 
-        return back()->with('success', 'Word delete ho gaya.');
+        return back()->with('success', 'Word deleted. / لفظ ڊليٽ ٿيو.');
     }
 
     /** Paste many words, one per line:  English | Urdu | Sindhi | Category  (Category optional). */
@@ -65,6 +65,6 @@ class AdminDictionaryController extends Controller
             $added++;
         }
 
-        return back()->with('success', $added.' words save hue'.($bad ? ", $bad lines samajh nahi aayin (3 hisse chahiye: English | Urdu | Sindhi)." : '.'));
+        return back()->with('success', $added.' words saved / لفظ محفوظ ٿيا'.($bad ? ", $bad lines not understood (3 parts needed: English | Urdu | Sindhi) / سٽون سمجهه ۾ نه آيون (3 حصا گهرجن: English | Urdu | Sindhi)." : '.'));
     }
 }

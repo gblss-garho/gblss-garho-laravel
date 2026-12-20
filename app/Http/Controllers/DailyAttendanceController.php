@@ -87,11 +87,11 @@ class DailyAttendanceController extends Controller
             'marks' => 'nullable|array', 'marks.*' => 'in:P,A,L,clear',
         ]);
         if (! in_array($d['class'], $this->classes($request), true)) {
-            return response()->json(['message' => 'Yeh class aapki nahi hai.'], 403);
+            return response()->json(['message' => 'This is not your class. / هي ڪلاس توهان جو ناهي.'], 403);
         }
         $date = $this->date(new Request(['date' => $d['date']]));
         if ($date !== $d['date']) {
-            return response()->json(['message' => 'Aane wale din ki attendance nahi lag sakti.'], 422);
+            return response()->json(['message' => 'Attendance cannot be marked for a future date. / ايندڙ ڏينهن جي حاضري نٿي لڳائي سگهجي.'], 422);
         }
 
         $record = $this->record($date, $d['class']);
@@ -123,7 +123,7 @@ class DailyAttendanceController extends Controller
         } else {
             $student = $students->firstWhere('id', $d['student_id'] ?? null);
             if (! $student) {
-                return response()->json(['message' => 'Student nahi mila.'], 404);
+                return response()->json(['message' => 'Student not found. / شاگرد ڪونه مليو.'], 404);
             }
             $keys = ['attendance_record_id' => $record->id, 'student_id' => $student->id];
             if ($d['status'] === 'clear') {

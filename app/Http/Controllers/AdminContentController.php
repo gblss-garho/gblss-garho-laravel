@@ -36,7 +36,7 @@ class AdminContentController extends Controller
             'created_at' => $now, 'updated_at' => $now,
         ]);
 
-        return redirect()->route('admin.content.index')->with('ok', 'Notice add ho gaya.');
+        return redirect()->route('admin.content.index')->with('ok', 'Notice added. / نوٽيس شامل ٿيو.');
     }
 
     public function editNotice(string $id)
@@ -65,7 +65,7 @@ class AdminContentController extends Controller
             'updated_at' => now()->toDateTimeString(),
         ]);
 
-        return redirect()->route('admin.content.index')->with('ok', 'Notice update ho gaya.');
+        return redirect()->route('admin.content.index')->with('ok', 'Notice updated. / نوٽيس اپڊيٽ ٿيو.');
     }
 
     public function togglePin(string $id)
@@ -74,14 +74,14 @@ class AdminContentController extends Controller
         abort_if(! $n, 404);
         DB::table('notices')->where('id', $id)->update(['pinned' => ! $n->pinned, 'updated_at' => now()->toDateTimeString()]);
 
-        return redirect()->route('admin.content.index')->with('ok', $n->pinned ? 'Notice unpin ho gaya.' : 'Notice pin ho gaya (sab se upar rahega).');
+        return redirect()->route('admin.content.index')->with('ok', $n->pinned ? 'Notice unpinned. / نوٽيس اڻ پن ٿيو.' : 'Notice pinned (stays on top). / نوٽيس پن ٿيو (سڀ کان مٿي رهندو).');
     }
 
     public function deleteNotice(string $id)
     {
         DB::table('notices')->where('id', $id)->delete();
 
-        return redirect()->route('admin.content.index')->with('ok', 'Notice delete ho gaya.');
+        return redirect()->route('admin.content.index')->with('ok', 'Notice deleted. / نوٽيس ڊليٽ ٿيو.');
     }
 
     public function addEvent(Request $request)
@@ -100,7 +100,7 @@ class AdminContentController extends Controller
             'created_at' => $now, 'updated_at' => $now,
         ]);
 
-        return redirect()->route('admin.content.index')->with('ok', 'Event add ho gaya.');
+        return redirect()->route('admin.content.index')->with('ok', 'Event added. / ايونٽ شامل ٿيو.');
     }
 
     public function editEvent(string $id)
@@ -124,13 +124,13 @@ class AdminContentController extends Controller
             'updated_at' => now()->toDateTimeString(),
         ]);
 
-        return redirect()->route('admin.content.index')->with('ok', 'Event update ho gaya.');
+        return redirect()->route('admin.content.index')->with('ok', 'Event updated. / ايونٽ اپڊيٽ ٿيو.');
     }
 
     public function deleteEvent(string $id)
     {
         DB::table('calendar_events')->where('id', $id)->delete();
 
-        return redirect()->route('admin.content.index')->with('ok', 'Event delete ho gaya.');
+        return redirect()->route('admin.content.index')->with('ok', 'Event deleted. / ايونٽ ڊليٽ ٿيو.');
     }
 }

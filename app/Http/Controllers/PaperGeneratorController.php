@@ -589,7 +589,7 @@ class PaperGeneratorController extends Controller
             $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
         }
 
-        $name = trim((string) ($d['format_name'] ?? '')) ?: 'Purana paper - '.$subject.' '.$d['class_name'];
+        $name = trim((string) ($d['format_name'] ?? '')) ?: 'Old paper - '.$subject.' '.$d['class_name'];
         $layout = null;
         if ($parsed['groups']) {
             $meta = $parsed['meta'];

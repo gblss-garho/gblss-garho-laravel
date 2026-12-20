@@ -72,7 +72,7 @@ class DownloadsController extends Controller
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        return redirect(route('downloads.index', [], false))->with('ok', 'File upload ho gayi.');
+        return redirect(route('downloads.index', [], false))->with('ok', 'File uploaded. / فائل اپلوڊ ٿي وئي.');
     }
 
     public function destroy(string $id)
@@ -82,6 +82,6 @@ class DownloadsController extends Controller
         Storage::disk('local')->delete($doc->file_path);
         DB::table('downloads')->where('id', $id)->delete();
 
-        return redirect(route('downloads.index', [], false))->with('ok', 'File hata di gayi.');
+        return redirect(route('downloads.index', [], false))->with('ok', 'File removed. / فائل هٽائي وئي.');
     }
 }

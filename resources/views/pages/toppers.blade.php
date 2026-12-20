@@ -17,7 +17,7 @@
                 @endif
                 <div>
                     <b>#{{ $i + 1 }} &nbsp;{{ $t->name }}</b><br>
-                    <small>Kul numbers: {{ $t->total }} ({{ $t->subjects }} subjects)</small>
+                    <small>Total marks / ڪل نمبر: {{ $t->total }} ({{ $t->subjects }} subjects)</small>
                 </div>
             </div>
         @empty

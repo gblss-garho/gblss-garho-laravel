@@ -35,6 +35,6 @@ class AdminGenderController extends Controller
             }
         }
 
-        return redirect(route('admin.gender', ['class' => $d['class']], false))->with('success', $n.' bachchon ka gender save ho gaya.');
+        return redirect(route('admin.gender', ['class' => $d['class']], false))->with('success', $n.' students\' gender saved. / شاگردن جي جنس محفوظ ٿي وئي.');
     }
 }

@@ -10,11 +10,11 @@ class Complaint extends Model
     public const KINDS = ['complaint' => 'Shikayat', 'suggestion' => 'Mashwara'];
 
     public const CATEGORIES = [
-        'Parhai / Teaching', 'Anuzabat / Behaviour', 'Imarat aur sahulaten (paani, washroom)',
-        'Safai', 'Hazri / Chhutti', 'Kitaben / Samaan', 'Dusra',
+        'Teaching / پڙهائي', 'Behaviour / نظم و ضبط', 'Building & facilities (water, washroom) / عمارت ۽ سهولتون (پاڻي، واش روم)',
+        'Cleanliness / صفائي', 'Attendance / Leave / حاضري / موڪل', 'Books / Supplies / ڪتاب / سامان', 'Other / ٻيو',
     ];
 
-    public const STATUSES = ['new' => 'Naya', 'review' => 'Dekha ja raha hai', 'resolved' => 'Hal ho gaya'];
+    public const STATUSES = ['new' => 'New / نئون', 'review' => 'Under review / ڏسجي پيو', 'resolved' => 'Resolved / حل ٿيو'];
 
     protected $guarded = [];
 

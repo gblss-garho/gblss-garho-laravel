@@ -47,7 +47,7 @@
                         @if (! $batch->undone_at)
                             <form method="POST" action="{{ route('admin.promotions.undo', $batch) }}" style="display:inline" onsubmit="return confirm('پورو batch #{{ $batch->id }} undo ڪرڻو آهي؟ هي سڀ promoted/passed-out شاگردن کي واپس ڪري ڇڏيندو.');">
                                 @csrf
-                                <button type="submit">Undo poora batch</button>
+                                <button type="submit">Undo whole batch / سڄو بيچ واپس</button>
                             </form>
                         @endif
                     </td>

@@ -159,7 +159,7 @@ class AdminReliefController extends Controller
         $date = $this->dateFrom($request);
         $ds = $date->toDateString();
         $day = $date->dayOfWeekIso;
-        abort_unless(isset(TimetableService::DAYS[$day]), 422, 'Weekend par timetable nahi.');
+        abort_unless(isset(TimetableService::DAYS[$day]), 422, 'No timetable on weekends. / هفتيوار موڪل تي ٽائيم ٽيبل ناهي.');
 
         $rows = (array) $request->input('rows', []);
         $entries = TimetableEntry::where('day', $day)->get();
@@ -184,13 +184,13 @@ class AdminReliefController extends Controller
             $relief = (string) ($r['relief'] ?? '');
             if ($relief !== '') {
                 if (! in_array($relief, $valid, true)) {
-                    return back()->withErrors(['relief' => 'Relief teacher theek nahi.'])->withInput();
+                    return back()->withErrors(['relief' => 'Invalid relief teacher. / ريليف استاد غلط آهي.'])->withInput();
                 }
                 if (isset($busy[$p][$relief])) {
-                    return back()->withErrors(['relief' => "Period $p mein ek chuna hua teacher pehle se class mein hai."])->withInput();
+                    return back()->withErrors(['relief' => "In period $p a selected teacher is already in class. / پيريڊ $p ۾ هڪ چونڊيل استاد اڳ ۾ ئي ڪلاس ۾ آهي."])->withInput();
                 }
                 if (isset($taken[$p][$relief])) {
-                    return back()->withErrors(['relief' => "Period $p mein ek hi teacher do jagah nahi ho sakta."])->withInput();
+                    return back()->withErrors(['relief' => "In period $p one teacher cannot be in two places. / پيريڊ $p ۾ هڪ ئي استاد ٻن هنڌن تي نٿو ٿي سگهي."])->withInput();
                 }
                 $taken[$p][$relief] = true;
             }
@@ -205,6 +205,6 @@ class AdminReliefController extends Controller
             }
         });
 
-        return redirect(route('admin.relief', ['date' => $ds], false))->with('success', 'Relief roster save ho gaya.');
+        return redirect(route('admin.relief', ['date' => $ds], false))->with('success', 'Relief roster saved. / ريليف روسٽر محفوظ ٿيو.');
     }
 }

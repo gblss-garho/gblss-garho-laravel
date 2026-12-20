@@ -32,13 +32,13 @@ class AdminMediaController extends Controller
         } elseif (! empty($d['url'])) {
             $url = $d['url'];
         } else {
-            return back()->withErrors(['image' => 'Photo ya link dein.']);
+            return back()->withErrors(['image' => 'Provide a photo or link. / تصوير يا لنڪ ڏيو.']);
         }
         DB::table('gallery')->insert([
             'id' => Str::random(10), 'url' => $url, 'caption' => $d['caption'] ?? null,
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        return redirect()->route('admin.media.index')->with('ok', 'Photo add ho gayi.');
+        return redirect()->route('admin.media.index')->with('ok', 'Photo added. / تصوير شامل ٿي.');
     }
 
     public function galleryDelete(string $id)
@@ -48,7 +48,7 @@ class AdminMediaController extends Controller
             Storage::disk('public')->delete(substr($g->url, 9));
         }
         DB::table('gallery')->where('id', $id)->delete();
-        return redirect()->route('admin.media.index')->with('ok', 'Photo hata di gayi.');
+        return redirect()->route('admin.media.index')->with('ok', 'Photo removed. / تصوير هٽائي وئي.');
     }
 
     public function textbookAdd(Request $r)
@@ -58,18 +58,18 @@ class AdminMediaController extends Controller
             'book_name' => 'required|string|max:200', 'book_url' => 'required|url|max:1000',
         ]);
         DB::table('textbooks')->insert($d + ['id' => Str::random(10), 'created_at' => now(), 'updated_at' => now()]);
-        return redirect()->route('admin.media.index')->with('ok', 'Kitaab add ho gayi.');
+        return redirect()->route('admin.media.index')->with('ok', 'Book added. / ڪتاب شامل ٿيو.');
     }
 
     public function textbookDelete(string $id)
     {
         DB::table('textbooks')->where('id', $id)->delete();
-        return redirect()->route('admin.media.index')->with('ok', 'Kitaab hata di gayi.');
+        return redirect()->route('admin.media.index')->with('ok', 'Book removed. / ڪتاب هٽايو ويو.');
     }
 
     public function feedbackDelete(string $id)
     {
         DB::table('feedback')->where('id', $id)->delete();
-        return redirect()->route('admin.media.index')->with('ok', 'Feedback hata diya gaya.');
+        return redirect()->route('admin.media.index')->with('ok', 'Feedback removed. / راءِ هٽائي وئي.');
     }
 }

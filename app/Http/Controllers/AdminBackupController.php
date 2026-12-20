@@ -33,7 +33,7 @@ class AdminBackupController extends Controller
         $code = Artisan::call('db:backup');
         $files = BackupCheck::files();
         if ($code !== 0 || ! $files) {
-            return back()->with('err', 'Backup nahi ban saka: '.trim(Artisan::output()));
+            return back()->with('err', 'Backup could not be made / بيڪ اپ نه ٺهي سگهيو: '.trim(Artisan::output()));
         }
 
         return response()->download($files[0]);

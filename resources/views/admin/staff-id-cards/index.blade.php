@@ -10,7 +10,7 @@
     </form>
     <table class="table">
         <thead>
-            <tr><th>Naam</th><th>Designation</th><th>PID</th><th>PDF</th></tr>
+            <tr><th>Name / نالو</th><th>Designation</th><th>PID</th><th>PDF</th></tr>
         </thead>
         <tbody>
         @forelse($teachers as $teacher)

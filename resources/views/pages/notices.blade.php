@@ -42,7 +42,7 @@
         <div class="nb-list nb-old">
             @foreach ($archive as $n)
                 <article class="nb-card">
-                    <div class="nb-top"><span class="nb-date">{{ $n->date->format('d M Y') }}</span><span class="nb-exp">Khatam: {{ $n->expires_on->format('d M Y') }}</span></div>
+                    <div class="nb-top"><span class="nb-date">{{ $n->date->format('d M Y') }}</span><span class="nb-exp">Expires / ختم: {{ $n->expires_on->format('d M Y') }}</span></div>
                     <p class="nb-text" dir="auto">{{ $n->text }}</p>
                 </article>
             @endforeach

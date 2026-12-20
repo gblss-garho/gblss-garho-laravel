@@ -51,7 +51,7 @@
                         <option value="leave" @selected($dayStatus === 'leave')>Leave</option>
                     </select>
                 </label>
-                <button type="submit" class="cr-go">Dikhayein</button>
+                <button type="submit" class="cr-go">Show / ڏيکاريو</button>
             </form>
 
             @if (! $data)
@@ -103,7 +103,7 @@
                             </div>
                             <div class="cr-right">
                                 @if ($dayDate)
-                                    <span class="cr-day d-{{ $r['dayState'] ?? 'N' }}">{{ ['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'][$r['dayState']] ?? 'Nahi lagi' }}</span>
+                                    <span class="cr-day d-{{ $r['dayState'] ?? 'N' }}">{{ ['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'][$r['dayState']] ?? 'Not marked / نه لڳل' }}</span>
                                 @endif
                                 <span class="cr-badge b-{{ $r['level'] }}">{{ $lv[$r['level']] }}@if ($lvSd[$r['level']]) <em class="sd">{{ $lvSd[$r['level']] }}</em>@endif</span>
                             </div>

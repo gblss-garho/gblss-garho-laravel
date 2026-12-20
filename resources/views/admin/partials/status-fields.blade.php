@@ -12,7 +12,7 @@
         </select></p>
     <p>Removal / LC date<br><input type="date" name="removal_date" value="{{ old('removal_date', $d($gr->removal_date ?? null)) }}"></p>
     <p>Removal class<br><input name="removal_class" value="{{ old('removal_class', $gr->removal_class ?? '') }}"></p>
-    <p>Wajah (cause)<br><input name="removal_cause" value="{{ old('removal_cause', $gr->removal_cause ?? '') }}"></p>
+    <p>Cause / سبب<br><input name="removal_cause" value="{{ old('removal_cause', $gr->removal_cause ?? '') }}"></p>
     <p>Remarks<br><input name="remarks" value="{{ old('remarks', $gr->remarks ?? '') }}"></p>
     <small>Active چونڊڻ تي شاگرد واپس active لسٽ ۾ اچي وڃي ٿو ۽ هٽائڻ جي تفصيل صاف ٿي وڃي ٿي.</small>
 </fieldset>

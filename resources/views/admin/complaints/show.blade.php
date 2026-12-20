@@ -12,7 +12,7 @@
         <p><b>{{ $c->category }}</b> &middot; {{ $c->created_at->timezone('Asia/Karachi')->format('d M Y H:i') }}</p>
         <p dir="auto" style="background:#f6f4ec;padding:10px;border-radius:8px">{{ $c->message }}</p>
         <p>
-            Naam: {{ $c->name ?: 'nahi diya' }} &middot;
+            Name / نالو: {{ $c->name ?: 'not given / ڏنل ناهي' }} &middot;
             @if ($c->phone) Phone: <a href="tel:{{ preg_replace('/[^\d+]/', '', $c->phone) }}">{{ $c->phone }}</a>
             @else فون: ڏنو ناهي (رابطو نٿو ٿي سگهي، جواب رڳو ٽريڪنگ ڪوڊ سان ڏسڻ ۾ ايندو) @endif
         </p>

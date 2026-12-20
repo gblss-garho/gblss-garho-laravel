@@ -4,7 +4,7 @@
 
 @section('content')
     <p><a href="{{ route('admin.teachers.index') }}">&larr; Teachers</a></p>
-    <h1>{{ $teacher ? 'Teacher edit' : 'Naya teacher' }}</h1>
+    <h1>{{ $teacher ? 'Teacher edit' : 'New teacher / نئون استاد' }}</h1>
 
     @if ($errors->any())
         <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
@@ -21,7 +21,7 @@
             };
             $cls = old('classes', $teacher ? $teacher->classes->pluck('class_name')->implode(', ') : '');
         @endphp
-        <p>Naam<br><input name="name" value="{{ $f('name') }}" required></p>
+        <p>Name / نالو<br><input name="name" value="{{ $f('name') }}" required></p>
         <div style="border:1px solid #d9d9d9;border-radius:8px;padding:10px;margin:10px 0">
             <b>Photo (Staff ID card)</b>
             @if ($teacher && $teacher->photo_url)

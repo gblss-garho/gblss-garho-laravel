@@ -171,7 +171,7 @@ class TeacherAttendanceController extends Controller
                     $mins = $r->check_in_at->diffInMinutes($r->check_out_at);
                     $row['hours'] = intdiv($mins, 60) . 'h ' . ($mins % 60) . 'm';
                 } elseif (! $isToday) {
-                    $row['note'] = 'Check-out nahi hua';
+                    $row['note'] = 'No check-out / چيڪ آئوٽ ناهي';
                 }
                 $row['bar'] = $this->bar($r, $d, $times);
                 if ($row['late'] > 0) {
@@ -188,7 +188,7 @@ class TeacherAttendanceController extends Controller
                 $row['note'] = \Illuminate\Support\Str::limit((string) $dayLeaves->firstWhere('status', 'approved')->reason, 40);
                 $sum['leave']++;
             } elseif ($d->gt($now->copy()->endOfDay())) {
-                $row['status'] = 'upcoming'; $row['label'] = 'Aane wala';
+                $row['status'] = 'upcoming'; $row['label'] = 'Upcoming / ايندڙ';
             } elseif ($joined && $d->lt($joined)) {
                 $row['status'] = 'na'; $row['label'] = '—';
             } elseif ($isToday && $now->lt($now->copy()->setTimeFromTimeString($times['out_start']))) {
@@ -196,7 +196,7 @@ class TeacherAttendanceController extends Controller
             } else {
                 $row['status'] = 'absent'; $row['label'] = 'Absent';
                 if ($dayLeaves && $dayLeaves->contains('status', 'pending')) {
-                    $row['note'] = 'Chhutti ki darkhwast pending';
+                    $row['note'] = 'Leave request pending / موڪل جي درخواست باقي';
                 }
                 $sum['absent']++;
             }
@@ -225,18 +225,18 @@ class TeacherAttendanceController extends Controller
     {
         $teacher = $request->user()->teacher;
         if (! $teacher) {
-            return back()->withErrors(['attendance' => 'Aapke account se koi teacher record linked nahi hai.']);
+            return back()->withErrors(['attendance' => 'No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.']);
         }
 
         if (empty($teacher->face_descriptor)) {
             return redirect(route('teacher.face.enroll', [], false))
-                ->withErrors(['attendance' => 'Pehle apna chehra enroll karen.']);
+                ->withErrors(['attendance' => 'Enroll your face first. / پهرين پنهنجو چهرو رجسٽر ڪريو.']);
         }
 
         $now = Carbon::now();
 
         if (! $this->schedule->isWithinCheckInPeriod($now)) {
-            return back()->withErrors(['attendance' => 'Check-in ka waqt khatam ho chuka hai ya aaj school off hai. Details ke liye Principal/Admin se rabta karen.']);
+            return back()->withErrors(['attendance' => 'Check-in time is over or the school is off today. Contact the Principal/Admin. / چيڪ ان جو وقت ختم ٿي چڪو آهي يا اڄ اسڪول بند آهي. پرنسپل/ايڊمن سان رابطو ڪريو.']);
         }
 
         $geo = $this->geo->inspect($request);
@@ -250,7 +250,7 @@ class TeacherAttendanceController extends Controller
         if (! $photo) {
             $this->logAttempt($teacher, 'photo_missing', 'check_in');
 
-            return back()->withErrors(['attendance' => 'Camera ki tasveer nahi mili. Page refresh kar ke dobara koshish karen.']);
+            return back()->withErrors(['attendance' => 'Camera photo not received. Refresh the page and try again. / ڪئميرا جي تصوير ڪانه ملي. صفحو ريفريش ڪري ٻيهر ڪوشش ڪريو.']);
         }
 
         if ($err = $this->liveness->verify($request, $teacher, 'check_in')) {
@@ -264,13 +264,13 @@ class TeacherAttendanceController extends Controller
         }
 
         if (! $this->face->isMatch($teacher->face_descriptor, $descriptor)) {
-            $this->logFace($teacher, 'check_in'); return back()->withErrors(['attendance' => 'Chehra match nahi hua. Dobara try karen ya achi roshni mein camera use karen.']);
+            $this->logFace($teacher, 'check_in'); return back()->withErrors(['attendance' => 'Face did not match. Try again in good light. / چهرو ميل نه کاڌو. ٻيهر ڪوشش ڪريو يا سٺي روشني ۾ ڪئميرا استعمال ڪريو.']);
         }
 
         $record = TeacherAttendance::whereDate('date', $now->toDateString())->where('teacher_id', $teacher->id)->first() ?? new TeacherAttendance(['teacher_id' => $teacher->id, 'date' => $now->toDateString()]);
 
         if ($record->exists && $record->check_in_at) {
-            return back()->withErrors(['attendance' => 'Aap aaj already check-in kar chuke hain.']);
+            return back()->withErrors(['attendance' => 'You have already checked in today. / توهان اڄ اڳ ۾ ئي چيڪ ان ڪري چڪا آهيو.']);
         }
 
         $record->check_in_at = $now;
@@ -280,25 +280,25 @@ class TeacherAttendanceController extends Controller
         $record->late_minutes = $this->schedule->lateMinutes($now);
         $record->save();
 
-        return back()->with('status', 'Check-in ho gaya: ' . $now->format('h:i A') . ($record->late_minutes > 0 ? ' (Late ' . $record->late_minutes . ' min)' : ' - waqt par'));
+        return back()->with('status', 'Checked in / چيڪ ان ٿيو: ' . $now->format('h:i A') . ($record->late_minutes > 0 ? ' (Late ' . $record->late_minutes . ' min)' : ' - on time / وقت تي'));
     }
 
     public function checkOut(Request $request)
     {
         $teacher = $request->user()->teacher;
         if (! $teacher) {
-            return back()->withErrors(['attendance' => 'Aapke account se koi teacher record linked nahi hai.']);
+            return back()->withErrors(['attendance' => 'No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.']);
         }
 
         if (empty($teacher->face_descriptor)) {
             return redirect(route('teacher.face.enroll', [], false))
-                ->withErrors(['attendance' => 'Pehle apna chehra enroll karen.']);
+                ->withErrors(['attendance' => 'Enroll your face first. / پهرين پنهنجو چهرو رجسٽر ڪريو.']);
         }
 
         $now = Carbon::now();
 
         if (! $this->schedule->isWithinCheckOutWindow($now)) {
-            return back()->withErrors(['attendance' => 'Check-out sirf school khatam hone se pehle aakhri 15 minutes mein ho sakta hai.']);
+            return back()->withErrors(['attendance' => 'Check-out is allowed only in the last 15 minutes before school ends. / چيڪ آئوٽ رڳو اسڪول ختم ٿيڻ کان اڳ آخري 15 منٽن ۾ ٿي سگهي ٿو.']);
         }
 
         $geo = $this->geo->inspect($request);
@@ -312,7 +312,7 @@ class TeacherAttendanceController extends Controller
         if (! $photo) {
             $this->logAttempt($teacher, 'photo_missing', 'check_out');
 
-            return back()->withErrors(['attendance' => 'Camera ki tasveer nahi mili. Page refresh kar ke dobara koshish karen.']);
+            return back()->withErrors(['attendance' => 'Camera photo not received. Refresh the page and try again. / ڪئميرا جي تصوير ڪانه ملي. صفحو ريفريش ڪري ٻيهر ڪوشش ڪريو.']);
         }
 
         if ($err = $this->liveness->verify($request, $teacher, 'check_out')) {
@@ -326,7 +326,7 @@ class TeacherAttendanceController extends Controller
         }
 
         if (! $this->face->isMatch($teacher->face_descriptor, $descriptor)) {
-            $this->logFace($teacher, 'check_out'); return back()->withErrors(['attendance' => 'Chehra match nahi hua. Dobara try karen ya achi roshni mein camera use karen.']);
+            $this->logFace($teacher, 'check_out'); return back()->withErrors(['attendance' => 'Face did not match. Try again in good light. / چهرو ميل نه کاڌو. ٻيهر ڪوشش ڪريو يا سٺي روشني ۾ ڪئميرا استعمال ڪريو.']);
         }
 
         $record = TeacherAttendance::where('teacher_id', $teacher->id)
@@ -334,11 +334,11 @@ class TeacherAttendanceController extends Controller
             ->first();
 
         if (! $record || ! $record->check_in_at) {
-            return back()->withErrors(['attendance' => 'Aap ne aaj check-in nahi kiya, is liye check-out nahi ho sakta.']);
+            return back()->withErrors(['attendance' => 'You did not check in today, so check-out is not possible. / توهان اڄ چيڪ ان ناهي ڪيو، تنهنڪري چيڪ آئوٽ نٿو ٿي سگهي.']);
         }
 
         if ($record->check_out_at) {
-            return back()->withErrors(['attendance' => 'Aap aaj already check-out kar chuke hain.']);
+            return back()->withErrors(['attendance' => 'You have already checked out today. / توهان اڄ اڳ ۾ ئي چيڪ آئوٽ ڪري چڪا آهيو.']);
         }
 
         $record->check_out_at = $now;
@@ -347,7 +347,7 @@ class TeacherAttendanceController extends Controller
         $record->check_out_method = 'face_recognition';
         $record->save();
 
-        return back()->with('status', 'Check-out ho gaya: ' . $now->format('h:i A'));
+        return back()->with('status', 'Checked out / چيڪ آئوٽ ٿيو: ' . $now->format('h:i A'));
     }
 
     /** The camera picture as raw JPEG bytes, or null when it is missing or not a real small JPEG. */

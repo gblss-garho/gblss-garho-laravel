@@ -72,6 +72,6 @@ class AdminCertificateController extends Controller
         $this->ensureTable();
         DB::table('appreciation_certificates')->where('id', $id)->delete();
 
-        return redirect(route('admin.certificates.index', [], false))->with('success', 'Certificate delete ho gaya.');
+        return redirect(route('admin.certificates.index', [], false))->with('success', 'Certificate deleted. / سرٽيفڪيٽ ڊليٽ ٿيو.');
     }
 }

@@ -17,13 +17,13 @@
                 <option value="passwords" @selected($type === 'passwords')>Password</option>
             </select>
         </label>
-        <label>Talash <input type="text" name="q" value="{{ $q }}" placeholder="naam, route, IP"></label>
+        <label>Search / ڳولا <input type="text" name="q" value="{{ $q }}" placeholder="name, route, IP"></label>
         <button type="submit">ڏسو</button>
     </form>
 
     <div style="overflow-x:auto">
     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
-        <tr><th>Waqt</th><th>Kis ne</th><th>Kya</th><th>Tafseel</th><th>IP</th></tr>
+        <tr><th>Time / وقت</th><th>By / ڪنهن</th><th>Action / ڪم</th><th>Details / تفصيل</th><th>IP</th></tr>
         @forelse ($logs as $l)
             @php
                 $label = match ($l->action) {

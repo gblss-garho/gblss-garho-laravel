@@ -62,7 +62,7 @@
         </div>
 
         <div class="wd-box">
-            <h3>3. Same meaning wala lafz (Synonym)</h3>
+            <h3>3. Word with the same meaning (Synonym) / ساڳي معنيٰ وارو لفظ</h3>
             <div>هن لفظ جي برابر مطلب: <b>{{ $w['word'] }}</b></div>
             <div class="wd-opts" id="wdSynOpts"></div>
         </div>
@@ -88,7 +88,7 @@
         function paintTasks() {
             var n = 0; [].forEach.call(boxes, function (b) { b.checked = data.t.indexOf(b.dataset.t) >= 0; if (b.checked) { n++; } });
             document.getElementById('wdBar').style.width = (n / boxes.length * 100) + '%';
-            document.getElementById('wdProg').textContent = n + ' / ' + boxes.length + ' kaam mukammal' + (n === boxes.length ? ' - shabash!' : '');
+            document.getElementById('wdProg').textContent = n + ' / ' + boxes.length + ' tasks done / ڪم مڪمل' + (n === boxes.length ? ' - well done! / شاباس!' : '');
         }
         [].forEach.call(boxes, function (b) { b.onchange = function () { var i = data.t.indexOf(b.dataset.t); if (b.checked && i < 0) { data.t.push(b.dataset.t); } if (!b.checked && i >= 0) { data.t.splice(i, 1); } save(data); paintTasks(); }; });
 

@@ -56,7 +56,7 @@
 
         <details class="qr-more">
             <summary>Camera na chale ya QR kharab ho</summary>
-            <p>Code khud likhein:</p>
+            <p>Type the code / ڪوڊ پاڻ لکو:</p>
             <input type="text" id="manual_code" maxlength="64" autocapitalize="characters">
             <button type="button" id="manual_submit">Mark Present</button>
             <p>يا گيلري/اسڪرين شاٽ مان QR تصوير چونڊيو:</p>
@@ -91,7 +91,7 @@
                 const pic = st.photo ? '<img src="' + esc(st.photo) + '" alt="">' : '<div class="sc-ph">&#128100;</div>';
                 sc.className = 'sc-card on' + (data.late ? ' late' : '') + (data.status === 'already_present' ? ' already' : '');
                 sc.innerHTML = pic + '<div><div class="n">' + esc(st.name) + '</div><div class="c">Class ' + esc(st.class) + (st.section ? ' - ' + esc(st.section) : '') + (st.gr_number ? ' | GR ' + esc(st.gr_number) : '') + '</div>'
-                    + '<div class="c">Waqt: <b>' + esc(data.time) + '</b></div>'
+                    + '<div class="c">Time / وقت: <b>' + esc(data.time) + '</b></div>'
                     + '<span class="sc-tag ' + tag[0] + '">' + tag[1] + '</span> ' + late + '</div>';
             }
             function hideCard() { sc.className = 'sc-card'; sc.innerHTML = ''; }

@@ -25,8 +25,8 @@
     <form method="POST" action="{{ route('admin.students.provisional.store') }}">
         @csrf
         <input type="hidden" name="class" value="{{ $class }}">
-        <p>Har line mein ek student: <code>Naam | Walid ka naam</code> (walid ka naam zaroori nahi)<br>
+        <p>One student per line: <code>Name | Father's name</code> (father's name is optional) / هر سٽ ۾ هڪ شاگرد: <code>نالو | والد جو نالو</code> (والد جو نالو ضروري ناهي)<br>
             <textarea name="lines" rows="14" style="width:100%" placeholder="Rehan | M. Jumman&#10;Riaz&#10;Niaz">{{ old('lines') }}</textarea></p>
-        <button type="submit" @disabled($unseated > 0)>Add karein</button>
+        <button type="submit" @disabled($unseated > 0)>Add / شامل ڪريو</button>
     </form>
 @endsection

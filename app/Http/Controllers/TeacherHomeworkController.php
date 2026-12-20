@@ -52,7 +52,7 @@ class TeacherHomeworkController extends Controller
             $row['attachment_type'] = $f->getClientMimeType();
         }
         Homework::create($row);
-        return redirect()->route('teacher.homework.index')->with('ok', 'Homework save ho gaya.');
+        return redirect()->route('teacher.homework.index')->with('ok', 'Homework saved. / گهر جو ڪم محفوظ ٿيو.');
     }
 
     public function destroy(string $id)
@@ -63,6 +63,6 @@ class TeacherHomeworkController extends Controller
             Storage::disk('public')->delete($h->attachment_path);
         }
         $h->delete();
-        return redirect()->route('teacher.homework.index')->with('ok', 'Homework delete ho gaya.');
+        return redirect()->route('teacher.homework.index')->with('ok', 'Homework deleted. / گهر جو ڪم ڊليٽ ٿيو.');
     }
 }

@@ -52,7 +52,7 @@
                 <p class="cr-note">ڪو فعال شاگرد نه مليو.</p>
             @else
                 <div class="ao-scroll"><table class="ao-t">
-                    <thead><tr><th>Class</th><th>Students</th><th>Din</th><th>Present</th><th>Absent</th><th>Leave</th><th>%</th></tr></thead>
+                    <thead><tr><th>Class</th><th>Students</th><th>Days / ڏينهن</th><th>Present</th><th>Absent</th><th>Leave</th><th>%</th></tr></thead>
                     <tbody>
                     @foreach ($students['rows'] as $r)
                         <tr>

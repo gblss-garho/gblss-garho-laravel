@@ -83,7 +83,7 @@ class TimetableService
                 }
                 $hit = $others->get($day.'-'.$period.'-'.$tid);
                 if ($hit) {
-                    $out[] = ($teacherNames[$tid] ?? $tid).' pehle se Class '.$hit->first()->class_name.' mein hai ('
+                    $out[] = ($teacherNames[$tid] ?? $tid).' is already in Class '.$hit->first()->class_name.' / اڳ ۾ ئي ڪلاس '.$hit->first()->class_name.' ۾ آهي ('
                         .self::DAYS[$day].', Period '.$period.')';
                 }
             }

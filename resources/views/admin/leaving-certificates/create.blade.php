@@ -30,7 +30,7 @@
 
 @section('content')
     <h1>Leaving Certificate &mdash; {{ $student->name }}</h1>
-    <p><a href="{{ route('admin.leaving-certificates.index', [], false) }}">&larr; Wapas</a></p>
+    <p><a href="{{ route('admin.leaving-certificates.index', [], false) }}">&larr; Back / واپس</a></p>
 
     @if ($errors->any())
         <ul>

@@ -54,7 +54,7 @@ class ElibraryController extends Controller
             DB::table('funtime_items')->insert($data + ['id' => Str::random(10), 'created_at' => now(), 'updated_at' => now()]);
         }
 
-        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item save ho gaya.');
+        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item saved. / آئٽم محفوظ ٿيو.');
     }
 
     public function destroy(string $id)
@@ -62,7 +62,7 @@ class ElibraryController extends Controller
         $item = DB::table('funtime_items')->where('id', $id)->first();
         DB::table('funtime_items')->where('id', $id)->delete();
 
-        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item delete ho gaya.');
+        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item deleted. / آئٽم ڊليٽ ٿيو.');
     }
 
     /** Turn a YouTube watch/short URL into an embed URL (null for anything else). */

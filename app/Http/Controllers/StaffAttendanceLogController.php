@@ -119,12 +119,12 @@ class StaffAttendanceLogController extends Controller
                 $m = $r->check_in_at->diffInMinutes($r->check_out_at);
                 $row['hours'] = intdiv($m, 60).'h '.($m % 60).'m';
             } elseif (! $date->isSameDay($now)) {
-                $row['flags'][] = 'Time Out nahi hua';
+                $row['flags'][] = 'No Time Out / ٽائيم آئوٽ ناهي';
             }
             if ($r->check_in_dist === null) {
-                $row['flags'][] = 'Location record nahi (purani hazri)';
+                $row['flags'][] = 'No location record (old entry) / لوڪيشن رڪارڊ ناهي (پراڻي حاضري)';
             } elseif ($radius > 0 && $r->check_in_dist > $radius * 0.8) {
-                $row['flags'][] = 'School ki hadd ke bilkul qareeb se';
+                $row['flags'][] = 'Very close to the school boundary / اسڪول جي حد جي بلڪل ويجهو';
             }
             if ($r->check_out_at && $r->check_in_ip && $r->check_out_ip && $r->check_in_ip !== $r->check_out_ip) {
                 $row['flags'][] = 'In/Out ka IP alag';
@@ -146,13 +146,13 @@ class StaffAttendanceLogController extends Controller
     public static function reasonLabel(string $reason): string
     {
         return match (true) {
-            str_starts_with($reason, 'geo_outside_') => 'School se bahar se koshish ('.preg_replace('/\D/', '', $reason).' m door)',
-            $reason === 'geo_missing' => 'Phone ki location nahi mili',
+            str_starts_with($reason, 'geo_outside_') => 'Attempt from outside school / اسڪول کان ٻاهر کان ڪوشش ('.preg_replace('/\D/', '', $reason).' m)',
+            $reason === 'geo_missing' => 'Phone location not received / فون جي لوڪيشن ڪانه ملي',
             $reason === 'geo_weak_gps' => 'GPS kamzor / ghalat',
-            $reason === 'geo_school_not_set' => 'School ki location Settings mein set nahi',
-            $reason === 'photo_missing' => 'Camera ki tasveer nahi mili',
-            $reason === 'face_mismatch' => 'Chehra match nahi hua',
-            str_starts_with($reason, 'liveness') => 'Liveness (palak/sir) pass nahi hua',
+            $reason === 'geo_school_not_set' => 'School location not set in Settings / اسڪول جي لوڪيشن سيٽنگس ۾ سيٽ ناهي',
+            $reason === 'photo_missing' => 'Camera photo not received / ڪئميرا جي تصوير ڪانه ملي',
+            $reason === 'face_mismatch' => 'Face did not match / چهرو ميل نه کاڌو',
+            str_starts_with($reason, 'liveness') => 'Liveness (blink/head) failed / زندگي جي جاچ (اک/مٿو) ناڪام',
             default => $reason,
         };
     }

@@ -19,7 +19,7 @@
 
     <div style="overflow-x:auto">
     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
-        <tr><th>Code</th><th>Qisam</th><th>Mauzoo</th><th>Baat</th><th>Status</th><th>Tareekh</th></tr>
+        <tr><th>Code</th><th>Type / قسم</th><th>Subject / موضوع</th><th>Details / تفصيل</th><th>Status</th><th>Date / تاريخ</th></tr>
         @forelse ($items as $c)
             <tr style="{{ $c->status === 'new' ? 'background:#fff8e1' : '' }}">
                 <td><a href="{{ route('admin.complaints.show', $c->id, false) }}">{{ $c->code }}</a></td>

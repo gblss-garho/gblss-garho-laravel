@@ -39,7 +39,7 @@ class AdminContactsController extends Controller
         foreach ($without as $i => $s) {
             $miss[] = [$i + 1, (string) $s->class, (string) $s->section, (int) $s->gr_number, (string) $s->name, (string) $s->father_name, ''];
         }
-        $sum = [['Class', 'Active students', 'Number hai', 'Number nahi hai']];
+        $sum = [['Class', 'Active students', 'Has number / نمبر آهي', 'No number / نمبر ناهي']];
         foreach ($students->groupBy('class') as $class => $g) {
             $has = $g->filter(fn ($s) => trim((string) $s->guardian_phone) !== '')->count();
             $sum[] = [(string) $class, $g->count(), $has, $g->count() - $has];

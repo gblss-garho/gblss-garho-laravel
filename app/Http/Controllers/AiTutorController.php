@@ -15,7 +15,7 @@ class AiTutorController extends PublicLookupController
     {
         $cfg = config('ai_tutor');
         if (! $cfg['api_key']) {
-            return response()->json(['error' => 'AI Tutor abhi configure nahi hua — school admin ko ANTHROPIC_API_KEY set karni hogi.'], 503);
+            return response()->json(['error' => 'AI Tutor is not configured yet — the school admin must set ANTHROPIC_API_KEY. / AI ٽيوٽر اڃا ترتيب ڏنل ناهي — اسڪول ايڊمن کي ANTHROPIC_API_KEY سيٽ ڪرڻي پوندي.'], 503);
         }
 
         $data = $request->validate([
@@ -31,13 +31,13 @@ class AiTutorController extends PublicLookupController
         $fails = DB::table('lookup_attempts')->where('scope', 'student')->where('identifier', $gr)
             ->where('created_at', '>', now()->subMinutes(15)->toDateTimeString())->count();
         if ($fails >= 8) {
-            return response()->json(['error' => 'Bohat zyada koshishein. 15 minute baad dobara try karein.'], 429);
+            return response()->json(['error' => 'Too many attempts. Try again after 15 minutes. / ڪوششون تمام گهڻيون. 15 منٽن کان پوءِ ٻيهر ڪوشش ڪريو.'], 429);
         }
         $student = $dob ? Student::where('gr_number', $gr)->whereDate('dob', $dob)->first() : null;
         if (! $student) {
             DB::table('lookup_attempts')->insert(['scope' => 'student', 'identifier' => $gr, 'created_at' => now()->toDateTimeString()]);
 
-            return response()->json(['error' => 'GR number ya date of birth match nahi hui.'], 401);
+            return response()->json(['error' => 'GR number or date of birth did not match. / GR نمبر يا ڄمڻ جي تاريخ ميل نه کاڌي.'], 401);
         }
 
         // 2. Daily quota, reserved atomically before the (paid) API call.
@@ -46,7 +46,7 @@ class AiTutorController extends PublicLookupController
         $reserved = DB::table('ai_tutor_usage')->where('student_id', $student->id)->where('usage_date', $today)
             ->where('message_count', '<', $cfg['daily_limit'])->increment('message_count');
         if (! $reserved) {
-            return response()->json(['error' => "Aaj ke {$cfg['daily_limit']} sawal poore ho gaye — kal dobara koshish karein."], 429);
+            return response()->json(['error' => "Today's {$cfg['daily_limit']} questions are used up — try again tomorrow. / اڄ جا {$cfg['daily_limit']} سوال پورا ٿي ويا — سڀاڻي ٻيهر ڪوشش ڪريو."], 429);
         }
         $refund = fn () => DB::table('ai_tutor_usage')->where('student_id', $student->id)->where('usage_date', $today)->decrement('message_count');
 
@@ -74,17 +74,17 @@ class AiTutorController extends PublicLookupController
             $refund();
             report($e);
 
-            return response()->json(['error' => 'AI Tutor se connect nahi ho saka. Thodi der baad koshish karein.'], 502);
+            return response()->json(['error' => 'Could not connect to AI Tutor. Try again later. / AI ٽيوٽر سان ڳنڍجي نه سگهيو. ٿوري دير کان پوءِ ڪوشش ڪريو.'], 502);
         }
         if (! $resp->successful()) {
             $refund();
             \Log::warning('AI Tutor API error', ['status' => $resp->status()]);
 
-            return response()->json(['error' => 'AI Tutor abhi jawab nahi de saka. Thodi der baad koshish karein.'], 502);
+            return response()->json(['error' => 'AI Tutor could not answer now. Try again later. / AI ٽيوٽر هاڻي جواب نه ڏئي سگهيو. ٿوري دير کان پوءِ ڪوشش ڪريو.'], 502);
         }
         $reply = trim(collect($resp->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
         if ($reply === '') {
-            $reply = 'Maazrat, jawab nahi ban saka. Sawal dobara likh kar poochein.';
+            $reply = 'Sorry, no answer could be made. Please ask again. / معذرت، جواب نه ٺهي سگهيو. سوال ٻيهر لکي پڇو.';
         }
 
         // 5. Keep both turns (reviewable by the school; auto-deleted after the retention period).

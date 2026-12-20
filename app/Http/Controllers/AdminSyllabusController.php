@@ -42,7 +42,7 @@ class AdminSyllabusController extends Controller
             ['content' => trim($d['content'])]
         );
 
-        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Syllabus save ho gaya.');
+        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Syllabus saved. / سليبس محفوظ ٿيو.');
     }
 
     public function edit(int $id)
@@ -59,18 +59,18 @@ class AdminSyllabusController extends Controller
         $clash = Syllabus::where('class_name', $d['class_name'])->where('subject', $d['subject'])
             ->where('term', $d['term'])->where('id', '!=', $s->id)->exists();
         if ($clash) {
-            return back()->withInput()->withErrors(['subject' => 'Is class, mazmoon aur term ka syllabus pehle se mojood hai.']);
+            return back()->withInput()->withErrors(['subject' => 'Syllabus for this class, subject and term already exists. / هن ڪلاس، مضمون ۽ ٽرم جو سليبس اڳ ۾ ئي موجود آهي.']);
         }
 
         $s->update($d);
 
-        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Update ho gaya.');
+        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Updated. / اپڊيٽ ٿي ويو.');
     }
 
     public function destroy(int $id)
     {
         Syllabus::findOrFail($id)->delete();
 
-        return redirect(route('admin.syllabus.index', [], false))->with('ok', 'Delete ho gaya.');
+        return redirect(route('admin.syllabus.index', [], false))->with('ok', 'Deleted. / ڊليٽ ٿي ويو.');
     }
 }

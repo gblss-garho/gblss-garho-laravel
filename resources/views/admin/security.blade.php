@@ -23,7 +23,7 @@
 
     <h2>Khulasa (pichle {{ $hours }} ghante)</h2>
     <table border="1" cellpadding="6" cellspacing="0">
-        <tr><th>Teacher</th><th>Wajah</th><th>Tadaad</th><th>Aakhri</th></tr>
+        <tr><th>Teacher</th><th>Reason / سبب</th><th>Count / تعداد</th><th>Last / آخري</th></tr>
         @forelse ($summary as $s)
             <tr><td>{{ $s->teacher_name ?? 'Unknown' }}</td><td>{{ $s->reason }}</td><td>{{ $s->cnt }}</td><td>{{ substr($s->last_at, 0, 16) }}</td></tr>
         @empty
@@ -33,7 +33,7 @@
 
     <h2>Taaza 30 naakaam koshishein</h2>
     <table border="1" cellpadding="6" cellspacing="0">
-        <tr><th>Waqt</th><th>Teacher</th><th>Wajah</th><th>Qism</th></tr>
+        <tr><th>Time / وقت</th><th>Teacher</th><th>Reason / سبب</th><th>Type / قسم</th></tr>
         @foreach ($recent as $x)
             <tr><td>{{ substr($x->occurred_at, 0, 16) }}</td><td>{{ $x->teacher_name ?? 'Unknown' }}</td><td>{{ $x->reason }}</td><td>{{ $x->failure_type }}</td></tr>
         @endforeach

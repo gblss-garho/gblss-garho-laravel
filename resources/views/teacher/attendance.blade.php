@@ -30,7 +30,7 @@
                 </div>
 
                 @if ($mode === 'done' || $mode === 'waiting_out')
-                    <span class="hz-state {{ $late > 0 ? 'warn' : 'ok' }}">{{ $late > 0 ? 'Late '.$late.' min' : 'Waqt par' }}</span>
+                    <span class="hz-state {{ $late > 0 ? 'warn' : 'ok' }}">{{ $late > 0 ? 'Late '.$late.' min' : 'On time / وقت تي' }}</span>
                 @elseif ($mode === 'missed')
                     <span class="hz-state bad">Absent</span>
                 @elseif ($mode === 'checkin' && $late > 0)
@@ -104,7 +104,7 @@
             <div class="hz-wk-head">
                 <h2>{{ $weekStart->format('j M') }} &ndash; {{ $end->format('j M Y') }}</h2>
                 <span class="hz-nav">
-                    <a href="{{ route('teacher.attendance.index', ['week' => $prevWeek], false) }}">&larr; Pichla</a>
+                    <a href="{{ route('teacher.attendance.index', ['week' => $prevWeek], false) }}">&larr; Previous / اڳيون</a>
                     @unless ($isCurrentWeek)<a href="{{ route('teacher.attendance.index', [], false) }}">هن هفتي</a><a href="{{ route('teacher.attendance.index', ['week' => $nextWeek], false) }}">اڳيون &rarr;</a>@endunless
                 </span>
             </div>
@@ -112,7 +112,7 @@
             <div class="hz-summary">
                 <div class="hz-score" style="--p:{{ $score ?? 0 }}"><span><b>{{ $score === null ? '—' : $score.'%' }}</b><small>حاضري</small></span></div>
                 <div class="hz-chips">
-                    <div><i style="background:#16A34A"></i><span><b>{{ $sum['present'] - $sum['late'] }}</b>Waqt par</span></div>
+                    <div><i style="background:#16A34A"></i><span><b>{{ $sum['present'] - $sum['late'] }}</b>On time / وقت تي</span></div>
                     <div><i style="background:#F59E0B"></i><span><b>{{ $sum['late'] }}</b>Late{{ $sum['late_minutes'] ? ' ('.$sum['late_minutes'].'m)' : '' }}</span></div>
                     <div><i style="background:#6366F1"></i><span><b>{{ $sum['leave'] }}</b>Leave</span></div>
                     <div><i style="background:#DC2626"></i><span><b>{{ $sum['absent'] }}</b>Absent</span></div>
@@ -138,7 +138,7 @@
                                 @if ($d['hours'])<div><small>اسڪول ۾</small><strong>{{ $d['hours'] }}</strong></div>@endif
                             </div>
                             <div class="dp-meta">
-                                @if ($d['late'] > 0)<span class="lt">Late {{ $d['late'] }} min</span>@else Waqt par pohanche @endif
+                                @if ($d['late'] > 0)<span class="lt">Late {{ $d['late'] }} min</span>@else On time / وقت تي پهتو @endif
                                 @if ($d['note']) &middot; {{ $d['note'] }}@endif
                             </div>
                             @if ($d['bar'])<div class="dp-bar"><i style="left:{{ $d['bar']['left'] }}%;width:{{ $d['bar']['width'] }}%"></i></div>@endif

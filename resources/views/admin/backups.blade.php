@@ -19,7 +19,7 @@
 
     <div style="overflow-x:auto">
     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
-        <tr><th>File</th><th>Waqt</th><th>Size</th><th>Jaanch</th><th></th></tr>
+        <tr><th>File</th><th>Time / وقت</th><th>Size</th><th>Check / جاچ</th><th></th></tr>
         @forelse ($rows as $r)
             <tr>
                 <td style="font-size:12px">{{ $r['name'] }}</td>

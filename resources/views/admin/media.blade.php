@@ -54,7 +54,7 @@
 
     <h2>Feedback</h2>
     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
-        <tr><th>Naam</th><th>Rating</th><th>Paigham</th><th></th></tr>
+        <tr><th>Name / نالو</th><th>Rating</th><th>Message / پيغام</th><th></th></tr>
         @forelse ($feedback as $f)
             <tr>
                 <td>{{ $f->name }}</td><td>{{ $f->rating }}</td><td>{{ $f->message }}</td>

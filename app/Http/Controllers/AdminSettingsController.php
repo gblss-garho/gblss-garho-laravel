@@ -56,8 +56,8 @@ class AdminSettingsController extends Controller
             'off' => 'required|array|min:1',
             'off.*' => 'integer|between:0,6',
         ], [
-            'off.required' => 'Kam az kam ek haftawar chhutti ka din chunein.',
-            'off.min' => 'Kam az kam ek haftawar chhutti ka din chunein.',
+            'off.required' => 'Select at least one weekly off day. / گهٽ ۾ گهٽ هڪ هفتيوار موڪل جو ڏينهن چونڊيو.',
+            'off.min' => 'Select at least one weekly off day. / گهٽ ۾ گهٽ هڪ هفتيوار موڪل جو ڏينهن چونڊيو.',
         ]);
 
         $data = [];
@@ -74,6 +74,6 @@ class AdminSettingsController extends Controller
             DB::table('school_info')->insert($data + ['id' => 1, 'created_at' => now()]);
         }
 
-        return redirect()->route('admin.settings.edit')->with('ok', 'Settings save ho gayin.');
+        return redirect()->route('admin.settings.edit')->with('ok', 'Settings saved. / سيٽنگس محفوظ ٿي ويون.');
     }
 }

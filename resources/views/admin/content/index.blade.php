@@ -33,7 +33,7 @@
                     @if ($n->pinned) &#128204; Pinned<br>@endif
                     @if ($n->expires_on && substr($n->expires_on, 0, 10) < now('Asia/Karachi')->toDateString())<span style="color:#9B1C1C">Expired ({{ substr($n->expires_on, 0, 10) }})</span>
                     @elseif ($n->expires_on)تائين {{ substr($n->expires_on, 0, 10) }}
-                    @else Chalu @endif
+                    @else Active / هلندڙ @endif
                 </td>
                 <td>{{ $n->text }}</td>
                 <td>

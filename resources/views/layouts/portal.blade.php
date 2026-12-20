@@ -13,12 +13,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
+        @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
         :root { --g:#0F5132; --g2:#1B7A4D; --g3:#0a3a24; --gold:#DBB43C; --gold2:#c9a22c; --bg:#F7F5EE; --ink:#2b2b2b; --muted:#6b6b6b; --red:#9b2c2c; }
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; }
-        body { margin:0; background:var(--bg); color:var(--ink); font-family: 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'CustomSindhi','Noto Naskh Arabic',sans-serif; line-height:1.55; min-height:100vh; display:flex; flex-direction:column; }
+        body { margin:0; background:var(--bg); color:var(--ink); font-family: 'SindhiAuto','Inter',system-ui,-apple-system,'Segoe UI',Roboto,'CustomSindhi','Noto Naskh Arabic',sans-serif; line-height:1.55; min-height:100vh; display:flex; flex-direction:column; }
         a { color: var(--g2); }
-        h1, h2, h3, .brand b { font-family: 'Noto Serif',Georgia,'CustomSindhi','Noto Naskh Arabic',serif; }
+        h1, h2, h3, .brand b { font-family: 'SindhiAuto','Noto Serif',Georgia,'CustomSindhi','Noto Naskh Arabic',serif; }
         body.has-bg::before { content:""; position:fixed; inset:0; z-index:-1; background: linear-gradient(#F7F5EFF2,#F7F5EFF2), var(--bgimg) center/cover no-repeat; }
         .wrap { width:100%; max-width: 1000px; margin: 0 auto; padding: 0 16px; }
 
@@ -27,7 +28,7 @@
         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
         .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
         .sd, .err, .ok { unicode-bidi: plaintext; }
-        .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif !important; font-size: 1.08em; line-height: 1.9; }
+        .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', serif !important; font-size: 1.08em; line-height: 1.9; }
         .sd-note { color: var(--muted); }
         .highlights { display:grid; grid-template-columns:1fr; gap:10px; margin: 6px 0 18px; }
         @media (min-width:700px){ .highlights { grid-template-columns: repeat(2,1fr); } }
@@ -726,7 +727,7 @@
         });
     }
     // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
-    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
+    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
     function markUrdu(root) {
         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
         while ((n = w.nextNode())) {

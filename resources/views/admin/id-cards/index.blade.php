@@ -7,7 +7,7 @@
     <p class="sd sd-note">ID ڪارڊ ٺاهڻ لاءِ ڪو اسٽوڊنٽ چونڊيو. Front ۽ Back — ٻئي پاسا ڪٽي هڪ ٻئي پويان لڳايو (double-sided card).</p>
 
     <form method="GET" action="{{ route('admin.id-cards.index', [], false) }}">
-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
+        <input type="text" name="q" value="{{ $q }}" placeholder="Name or GR number / نالو يا GR نمبر" style="width:70%">
         <button type="submit">Search</button>
     </form>
 

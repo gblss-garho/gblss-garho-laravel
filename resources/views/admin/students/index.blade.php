@@ -35,7 +35,7 @@
     @endif
 
     <form method="GET" action="{{ route('admin.students.index') }}">
-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
+        <input type="text" name="q" value="{{ $q }}" placeholder="Name, father or GR number / نالو، والد يا GR نمبر" style="width:55%">
         <select name="class">
             <option value="">سڀ ڪلاس</option>
             @foreach ($classes as $c)
@@ -61,7 +61,7 @@
                 <td>{{ $s->guardian_phone }}</td>
                 <td>
                     <a href="{{ route('admin.students.edit', $s) }}">Edit</a>
-                    <form method="POST" action="{{ route('admin.students.destroy', $s) }}" style="display:inline" onsubmit="return confirm('Is student ko delete karna hai? Iski attendance aur results bhi chale jayenge.')">
+                    <form method="POST" action="{{ route('admin.students.destroy', $s) }}" style="display:inline" onsubmit="return confirm('Delete this student? / هي شاگرد ڊليٽ ڪجي؟ Iski attendance aur results bhi chale jayenge.')">
                         @csrf @method('DELETE')
                         <button type="submit">Delete</button>
                     </form>
@@ -73,7 +73,7 @@
     </table></div>
 
     <p>
-        @if ($students->previousPageUrl())<a href="{{ $students->previousPageUrl() }}">&larr; Pichla</a>@endif
+        @if ($students->previousPageUrl())<a href="{{ $students->previousPageUrl() }}">&larr; Previous / اڳيون</a>@endif
         @if ($students->nextPageUrl())<a href="{{ $students->nextPageUrl() }}">Agla &rarr;</a>@endif
     </p>
 @endsection

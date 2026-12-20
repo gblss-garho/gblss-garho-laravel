@@ -20,14 +20,14 @@ class AccountPasswordController extends Controller
             'current_password' => ['required', 'current_password'],
             'password' => ['required', 'confirmed', Password::min(8), 'different:current_password'],
         ], [
-            'current_password.current_password' => 'Maujooda password galat hai.',
-            'password.different' => 'Naya password purane se alag hona chahiye.',
+            'current_password.current_password' => 'Current password is wrong. / موجوده پاسورڊ غلط آهي.',
+            'password.different' => 'New password must differ from the old one. / نئون پاسورڊ پراڻي کان مختلف هجڻ گهرجي.',
         ]);
 
         $user = $request->user();
         $user->forceFill(['password' => $data['password']])->save(); // 'hashed' cast hashes it
         $request->session()->regenerate();
-        ActivityLog::record('password_changed', $user, $request, ['detail' => 'Apna password badla']);
+        ActivityLog::record('password_changed', $user, $request, ['detail' => 'Changed own password / پنهنجو پاسورڊ بدلايو']);
 
         return redirect()->route('account.password')->with('ok', 'Password badal diya gaya.');
     }

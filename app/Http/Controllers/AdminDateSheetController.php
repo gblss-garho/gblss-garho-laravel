@@ -19,7 +19,7 @@ class AdminDateSheetController extends Controller
         $d = $r->validate(['title' => ['required', 'string', 'max:120'], 'notes' => ['nullable', 'string', 'max:1000']]);
         $s = DateSheet::create(['title' => trim($d['title']), 'notes' => filled($d['notes'] ?? null) ? trim($d['notes']) : null, 'published' => true]);
 
-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet ban gayi aur website par chalu hai. Ab papers likhein.');
+        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet created and live on the website. Now add the papers. / ڊيٽ شيٽ ٺهي وئي ۽ ويب سائيٽ تي لائيو آهي. هاڻي پيپر لکو.');
     }
 
     public function show(int $id)
@@ -48,7 +48,7 @@ class AdminDateSheetController extends Controller
             'published' => $r->boolean('published'),
         ]);
 
-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Save ho gaya.');
+        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Saved. / محفوظ ٿي ويو.');
     }
 
     /** One-click show/hide on the website, teacher portal and parent page. */
@@ -58,7 +58,7 @@ class AdminDateSheetController extends Controller
         $s->update(['published' => $r->boolean('publish')]);
 
         return redirect(route('admin.datesheets.show', $s->id, false))
-            ->with('ok', $s->published ? 'Date sheet ab sab ko dikh rahi hai.' : 'Date sheet chhupa di gayi.');
+            ->with('ok', $s->published ? 'Date sheet is now visible to everyone. / ڊيٽ شيٽ هاڻي سڀني کي نظر اچي ٿي.' : 'Date sheet hidden. / ڊيٽ شيٽ لڪائي وئي.');
     }
 
     public function addEntry(Request $r, int $id)
@@ -82,7 +82,7 @@ class AdminDateSheetController extends Controller
             ]);
         }
 
-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Paper shamil ho gaya.');
+        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Paper added. / پيپر شامل ٿيو.');
     }
 
     public function destroyEntry(int $id, int $entry)
@@ -96,6 +96,6 @@ class AdminDateSheetController extends Controller
     {
         DateSheet::findOrFail($id)->delete();
 
-        return redirect(route('admin.datesheets.index', [], false))->with('ok', 'Date sheet delete ho gayi.');
+        return redirect(route('admin.datesheets.index', [], false))->with('ok', 'Date sheet deleted. / ڊيٽ شيٽ ڊليٽ ٿي وئي.');
     }
 }

@@ -117,20 +117,20 @@ class AdminBookBankController extends Controller
             'book_title' => 'required|string|max:200', 'available_qty' => 'required|integer|min:0',
         ]);
         DB::table('bookbank_catalog')->insert($d + ['id' => Str::random(8), 'issued_qty' => 0, 'created_at' => now(), 'updated_at' => now()]);
-        return $this->back('Kitaab add ho gayi.');
+        return $this->back('Book added. / ڪتاب شامل ٿيو.');
     }
 
     public function catalogQty(Request $r, string $id)
     {
         $d = $r->validate(['available_qty' => 'required|integer|min:0']);
         DB::table('bookbank_catalog')->where('id', $id)->update(['available_qty' => $d['available_qty'], 'updated_at' => now()]);
-        return $this->back('Tadaad badal gayi.');
+        return $this->back('Quantity changed. / تعداد بدلجي ويو.');
     }
 
     public function catalogDelete(string $id)
     {
         DB::table('bookbank_catalog')->where('id', $id)->delete();
-        return $this->back('Kitaab hata di gayi.');
+        return $this->back('Book removed. / ڪتاب هٽايو ويو.');
     }
 
     public function issue(Request $r)
@@ -141,13 +141,13 @@ class AdminBookBankController extends Controller
             ? Student::where('id', $d['student_id'])->where('passed_out', false)->first()
             : Student::where('gr_number', trim((string) ($d['gr_number'] ?? '')))->where('passed_out', false)->first();
         if (! $book || ! $student) {
-            return back()->withErrors(['gr_number' => 'Kitaab ya student nahi mila.']);
+            return back()->withErrors(['gr_number' => 'Book or student not found. / ڪتاب يا شاگرد ڪونه مليو.']);
         }
         if (! $this->canUseClass($student->class)) {
-            return back()->withErrors(['gr_number' => $student->name.' aapki class ka student nahi hai.']);
+            return back()->withErrors(['gr_number' => $student->name.' is not a student of your class. / توهان جي ڪلاس جو شاگرد ناهي.']);
         }
         if ($book->available_qty < 1) {
-            return back()->withErrors(['gr_number' => 'Is kitaab ki copy maujood nahi.']);
+            return back()->withErrors(['gr_number' => 'No copy of this book is available. / هن ڪتاب جي ڪا ڪاپي موجود ناهي.']);
         }
         DB::transaction(function () use ($book, $student) {
             DB::table('bookbank_issues')->insert([
@@ -160,7 +160,7 @@ class AdminBookBankController extends Controller
                 'available_qty' => $book->available_qty - 1, 'issued_qty' => $book->issued_qty + 1, 'updated_at' => now(),
             ]);
         });
-        return $this->back('Kitaab issue ho gayi: '.$student->name);
+        return $this->back('Book issued / ڪتاب جاري ٿيو: '.$student->name);
     }
 
     public function giveBack(Request $r, string $id)
@@ -180,7 +180,7 @@ class AdminBookBankController extends Controller
                 ]);
             }
         });
-        return $this->back('Kitaab wapas le li gayi.');
+        return $this->back('Book returned. / ڪتاب واپس ورتو ويو.');
     }
 
     /** "+ Issue / Update Record": set distributed / collected per subject for one student. */
@@ -192,7 +192,7 @@ class AdminBookBankController extends Controller
         ]);
         $student = Student::where('id', $d['student_id'])->where('passed_out', false)->first();
         if (! $student || ! $this->canUseClass($student->class)) {
-            return back()->withErrors(['student_id' => 'Student nahi mila ya aapki class ka nahi.']);
+            return back()->withErrors(['student_id' => 'Student not found or not in your class. / شاگرد ڪونه مليو يا توهان جي ڪلاس جو ناهي.']);
         }
         $n = $this->norm($student->class);
         $coll = array_map('mb_strtolower', $d['coll'] ?? []);
@@ -219,7 +219,7 @@ class AdminBookBankController extends Controller
                 }
                 if (! $row) {
                     if ($b->available_qty < 1) {
-                        $errors[] = $b->subject.' ki copy maujood nahi.';
+                        $errors[] = $b->subject.' - no copy available. / ڪاپي موجود ناهي.';
                         continue;
                     }
                     DB::table('bookbank_issues')->insert([
@@ -236,7 +236,7 @@ class AdminBookBankController extends Controller
                     DB::table('bookbank_catalog')->where('id', $b->id)->update(['available_qty' => $b->available_qty + 1, 'issued_qty' => max(0, $b->issued_qty - 1), 'updated_at' => now()]);
                 } elseif (! $wantC && $row->status === 'Returned') {
                     if ($b->available_qty < 1) {
-                        $errors[] = $b->subject.' ki copy maujood nahi (dobara issue nahi ho saki).';
+                        $errors[] = $b->subject.' - no copy available (could not re-issue). / ڪاپي موجود ناهي (ٻيهر جاري نه ٿي سگهي).';
                         continue;
                     }
                     DB::table('bookbank_issues')->where('id', $row->id)->update(['status' => 'Issued', 'return_date' => null, 'updated_at' => now()]);
@@ -246,7 +246,7 @@ class AdminBookBankController extends Controller
         });
 
         $r->merge(['class' => $student->class]);
-        $resp = $this->back($student->name.' ka record update ho gaya.');
+        $resp = $this->back($student->name.' - record updated. / رڪارڊ اپڊيٽ ٿيو.');
 
         return $errors ? $resp->withErrors($errors) : $resp;
     }

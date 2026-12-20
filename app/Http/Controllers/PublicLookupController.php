@@ -50,7 +50,7 @@ class PublicLookupController extends Controller
         $tries = DB::table('lookup_attempts')->where('scope', 'student')->where('identifier', $gr)
             ->where('created_at', '>', now()->subMinutes(15)->toDateTimeString())->count();
         if ($tries >= 8) {
-            $error = 'Bohat zyada koshishein ho gayi hain. 15 minute baad dobara try karein.';
+            $error = 'Too many attempts. Try again after 15 minutes. / ڪوششون تمام گهڻيون ٿي ويون. 15 منٽن کان پوءِ ٻيهر ڪوشش ڪريو.';
 
             return null;
         }

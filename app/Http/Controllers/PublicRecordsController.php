@@ -20,7 +20,7 @@ class PublicRecordsController extends PublicLookupController
         $student = $this->lookupStudent($request, $error);
         if ($student && $student->passed_out) {
             $student = null;
-            $error = 'Yeh student ab school mein enrolled nahi (passed out / LC issued), is liye admit card jari nahi ho sakta.';
+            $error = 'This student is no longer enrolled (passed out / LC issued), so an admit card cannot be issued. / هي شاگرد هاڻي اسڪول ۾ داخل ناهي (پاس آئوٽ / LC جاري)، تنهنڪري ايڊمٽ ڪارڊ جاري نٿو ٿي سگهي.';
         }
         $class = trim((string) $request->input('class', ''));
         if ($student && $class !== '' && $student->class !== $class) {

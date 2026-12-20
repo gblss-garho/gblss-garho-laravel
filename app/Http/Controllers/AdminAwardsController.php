@@ -55,7 +55,7 @@ class AdminAwardsController extends Controller
         abort_unless($row, 404);
         DB::table('monthly_awards')->where('id', $row->id)->update(['hidden' => ! $row->hidden]);
 
-        return back()->with('success', $row->hidden ? 'Home page par dobara dikhaya jayega.' : 'Home page se chhupa diya.');
+        return back()->with('success', $row->hidden ? 'Will be shown on the home page again. / هوم پيج تي ٻيهر ڏيکاريو ويندو.' : 'Hidden from the home page. / هوم پيج تان لڪايو ويو.');
     }
 
     public function recompute(Request $request, MonthlyAwards $awards)
@@ -65,6 +65,6 @@ class AdminAwardsController extends Controller
         $awards->compute($month);
         Cache::forget('awards:checked:'.$month);
 
-        return back()->with('success', 'Dobara hisab ho gaya.');
+        return back()->with('success', 'Recalculated. / ٻيهر حساب ٿي ويو.');
     }
 }

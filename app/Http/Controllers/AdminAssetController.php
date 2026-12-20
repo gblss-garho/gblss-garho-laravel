@@ -118,7 +118,7 @@ class AdminAssetController extends Controller
         $id = DB::table('school_assets')->insertGetId($d + ['created_at' => now(), 'updated_at' => now()]);
         DB::table('school_assets')->where('id', $id)->update(['reg_no' => sprintf('AR-%03d', $id)]);
 
-        return redirect(route('admin.assets.index', [], false))->with('success', 'Asset register mein darj ho gaya: '.sprintf('AR-%03d', $id));
+        return redirect(route('admin.assets.index', [], false))->with('success', 'Added to asset register / اثاثن جي رجسٽر ۾ درج ٿيو: '.sprintf('AR-%03d', $id));
     }
 
     /** One click: brings in the 23 articles of the Handing Taking Over list. Running it twice does not duplicate anything. */
@@ -126,7 +126,7 @@ class AdminAssetController extends Controller
     {
         $this->ensureTable();
         if (DB::table('school_assets')->where('remarks', 'like', self::HTO_TAG.'%')->exists()) {
-            return redirect(route('admin.assets.index', [], false))->with('success', 'HTO list pehle se register mein hai.');
+            return redirect(route('admin.assets.index', [], false))->with('success', 'HTO list is already in the register. / HTO لسٽ اڳ ۾ ئي رجسٽر ۾ آهي.');
         }
         foreach (self::HTO as [$name, $qty, $cat, $loc, $cond, $rem]) {
             $id = DB::table('school_assets')->insertGetId([
@@ -136,7 +136,7 @@ class AdminAssetController extends Controller
             DB::table('school_assets')->where('id', $id)->update(['reg_no' => sprintf('AR-%03d', $id)]);
         }
 
-        return redirect(route('admin.assets.index', [], false))->with('success', count(self::HTO).' items HTO list se register mein aa gaye.');
+        return redirect(route('admin.assets.index', [], false))->with('success', count(self::HTO).' items added from the HTO list. / شيون HTO لسٽ مان رجسٽر ۾ آيون.');
     }
 
     public function edit(int $id)
@@ -152,7 +152,7 @@ class AdminAssetController extends Controller
         $d = $request->validate($this->rules());
         DB::table('school_assets')->where('id', $id)->update($d + ['updated_at' => now()]);
 
-        return redirect(route('admin.assets.index', [], false))->with('success', 'Update ho gaya.');
+        return redirect(route('admin.assets.index', [], false))->with('success', 'Updated. / اپڊيٽ ٿي ويو.');
     }
 
     public function destroy(int $id)
@@ -160,7 +160,7 @@ class AdminAssetController extends Controller
         $this->ensureTable();
         DB::table('school_assets')->where('id', $id)->delete();
 
-        return redirect(route('admin.assets.index', [], false))->with('success', 'Hata diya.');
+        return redirect(route('admin.assets.index', [], false))->with('success', 'Removed. / هٽايو ويو.');
     }
 
     public function print(Request $request)

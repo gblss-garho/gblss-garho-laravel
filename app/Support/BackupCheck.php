@@ -12,11 +12,11 @@ class BackupCheck
         $fail = fn (string $m, int $t = 0) => ['ok' => false, 'tables' => $t, 'bytes' => $bytes, 'message' => $m];
 
         if (! is_file($path) || $bytes < 200) {
-            return $fail('File nahi mili ya bohat chhoti hai.');
+            return $fail('File not found or too small. / فائل ڪانه ملي يا تمام ننڍي آهي.');
         }
         $gz = @gzopen($path, 'rb');
         if (! $gz) {
-            return $fail('gzip file khul nahi saki.');
+            return $fail('Could not open gzip file. / gzip فائل کلي نه سگهي.');
         }
 
         $tables = 0;
@@ -34,16 +34,16 @@ class BackupCheck
         gzclose($gz);
 
         if (! $any || ! $clean) {
-            return $fail('File adhoori ya kharab hai (gzip error).', $tables);
+            return $fail('File is incomplete or damaged (gzip error). / فائل اڻپوري يا خراب آهي (gzip error).', $tables);
         }
         if ($tables === 0) {
-            return $fail('Is mein koi table nahi mili.');
+            return $fail('No table found in it. / ان ۾ ڪو ٽيبل ڪونه مليو.');
         }
         if (! $completed) {
-            return $fail('Dump mukammal nahi hua (aakhri line "Dump completed" nahi mili).', $tables);
+            return $fail('Dump is incomplete (last line "Dump completed" missing). / ڊمپ اڻپورو آهي (آخري سٽ "Dump completed" ڪانه ملي).', $tables);
         }
 
-        return ['ok' => true, 'tables' => $tables, 'bytes' => $bytes, 'message' => "Theek hai: {$tables} tables."];
+        return ['ok' => true, 'tables' => $tables, 'bytes' => $bytes, 'message' => "OK / ٺيڪ: {$tables} tables."];
     }
 
     /** Newest-first list of backup files in storage. */

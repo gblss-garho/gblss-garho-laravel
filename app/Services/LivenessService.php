@@ -61,6 +61,6 @@ class LivenessService
             ]);
         }
 
-        return 'Liveness check mukammal nahi hua (hidayat ke mutabiq palak jhapakna ya sir ghumana zaroori hai). Page dobara khol kar scan karen.';
+        return 'Liveness check failed (blink or turn your head as instructed). Reopen the page and scan again. / زندگي جي جاچ ناڪام ٿي (هدايت مطابق اک ڇنڀيو يا مٿو ڦيرايو). صفحو ٻيهر کوليو ۽ اسڪين ڪريو.';
     }
 }

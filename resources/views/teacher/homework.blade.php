@@ -25,7 +25,7 @@
     </form>
     @endif
 
-    <h2>Pichla homework</h2>
+    <h2>Previous homework <span class="sd">/ اڳوڻو گهر جو ڪم</span></h2>
     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
         <tr><th>Date</th><th>Class</th><th>Subject</th><th>Homework</th><th></th></tr>
         @forelse ($items as $h)

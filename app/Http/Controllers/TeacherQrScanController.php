@@ -36,17 +36,17 @@ class TeacherQrScanController extends Controller
         $teacher = $request->user()->teacher;
         $isAdmin = $request->user()->role === 'admin';
         if (! $teacher && ! $isAdmin) {
-            return $this->error('Aapke account se koi teacher record linked nahi hai.', 403);
+            return $this->error('No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.', 403);
         }
 
         $now = Carbon::now();
         if (! $this->schedule->isWithinSchoolHours($now)) {
-            return $this->error('QR attendance sirf school ke waqt mein ho sakti hai.', 422);
+            return $this->error('QR attendance is possible only during school hours. / QR حاضري رڳو اسڪول جي وقت ۾ ٿي سگهي ٿي.', 422);
         }
 
         $code = strtoupper(trim((string) $request->input('qr_code')));
         if ($code === '' || strlen($code) > 64) {
-            return $this->error('QR code sahi nahi hai.', 422);
+            return $this->error('QR code is not valid. / QR ڪوڊ صحيح ناهي.', 422);
         }
 
         $student = Student::where('qr_code', $code)->first();
@@ -55,15 +55,15 @@ class TeacherQrScanController extends Controller
             $student = Student::all()->first(fn ($s) => (int) $s->gr_number === (int) $m[1]);
         }
         if (! $student) {
-            return $this->error('Yeh QR code kisi student ka nahi hai.', 404);
+            return $this->error('This QR code does not belong to any student. / هي QR ڪوڊ ڪنهن شاگرد جو ناهي.', 404);
         }
         if ($student->passed_out) {
-            return $this->error($student->name.' passed out hai, attendance nahi lag sakti.', 422);
+            return $this->error($student->name.' has passed out; attendance cannot be marked. / پاس آئوٽ ٿي چڪو آهي، حاضري نٿي لڳائي سگهجي.', 422);
         }
         $norm = fn ($c) => mb_strtolower(preg_replace('/\s+/', '', (string) $c));
         // Head master / admin can scan any class at the gate; a teacher only her own classes.
         if (! $isAdmin && ! in_array($norm($student->class), array_map($norm, $teacher->assigned_classes_list), true)) {
-            return $this->error($student->name.' aapki class ka student nahi hai.', 403);
+            return $this->error($student->name.' is not a student of your class. / توهان جي ڪلاس جو شاگرد ناهي.', 403);
         }
 
         $record = $this->recordFor($now->toDateString(), $student->class);
@@ -74,7 +74,7 @@ class TeacherQrScanController extends Controller
         $via = $mark?->marked_via ?? 'qr_code';
         $late = ($state !== 'on_leave' && $via === 'qr_code') ? $this->schedule->lateMinutes($at->copy()) : 0;
         if ($state === 'already_present') {
-            $message = $student->name.' ki hazri pehle se lagi hui hai ('.($via === 'manual' ? 'manual' : 'QR').', '.$at->format('g:i A').').';
+            $message = $student->name.' - attendance already marked / حاضري اڳ ۾ ئي لڳل آهي ('.($via === 'manual' ? 'manual' : 'QR').', '.$at->format('g:i A').').';
         }
 
         return response()->json([
@@ -148,7 +148,7 @@ class TeacherQrScanController extends Controller
             try {
                 $new = AttendanceMark::create($keys + ['status' => 'P', 'marked_via' => 'qr_code']);
 
-                return ['marked', $student->name.' ki attendance lag gayi.', $new];
+                return ['marked', $student->name.' - attendance marked. / حاضري لڳي وئي.', $new];
             } catch (QueryException $e) {
                 // A concurrent scan inserted the same mark; re-read it below.
                 $mark = AttendanceMark::where($keys)->first();
@@ -159,15 +159,15 @@ class TeacherQrScanController extends Controller
         }
 
         if ($mark->status === 'P') {
-            return ['already_present', $student->name.' pehle se present hai.', $mark];
+            return ['already_present', $student->name.' is already present. / اڳ ۾ ئي حاضر آهي.', $mark];
         }
         if ($mark->status === 'L') {
-            return ['on_leave', $student->name.' leave par hai, attendance change nahi hui.', $mark];
+            return ['on_leave', $student->name.' is on leave; attendance not changed. / موڪل تي آهي، حاضري نه بدلي وئي.', $mark];
         }
 
         $mark->update(['status' => 'P', 'marked_via' => 'qr_code']);
 
-        return ['marked', $student->name.' ki attendance lag gayi.', $mark->fresh()];
+        return ['marked', $student->name.' - attendance marked. / حاضري لڳي وئي.', $mark->fresh()];
     }
 
     private function error(string $message, int $status): JsonResponse

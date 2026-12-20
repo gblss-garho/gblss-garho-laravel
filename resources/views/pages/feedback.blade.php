@@ -15,7 +15,7 @@
         <div class="lk-title sd">پنهنجو فيڊبيڪ ڏيو</div>
         <form method="POST" action="{{ route('public.feedback.store', [], false) }}">
             @csrf
-            <label for="name">Naam (optional) <span class="sd">/ توهان جو نالو (اختياري)</span></label>
+            <label for="name">Name (optional) <span class="sd">/ توهان جو نالو (اختياري)</span></label>
             <input id="name" name="name" maxlength="80" value="{{ old('name') }}" placeholder="Parent / Student">
             <label>Rating</label>
             <div class="stars">

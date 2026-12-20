@@ -41,9 +41,9 @@ class TimetableController extends Controller
             'teacher_id' => ['required', 'string', 'exists:teachers,id'],
         ]);
         $class = TimetableService::validClass($data['class_name']);
-        abort_unless($class, 422, 'Class theek nahi.');
+        abort_unless($class, 422, 'Invalid class. / ڪلاس غلط آهي.');
         $subject = trim(preg_replace('/\s+/u', ' ', $data['subject']));
-        abort_if($subject === '', 422, 'Subject likhein.');
+        abort_if($subject === '', 422, 'Enter the subject. / مضمون لکو.');
 
         $existing = TeachingAssignment::where('class_name', $class)->where('subject', $subject)->first();
         TeachingAssignment::updateOrCreate(['class_name' => $class, 'subject' => $subject], ['teacher_id' => $data['teacher_id']]);
@@ -52,7 +52,7 @@ class TimetableController extends Controller
             TimetableEntry::where('class_name', $class)->where('subject', $subject)->update(['teacher_id' => $data['teacher_id']]);
         }
 
-        return redirect(route('admin.teaching.index', ['class' => $class], false))->with('ok', 'Teaching assignment save ho gaya.');
+        return redirect(route('admin.teaching.index', ['class' => $class], false))->with('ok', 'Teaching assignment saved. / تدريسي ذميواري محفوظ ٿي وئي.');
     }
 
     public function assignmentDestroy(int $id)
@@ -63,7 +63,7 @@ class TimetableController extends Controller
             $a->delete();
         });
 
-        return redirect(route('admin.teaching.index', ['class' => $a->class_name], false))->with('ok', 'Hata diya (timetable se bhi).');
+        return redirect(route('admin.teaching.index', ['class' => $a->class_name], false))->with('ok', 'Removed (from timetable too). / هٽايو ويو (ٽائيم ٽيبل مان به).');
     }
 
     // ---------- admin: timetable grid ----------
@@ -85,7 +85,7 @@ class TimetableController extends Controller
     public function save(Request $request, TimetableService $tt)
     {
         $class = TimetableService::validClass((string) $request->input('class_name'));
-        abort_unless($class, 422, 'Class theek nahi.');
+        abort_unless($class, 422, 'Invalid class. / ڪلاس غلط آهي.');
 
         $assign = TeachingAssignment::with('teacher:id,name')->where('class_name', $class)->get()->keyBy('id');
         $names = $assign->mapWithKeys(fn ($a) => [$a->teacher_id => $a->teacher?->name])->all();
@@ -100,7 +100,7 @@ class TimetableController extends Controller
                 }
                 $a = $assign->get((int) $id);
                 if (! $a) {
-                    return back()->withInput()->withErrors(['grid' => 'Ek khana is class ke Teaching Assignment mein nahi hai.']);
+                    return back()->withInput()->withErrors(['grid' => 'One cell is not in this class Teaching Assignment. / هڪ خانو هن ڪلاس جي تدريسي ذميواري ۾ ناهي.']);
                 }
                 $new[] = ['day' => $day, 'period' => $p, 'subject' => $a->subject, 'teacher_id' => $a->teacher_id];
                 $cells[$day][$p] = $a->teacher_id;
@@ -109,7 +109,7 @@ class TimetableController extends Controller
 
         $clashes = $tt->clashes($class, $cells, $names);
         if ($clashes) {
-            return back()->withInput()->withErrors(['grid' => 'Save nahi hua. '.implode(' · ', $clashes)]);
+            return back()->withInput()->withErrors(['grid' => 'Not saved. / محفوظ نه ٿيو. '.implode(' · ', $clashes)]);
         }
 
         $times = [];
@@ -117,7 +117,7 @@ class TimetableController extends Controller
             foreach (['starts_at', 'ends_at'] as $k) {
                 $v = trim((string) $request->input("times.$p.$k", ''));
                 if ($v !== '' && ! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v)) {
-                    return back()->withInput()->withErrors(['grid' => "Period $p ka waqt theek nahi (HH:MM)."]);
+                    return back()->withInput()->withErrors(['grid' => "Period $p time is invalid (HH:MM). / پيريڊ $p جو وقت غلط آهي (HH:MM)."]);
                 }
                 $times[$p][$k] = $v === '' ? null : $v;
             }
@@ -133,7 +133,7 @@ class TimetableController extends Controller
             }
         });
 
-        return redirect(route('admin.timetable.edit', ['class' => $class], false))->with('ok', 'Timetable save ho gaya.');
+        return redirect(route('admin.timetable.edit', ['class' => $class], false))->with('ok', 'Timetable saved. / ٽائيم ٽيبل محفوظ ٿيو.');
     }
 
     // ---------- teacher: own week ----------

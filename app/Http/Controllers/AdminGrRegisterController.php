@@ -19,7 +19,7 @@ class AdminGrRegisterController extends Controller
         $code = \Illuminate\Support\Facades\Artisan::call('register:import', ['--csv' => $tmp]);
         $out = trim(\Illuminate\Support\Facades\Artisan::output());
 
-        return redirect(route('admin.gr-register', [], false))->with('ok', ($code === 0 ? 'Import mukammal. ' : 'Import fail: ').$out);
+        return redirect(route('admin.gr-register', [], false))->with('ok', ($code === 0 ? 'Import complete. / درآمد مڪمل. ' : 'Import failed / درآمد ناڪام: ').$out);
     }
 
     /** Adds a General Register row for every student whose GR number is missing from it (never changes existing rows). */
@@ -44,7 +44,7 @@ class AdminGrRegisterController extends Controller
             $added++;
         }
 
-        return redirect()->route('admin.gr-register')->with('ok', "Sync mukammal: {$added} nayi GR entries register mein shamil hui.");
+        return redirect()->route('admin.gr-register')->with('ok', "Sync complete / هم وقت مڪمل: {$added} new GR entries added / نيون GR داخلائون شامل ٿيون.");
     }
 
     public function edit(int $reg)
@@ -67,7 +67,7 @@ class AdminGrRegisterController extends Controller
         abort_unless($exists || $student, 404);
         app(\App\Services\StudentStatusService::class)->apply($reg, $student, $data);
 
-        return redirect(route('admin.gr-register', ['q' => $reg], false))->with('ok', "GR {$reg} ka status update ho gaya.");
+        return redirect(route('admin.gr-register', ['q' => $reg], false))->with('ok', "GR {$reg} status updated. / GR {$reg} جي حالت اپڊيٽ ٿي وئي.");
     }
 
     public function index(Request $request)

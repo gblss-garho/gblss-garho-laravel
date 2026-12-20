@@ -43,13 +43,13 @@ class AdminComplaintController extends Controller
         $c->resolved_at = $d['status'] === 'resolved' ? ($c->resolved_at ?? now()) : null;
         $c->save();
 
-        return redirect(route('admin.complaints.show', $c->id, false))->with('ok', 'Update ho gaya.');
+        return redirect(route('admin.complaints.show', $c->id, false))->with('ok', 'Updated. / اپڊيٽ ٿي ويو.');
     }
 
     public function destroy(int $id)
     {
         Complaint::findOrFail($id)->delete();
 
-        return redirect(route('admin.complaints.index', [], false))->with('ok', 'Delete ho gaya.');
+        return redirect(route('admin.complaints.index', [], false))->with('ok', 'Deleted. / ڊليٽ ٿي ويو.');
     }
 }

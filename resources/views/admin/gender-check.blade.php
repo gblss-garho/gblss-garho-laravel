@@ -13,7 +13,7 @@
     <form method="POST" action="{{ route('admin.gender.save', [], false) }}">
         @csrf <input type="hidden" name="class" value="{{ $class }}">
         <table style="width:100%;border-collapse:collapse;font-size:15px">
-            <tr style="text-align:left"><th>GR</th><th>Naam</th><th>Walid</th><th>Gender</th></tr>
+            <tr style="text-align:left"><th>GR</th><th>Name / نالو</th><th>Father / والد</th><th>Gender</th></tr>
             @foreach ($students as $s)
                 <tr style="border-top:1px solid #eee;{{ $s->gender ? '' : 'background:#FEF3C7' }}">
                     <td>{{ $s->gr_number }}</td><td>{{ $s->name }}</td><td>{{ $s->father_name }}</td>

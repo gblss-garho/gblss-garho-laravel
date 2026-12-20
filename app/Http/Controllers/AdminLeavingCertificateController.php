@@ -33,7 +33,7 @@ class AdminLeavingCertificateController extends Controller
     {
         if (LeavingCertificate::where('student_id', $student->id)->exists()) {
             return redirect()->route('admin.leaving-certificates.index')
-                ->with('status', 'Is student ka leaving certificate pehle se bana hua hai.');
+                ->with('status', 'A leaving certificate already exists for this student. / هن شاگرد جو ليونگ سرٽيفڪيٽ اڳ ۾ ئي ٺهيل آهي.');
         }
 
         $defaults = [
@@ -61,7 +61,7 @@ class AdminLeavingCertificateController extends Controller
     {
         if (LeavingCertificate::where('student_id', $student->id)->exists()) {
             return redirect()->route('admin.leaving-certificates.index')
-                ->with('status', 'Is student ka leaving certificate pehle se bana hua hai.');
+                ->with('status', 'A leaving certificate already exists for this student. / هن شاگرد جو ليونگ سرٽيفڪيٽ اڳ ۾ ئي ٺهيل آهي.');
         }
 
         $text = ['nullable', 'string', 'max:255'];
@@ -99,7 +99,7 @@ class AdminLeavingCertificateController extends Controller
         });
 
         return redirect()->route('admin.leaving-certificates.index')
-            ->with('status', sprintf('Leaving certificate LC-%04d save ho gaya.', $certificate->serial_no));
+            ->with('status', sprintf('Leaving certificate LC-%1$04d saved. / ليونگ سرٽيفڪيٽ LC-%1$04d محفوظ ٿيو.', $certificate->serial_no));
     }
 
     public function pdf(LeavingCertificate $certificate)
