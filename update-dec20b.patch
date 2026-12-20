@@ -1,0 +1,2368 @@
+diff --git a/app/Http/Controllers/AccountPasswordController.php b/app/Http/Controllers/AccountPasswordController.php
+index 38149e3..4e053f5 100644
+--- a/app/Http/Controllers/AccountPasswordController.php
++++ b/app/Http/Controllers/AccountPasswordController.php
+@@ -20,14 +20,14 @@ class AccountPasswordController extends Controller
+             'current_password' => ['required', 'current_password'],
+             'password' => ['required', 'confirmed', Password::min(8), 'different:current_password'],
+         ], [
+-            'current_password.current_password' => 'Maujooda password galat hai.',
+-            'password.different' => 'Naya password purane se alag hona chahiye.',
++            'current_password.current_password' => 'Current password is wrong. / موجوده پاسورڊ غلط آهي.',
++            'password.different' => 'New password must differ from the old one. / نئون پاسورڊ پراڻي کان مختلف هجڻ گهرجي.',
+         ]);
+ 
+         $user = $request->user();
+         $user->forceFill(['password' => $data['password']])->save(); // 'hashed' cast hashes it
+         $request->session()->regenerate();
+-        ActivityLog::record('password_changed', $user, $request, ['detail' => 'Apna password badla']);
++        ActivityLog::record('password_changed', $user, $request, ['detail' => 'Changed own password / پنهنجو پاسورڊ بدلايو']);
+ 
+         return redirect()->route('account.password')->with('ok', 'Password badal diya gaya.');
+     }
+diff --git a/app/Http/Controllers/AdminAdmitCardController.php b/app/Http/Controllers/AdminAdmitCardController.php
+index 9c0c2fb..ee12a72 100644
+--- a/app/Http/Controllers/AdminAdmitCardController.php
++++ b/app/Http/Controllers/AdminAdmitCardController.php
+@@ -41,7 +41,7 @@ class AdminAdmitCardController extends Controller
+         $r = $seats->assign($class, $reset);
+         $msg = $r['assigned'].' students ko seat number lag gaya.';
+         if ($r['overflow'] > 0) {
+-            $msg .= ' '.$r['overflow'].' students ko nahi laga, kyunke is class me 99 se zyada students hain.';
++            $msg .= ' '.$r['overflow'].' students not numbered because this class has more than 99 students. / شاگردن کي نمبر نه لڳو ڇاڪاڻ ته هن ڪلاس ۾ 99 کان وڌيڪ شاگرد آهن.';
+         }
+ 
+         return redirect(route('admin.admit-cards.index', ['class' => $class], false))->with('status', $msg);
+diff --git a/app/Http/Controllers/AdminAssetController.php b/app/Http/Controllers/AdminAssetController.php
+index f25770a..11c7a22 100644
+--- a/app/Http/Controllers/AdminAssetController.php
++++ b/app/Http/Controllers/AdminAssetController.php
+@@ -118,7 +118,7 @@ class AdminAssetController extends Controller
+         $id = DB::table('school_assets')->insertGetId($d + ['created_at' => now(), 'updated_at' => now()]);
+         DB::table('school_assets')->where('id', $id)->update(['reg_no' => sprintf('AR-%03d', $id)]);
+ 
+-        return redirect(route('admin.assets.index', [], false))->with('success', 'Asset register mein darj ho gaya: '.sprintf('AR-%03d', $id));
++        return redirect(route('admin.assets.index', [], false))->with('success', 'Added to asset register / اثاثن جي رجسٽر ۾ درج ٿيو: '.sprintf('AR-%03d', $id));
+     }
+ 
+     /** One click: brings in the 23 articles of the Handing Taking Over list. Running it twice does not duplicate anything. */
+@@ -126,7 +126,7 @@ class AdminAssetController extends Controller
+     {
+         $this->ensureTable();
+         if (DB::table('school_assets')->where('remarks', 'like', self::HTO_TAG.'%')->exists()) {
+-            return redirect(route('admin.assets.index', [], false))->with('success', 'HTO list pehle se register mein hai.');
++            return redirect(route('admin.assets.index', [], false))->with('success', 'HTO list is already in the register. / HTO لسٽ اڳ ۾ ئي رجسٽر ۾ آهي.');
+         }
+         foreach (self::HTO as [$name, $qty, $cat, $loc, $cond, $rem]) {
+             $id = DB::table('school_assets')->insertGetId([
+@@ -136,7 +136,7 @@ class AdminAssetController extends Controller
+             DB::table('school_assets')->where('id', $id)->update(['reg_no' => sprintf('AR-%03d', $id)]);
+         }
+ 
+-        return redirect(route('admin.assets.index', [], false))->with('success', count(self::HTO).' items HTO list se register mein aa gaye.');
++        return redirect(route('admin.assets.index', [], false))->with('success', count(self::HTO).' items added from the HTO list. / شيون HTO لسٽ مان رجسٽر ۾ آيون.');
+     }
+ 
+     public function edit(int $id)
+@@ -152,7 +152,7 @@ class AdminAssetController extends Controller
+         $d = $request->validate($this->rules());
+         DB::table('school_assets')->where('id', $id)->update($d + ['updated_at' => now()]);
+ 
+-        return redirect(route('admin.assets.index', [], false))->with('success', 'Update ho gaya.');
++        return redirect(route('admin.assets.index', [], false))->with('success', 'Updated. / اپڊيٽ ٿي ويو.');
+     }
+ 
+     public function destroy(int $id)
+@@ -160,7 +160,7 @@ class AdminAssetController extends Controller
+         $this->ensureTable();
+         DB::table('school_assets')->where('id', $id)->delete();
+ 
+-        return redirect(route('admin.assets.index', [], false))->with('success', 'Hata diya.');
++        return redirect(route('admin.assets.index', [], false))->with('success', 'Removed. / هٽايو ويو.');
+     }
+ 
+     public function print(Request $request)
+diff --git a/app/Http/Controllers/AdminAwardsController.php b/app/Http/Controllers/AdminAwardsController.php
+index 22f0063..381eb47 100644
+--- a/app/Http/Controllers/AdminAwardsController.php
++++ b/app/Http/Controllers/AdminAwardsController.php
+@@ -55,7 +55,7 @@ class AdminAwardsController extends Controller
+         abort_unless($row, 404);
+         DB::table('monthly_awards')->where('id', $row->id)->update(['hidden' => ! $row->hidden]);
+ 
+-        return back()->with('success', $row->hidden ? 'Home page par dobara dikhaya jayega.' : 'Home page se chhupa diya.');
++        return back()->with('success', $row->hidden ? 'Will be shown on the home page again. / هوم پيج تي ٻيهر ڏيکاريو ويندو.' : 'Hidden from the home page. / هوم پيج تان لڪايو ويو.');
+     }
+ 
+     public function recompute(Request $request, MonthlyAwards $awards)
+@@ -65,6 +65,6 @@ class AdminAwardsController extends Controller
+         $awards->compute($month);
+         Cache::forget('awards:checked:'.$month);
+ 
+-        return back()->with('success', 'Dobara hisab ho gaya.');
++        return back()->with('success', 'Recalculated. / ٻيهر حساب ٿي ويو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminBackupController.php b/app/Http/Controllers/AdminBackupController.php
+index 0681e97..a46be18 100644
+--- a/app/Http/Controllers/AdminBackupController.php
++++ b/app/Http/Controllers/AdminBackupController.php
+@@ -33,7 +33,7 @@ class AdminBackupController extends Controller
+         $code = Artisan::call('db:backup');
+         $files = BackupCheck::files();
+         if ($code !== 0 || ! $files) {
+-            return back()->with('err', 'Backup nahi ban saka: '.trim(Artisan::output()));
++            return back()->with('err', 'Backup could not be made / بيڪ اپ نه ٺهي سگهيو: '.trim(Artisan::output()));
+         }
+ 
+         return response()->download($files[0]);
+diff --git a/app/Http/Controllers/AdminBookBankController.php b/app/Http/Controllers/AdminBookBankController.php
+index c2645d7..b939273 100644
+--- a/app/Http/Controllers/AdminBookBankController.php
++++ b/app/Http/Controllers/AdminBookBankController.php
+@@ -117,20 +117,20 @@ class AdminBookBankController extends Controller
+             'book_title' => 'required|string|max:200', 'available_qty' => 'required|integer|min:0',
+         ]);
+         DB::table('bookbank_catalog')->insert($d + ['id' => Str::random(8), 'issued_qty' => 0, 'created_at' => now(), 'updated_at' => now()]);
+-        return $this->back('Kitaab add ho gayi.');
++        return $this->back('Book added. / ڪتاب شامل ٿيو.');
+     }
+ 
+     public function catalogQty(Request $r, string $id)
+     {
+         $d = $r->validate(['available_qty' => 'required|integer|min:0']);
+         DB::table('bookbank_catalog')->where('id', $id)->update(['available_qty' => $d['available_qty'], 'updated_at' => now()]);
+-        return $this->back('Tadaad badal gayi.');
++        return $this->back('Quantity changed. / تعداد بدلجي ويو.');
+     }
+ 
+     public function catalogDelete(string $id)
+     {
+         DB::table('bookbank_catalog')->where('id', $id)->delete();
+-        return $this->back('Kitaab hata di gayi.');
++        return $this->back('Book removed. / ڪتاب هٽايو ويو.');
+     }
+ 
+     public function issue(Request $r)
+@@ -141,13 +141,13 @@ class AdminBookBankController extends Controller
+             ? Student::where('id', $d['student_id'])->where('passed_out', false)->first()
+             : Student::where('gr_number', trim((string) ($d['gr_number'] ?? '')))->where('passed_out', false)->first();
+         if (! $book || ! $student) {
+-            return back()->withErrors(['gr_number' => 'Kitaab ya student nahi mila.']);
++            return back()->withErrors(['gr_number' => 'Book or student not found. / ڪتاب يا شاگرد ڪونه مليو.']);
+         }
+         if (! $this->canUseClass($student->class)) {
+-            return back()->withErrors(['gr_number' => $student->name.' aapki class ka student nahi hai.']);
++            return back()->withErrors(['gr_number' => $student->name.' is not a student of your class. / توهان جي ڪلاس جو شاگرد ناهي.']);
+         }
+         if ($book->available_qty < 1) {
+-            return back()->withErrors(['gr_number' => 'Is kitaab ki copy maujood nahi.']);
++            return back()->withErrors(['gr_number' => 'No copy of this book is available. / هن ڪتاب جي ڪا ڪاپي موجود ناهي.']);
+         }
+         DB::transaction(function () use ($book, $student) {
+             DB::table('bookbank_issues')->insert([
+@@ -160,7 +160,7 @@ class AdminBookBankController extends Controller
+                 'available_qty' => $book->available_qty - 1, 'issued_qty' => $book->issued_qty + 1, 'updated_at' => now(),
+             ]);
+         });
+-        return $this->back('Kitaab issue ho gayi: '.$student->name);
++        return $this->back('Book issued / ڪتاب جاري ٿيو: '.$student->name);
+     }
+ 
+     public function giveBack(Request $r, string $id)
+@@ -180,7 +180,7 @@ class AdminBookBankController extends Controller
+                 ]);
+             }
+         });
+-        return $this->back('Kitaab wapas le li gayi.');
++        return $this->back('Book returned. / ڪتاب واپس ورتو ويو.');
+     }
+ 
+     /** "+ Issue / Update Record": set distributed / collected per subject for one student. */
+@@ -192,7 +192,7 @@ class AdminBookBankController extends Controller
+         ]);
+         $student = Student::where('id', $d['student_id'])->where('passed_out', false)->first();
+         if (! $student || ! $this->canUseClass($student->class)) {
+-            return back()->withErrors(['student_id' => 'Student nahi mila ya aapki class ka nahi.']);
++            return back()->withErrors(['student_id' => 'Student not found or not in your class. / شاگرد ڪونه مليو يا توهان جي ڪلاس جو ناهي.']);
+         }
+         $n = $this->norm($student->class);
+         $coll = array_map('mb_strtolower', $d['coll'] ?? []);
+@@ -219,7 +219,7 @@ class AdminBookBankController extends Controller
+                 }
+                 if (! $row) {
+                     if ($b->available_qty < 1) {
+-                        $errors[] = $b->subject.' ki copy maujood nahi.';
++                        $errors[] = $b->subject.' - no copy available. / ڪاپي موجود ناهي.';
+                         continue;
+                     }
+                     DB::table('bookbank_issues')->insert([
+@@ -236,7 +236,7 @@ class AdminBookBankController extends Controller
+                     DB::table('bookbank_catalog')->where('id', $b->id)->update(['available_qty' => $b->available_qty + 1, 'issued_qty' => max(0, $b->issued_qty - 1), 'updated_at' => now()]);
+                 } elseif (! $wantC && $row->status === 'Returned') {
+                     if ($b->available_qty < 1) {
+-                        $errors[] = $b->subject.' ki copy maujood nahi (dobara issue nahi ho saki).';
++                        $errors[] = $b->subject.' - no copy available (could not re-issue). / ڪاپي موجود ناهي (ٻيهر جاري نه ٿي سگهي).';
+                         continue;
+                     }
+                     DB::table('bookbank_issues')->where('id', $row->id)->update(['status' => 'Issued', 'return_date' => null, 'updated_at' => now()]);
+@@ -246,7 +246,7 @@ class AdminBookBankController extends Controller
+         });
+ 
+         $r->merge(['class' => $student->class]);
+-        $resp = $this->back($student->name.' ka record update ho gaya.');
++        $resp = $this->back($student->name.' - record updated. / رڪارڊ اپڊيٽ ٿيو.');
+ 
+         return $errors ? $resp->withErrors($errors) : $resp;
+     }
+diff --git a/app/Http/Controllers/AdminCertificateController.php b/app/Http/Controllers/AdminCertificateController.php
+index 87d07bb..2c98f02 100644
+--- a/app/Http/Controllers/AdminCertificateController.php
++++ b/app/Http/Controllers/AdminCertificateController.php
+@@ -72,6 +72,6 @@ class AdminCertificateController extends Controller
+         $this->ensureTable();
+         DB::table('appreciation_certificates')->where('id', $id)->delete();
+ 
+-        return redirect(route('admin.certificates.index', [], false))->with('success', 'Certificate delete ho gaya.');
++        return redirect(route('admin.certificates.index', [], false))->with('success', 'Certificate deleted. / سرٽيفڪيٽ ڊليٽ ٿيو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminComplaintController.php b/app/Http/Controllers/AdminComplaintController.php
+index 4acdea3..b1e2b43 100644
+--- a/app/Http/Controllers/AdminComplaintController.php
++++ b/app/Http/Controllers/AdminComplaintController.php
+@@ -43,13 +43,13 @@ class AdminComplaintController extends Controller
+         $c->resolved_at = $d['status'] === 'resolved' ? ($c->resolved_at ?? now()) : null;
+         $c->save();
+ 
+-        return redirect(route('admin.complaints.show', $c->id, false))->with('ok', 'Update ho gaya.');
++        return redirect(route('admin.complaints.show', $c->id, false))->with('ok', 'Updated. / اپڊيٽ ٿي ويو.');
+     }
+ 
+     public function destroy(int $id)
+     {
+         Complaint::findOrFail($id)->delete();
+ 
+-        return redirect(route('admin.complaints.index', [], false))->with('ok', 'Delete ho gaya.');
++        return redirect(route('admin.complaints.index', [], false))->with('ok', 'Deleted. / ڊليٽ ٿي ويو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminContactController.php b/app/Http/Controllers/AdminContactController.php
+index 2b68302..165002f 100644
+--- a/app/Http/Controllers/AdminContactController.php
++++ b/app/Http/Controllers/AdminContactController.php
+@@ -17,6 +17,6 @@ class AdminContactController extends Controller
+     {
+         DB::table('contact_messages')->where('id', $id)->delete();
+ 
+-        return redirect(route('admin.contact.index', [], false))->with('ok', 'Message delete ho gaya.');
++        return redirect(route('admin.contact.index', [], false))->with('ok', 'Message deleted. / پيغام ڊليٽ ٿي ويو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminContactsController.php b/app/Http/Controllers/AdminContactsController.php
+index 199bb86..0c89255 100644
+--- a/app/Http/Controllers/AdminContactsController.php
++++ b/app/Http/Controllers/AdminContactsController.php
+@@ -39,7 +39,7 @@ class AdminContactsController extends Controller
+         foreach ($without as $i => $s) {
+             $miss[] = [$i + 1, (string) $s->class, (string) $s->section, (int) $s->gr_number, (string) $s->name, (string) $s->father_name, ''];
+         }
+-        $sum = [['Class', 'Active students', 'Number hai', 'Number nahi hai']];
++        $sum = [['Class', 'Active students', 'Has number / نمبر آهي', 'No number / نمبر ناهي']];
+         foreach ($students->groupBy('class') as $class => $g) {
+             $has = $g->filter(fn ($s) => trim((string) $s->guardian_phone) !== '')->count();
+             $sum[] = [(string) $class, $g->count(), $has, $g->count() - $has];
+diff --git a/app/Http/Controllers/AdminContentController.php b/app/Http/Controllers/AdminContentController.php
+index 20255ab..841a385 100644
+--- a/app/Http/Controllers/AdminContentController.php
++++ b/app/Http/Controllers/AdminContentController.php
+@@ -36,7 +36,7 @@ class AdminContentController extends Controller
+             'created_at' => $now, 'updated_at' => $now,
+         ]);
+ 
+-        return redirect()->route('admin.content.index')->with('ok', 'Notice add ho gaya.');
++        return redirect()->route('admin.content.index')->with('ok', 'Notice added. / نوٽيس شامل ٿيو.');
+     }
+ 
+     public function editNotice(string $id)
+@@ -65,7 +65,7 @@ class AdminContentController extends Controller
+             'updated_at' => now()->toDateTimeString(),
+         ]);
+ 
+-        return redirect()->route('admin.content.index')->with('ok', 'Notice update ho gaya.');
++        return redirect()->route('admin.content.index')->with('ok', 'Notice updated. / نوٽيس اپڊيٽ ٿيو.');
+     }
+ 
+     public function togglePin(string $id)
+@@ -74,14 +74,14 @@ class AdminContentController extends Controller
+         abort_if(! $n, 404);
+         DB::table('notices')->where('id', $id)->update(['pinned' => ! $n->pinned, 'updated_at' => now()->toDateTimeString()]);
+ 
+-        return redirect()->route('admin.content.index')->with('ok', $n->pinned ? 'Notice unpin ho gaya.' : 'Notice pin ho gaya (sab se upar rahega).');
++        return redirect()->route('admin.content.index')->with('ok', $n->pinned ? 'Notice unpinned. / نوٽيس اڻ پن ٿيو.' : 'Notice pinned (stays on top). / نوٽيس پن ٿيو (سڀ کان مٿي رهندو).');
+     }
+ 
+     public function deleteNotice(string $id)
+     {
+         DB::table('notices')->where('id', $id)->delete();
+ 
+-        return redirect()->route('admin.content.index')->with('ok', 'Notice delete ho gaya.');
++        return redirect()->route('admin.content.index')->with('ok', 'Notice deleted. / نوٽيس ڊليٽ ٿيو.');
+     }
+ 
+     public function addEvent(Request $request)
+@@ -100,7 +100,7 @@ class AdminContentController extends Controller
+             'created_at' => $now, 'updated_at' => $now,
+         ]);
+ 
+-        return redirect()->route('admin.content.index')->with('ok', 'Event add ho gaya.');
++        return redirect()->route('admin.content.index')->with('ok', 'Event added. / ايونٽ شامل ٿيو.');
+     }
+ 
+     public function editEvent(string $id)
+@@ -124,13 +124,13 @@ class AdminContentController extends Controller
+             'updated_at' => now()->toDateTimeString(),
+         ]);
+ 
+-        return redirect()->route('admin.content.index')->with('ok', 'Event update ho gaya.');
++        return redirect()->route('admin.content.index')->with('ok', 'Event updated. / ايونٽ اپڊيٽ ٿيو.');
+     }
+ 
+     public function deleteEvent(string $id)
+     {
+         DB::table('calendar_events')->where('id', $id)->delete();
+ 
+-        return redirect()->route('admin.content.index')->with('ok', 'Event delete ho gaya.');
++        return redirect()->route('admin.content.index')->with('ok', 'Event deleted. / ايونٽ ڊليٽ ٿيو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminDateSheetController.php b/app/Http/Controllers/AdminDateSheetController.php
+index 9e759c7..bc2028a 100644
+--- a/app/Http/Controllers/AdminDateSheetController.php
++++ b/app/Http/Controllers/AdminDateSheetController.php
+@@ -19,7 +19,7 @@ class AdminDateSheetController extends Controller
+         $d = $r->validate(['title' => ['required', 'string', 'max:120'], 'notes' => ['nullable', 'string', 'max:1000']]);
+         $s = DateSheet::create(['title' => trim($d['title']), 'notes' => filled($d['notes'] ?? null) ? trim($d['notes']) : null, 'published' => true]);
+ 
+-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet ban gayi aur website par chalu hai. Ab papers likhein.');
++        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Date sheet created and live on the website. Now add the papers. / ڊيٽ شيٽ ٺهي وئي ۽ ويب سائيٽ تي لائيو آهي. هاڻي پيپر لکو.');
+     }
+ 
+     public function show(int $id)
+@@ -48,7 +48,7 @@ class AdminDateSheetController extends Controller
+             'published' => $r->boolean('published'),
+         ]);
+ 
+-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Save ho gaya.');
++        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Saved. / محفوظ ٿي ويو.');
+     }
+ 
+     /** One-click show/hide on the website, teacher portal and parent page. */
+@@ -58,7 +58,7 @@ class AdminDateSheetController extends Controller
+         $s->update(['published' => $r->boolean('publish')]);
+ 
+         return redirect(route('admin.datesheets.show', $s->id, false))
+-            ->with('ok', $s->published ? 'Date sheet ab sab ko dikh rahi hai.' : 'Date sheet chhupa di gayi.');
++            ->with('ok', $s->published ? 'Date sheet is now visible to everyone. / ڊيٽ شيٽ هاڻي سڀني کي نظر اچي ٿي.' : 'Date sheet hidden. / ڊيٽ شيٽ لڪائي وئي.');
+     }
+ 
+     public function addEntry(Request $r, int $id)
+@@ -82,7 +82,7 @@ class AdminDateSheetController extends Controller
+             ]);
+         }
+ 
+-        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Paper shamil ho gaya.');
++        return redirect(route('admin.datesheets.show', $s->id, false))->with('ok', 'Paper added. / پيپر شامل ٿيو.');
+     }
+ 
+     public function destroyEntry(int $id, int $entry)
+@@ -96,6 +96,6 @@ class AdminDateSheetController extends Controller
+     {
+         DateSheet::findOrFail($id)->delete();
+ 
+-        return redirect(route('admin.datesheets.index', [], false))->with('ok', 'Date sheet delete ho gayi.');
++        return redirect(route('admin.datesheets.index', [], false))->with('ok', 'Date sheet deleted. / ڊيٽ شيٽ ڊليٽ ٿي وئي.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminDictionaryController.php b/app/Http/Controllers/AdminDictionaryController.php
+index b3f3300..47a57ac 100644
+--- a/app/Http/Controllers/AdminDictionaryController.php
++++ b/app/Http/Controllers/AdminDictionaryController.php
+@@ -23,7 +23,7 @@ class AdminDictionaryController extends Controller
+         ]);
+         $w = DictionaryWord::updateOrCreate(['en' => trim($d['en'])], ['ur' => trim($d['ur'] ?? ''), 'sd' => trim($d['sd'] ?? ''), 'cat' => trim($d['cat'] ?? '') ?: 'General']);
+ 
+-        return back()->with('success', '"'.$w->en.'" save ho gaya.');
++        return back()->with('success', '"'.$w->en.'" saved. / محفوظ ٿيو.');
+     }
+ 
+     public function update(Request $request, DictionaryWord $word)
+@@ -34,14 +34,14 @@ class AdminDictionaryController extends Controller
+         ]);
+         $word->update(['en' => trim($d['en']), 'ur' => trim($d['ur'] ?? ''), 'sd' => trim($d['sd'] ?? ''), 'cat' => trim($d['cat'] ?? '') ?: 'General']);
+ 
+-        return back()->with('success', '"'.$word->en.'" update ho gaya.');
++        return back()->with('success', '"'.$word->en.'" updated. / اپڊيٽ ٿيو.');
+     }
+ 
+     public function destroy(DictionaryWord $word)
+     {
+         $word->delete();
+ 
+-        return back()->with('success', 'Word delete ho gaya.');
++        return back()->with('success', 'Word deleted. / لفظ ڊليٽ ٿيو.');
+     }
+ 
+     /** Paste many words, one per line:  English | Urdu | Sindhi | Category  (Category optional). */
+@@ -65,6 +65,6 @@ class AdminDictionaryController extends Controller
+             $added++;
+         }
+ 
+-        return back()->with('success', $added.' words save hue'.($bad ? ", $bad lines samajh nahi aayin (3 hisse chahiye: English | Urdu | Sindhi)." : '.'));
++        return back()->with('success', $added.' words saved / لفظ محفوظ ٿيا'.($bad ? ", $bad lines not understood (3 parts needed: English | Urdu | Sindhi) / سٽون سمجهه ۾ نه آيون (3 حصا گهرجن: English | Urdu | Sindhi)." : '.'));
+     }
+ }
+diff --git a/app/Http/Controllers/AdminExtractorController.php b/app/Http/Controllers/AdminExtractorController.php
+index 5225748..b4fc345 100644
+--- a/app/Http/Controllers/AdminExtractorController.php
++++ b/app/Http/Controllers/AdminExtractorController.php
+@@ -81,7 +81,7 @@ class AdminExtractorController extends Controller
+         $picked = $r->query('go') ? array_values(array_intersect(array_keys($defs), (array) $r->query('cols', []))) : array_keys(array_filter($defs, fn ($d) => $d[2]));
+         $out = ['title' => self::SOURCES[$src][0], 'note' => '', 'headers' => [], 'rows' => [], 'error' => null, 'picked' => $picked];
+         if (! $picked) {
+-            $out['error'] = 'Kam az kam ek column chunein.';
++            $out['error'] = 'Select at least one column. / گهٽ ۾ گهٽ هڪ ڪالم چونڊيو.';
+ 
+             return $out;
+         }
+@@ -91,7 +91,7 @@ class AdminExtractorController extends Controller
+             $year = (string) $r->query('year', '');
+             $exam = (string) $r->query('exam', '');
+             if ($class === '' || $year === '' || $exam === '') {
+-                $out['error'] = 'Class, Year aur Exam teeno chunein.';
++                $out['error'] = 'Select Class, Year and Exam. / ڪلاس، سال ۽ امتحان ٽيئي چونڊيو.';
+ 
+                 return $out;
+             }
+@@ -157,7 +157,7 @@ class AdminExtractorController extends Controller
+             $items = $q->orderBy('serial_no')->orderBy('name')->get();
+         } else {
+             if (! Schema::hasTable('appreciation_certificates')) {
+-                $out['error'] = 'Abhi koi Appreciation Certificate nahi bana.';
++                $out['error'] = 'No Appreciation Certificate has been made yet. / اڃا ڪو تعريفي سرٽيفڪيٽ ناهي ٺهيو.';
+ 
+                 return $out;
+             }
+diff --git a/app/Http/Controllers/AdminGenderController.php b/app/Http/Controllers/AdminGenderController.php
+index a8f4ffc..d9dc1da 100644
+--- a/app/Http/Controllers/AdminGenderController.php
++++ b/app/Http/Controllers/AdminGenderController.php
+@@ -35,6 +35,6 @@ class AdminGenderController extends Controller
+             }
+         }
+ 
+-        return redirect(route('admin.gender', ['class' => $d['class']], false))->with('success', $n.' bachchon ka gender save ho gaya.');
++        return redirect(route('admin.gender', ['class' => $d['class']], false))->with('success', $n.' students\' gender saved. / شاگردن جي جنس محفوظ ٿي وئي.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminGrRegisterController.php b/app/Http/Controllers/AdminGrRegisterController.php
+index 995a610..0896288 100644
+--- a/app/Http/Controllers/AdminGrRegisterController.php
++++ b/app/Http/Controllers/AdminGrRegisterController.php
+@@ -19,7 +19,7 @@ class AdminGrRegisterController extends Controller
+         $code = \Illuminate\Support\Facades\Artisan::call('register:import', ['--csv' => $tmp]);
+         $out = trim(\Illuminate\Support\Facades\Artisan::output());
+ 
+-        return redirect(route('admin.gr-register', [], false))->with('ok', ($code === 0 ? 'Import mukammal. ' : 'Import fail: ').$out);
++        return redirect(route('admin.gr-register', [], false))->with('ok', ($code === 0 ? 'Import complete. / درآمد مڪمل. ' : 'Import failed / درآمد ناڪام: ').$out);
+     }
+ 
+     /** Adds a General Register row for every student whose GR number is missing from it (never changes existing rows). */
+@@ -44,7 +44,7 @@ class AdminGrRegisterController extends Controller
+             $added++;
+         }
+ 
+-        return redirect()->route('admin.gr-register')->with('ok', "Sync mukammal: {$added} nayi GR entries register mein shamil hui.");
++        return redirect()->route('admin.gr-register')->with('ok', "Sync complete / هم وقت مڪمل: {$added} new GR entries added / نيون GR داخلائون شامل ٿيون.");
+     }
+ 
+     public function edit(int $reg)
+@@ -67,7 +67,7 @@ class AdminGrRegisterController extends Controller
+         abort_unless($exists || $student, 404);
+         app(\App\Services\StudentStatusService::class)->apply($reg, $student, $data);
+ 
+-        return redirect(route('admin.gr-register', ['q' => $reg], false))->with('ok', "GR {$reg} ka status update ho gaya.");
++        return redirect(route('admin.gr-register', ['q' => $reg], false))->with('ok', "GR {$reg} status updated. / GR {$reg} جي حالت اپڊيٽ ٿي وئي.");
+     }
+ 
+     public function index(Request $request)
+diff --git a/app/Http/Controllers/AdminLeaveController.php b/app/Http/Controllers/AdminLeaveController.php
+index 67de08c..1f8019a 100644
+--- a/app/Http/Controllers/AdminLeaveController.php
++++ b/app/Http/Controllers/AdminLeaveController.php
+@@ -24,6 +24,6 @@ class AdminLeaveController extends Controller
+             $upd['leave_type'] = $d['leave_type'];
+         }
+         DB::table('leave_requests')->where('id', $id)->update($upd);
+-        return redirect()->route('admin.leave.index')->with('ok', 'Status badal gaya.');
++        return redirect()->route('admin.leave.index')->with('ok', 'Status changed. / حالت بدلجي وئي.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminLeavingCertificateController.php b/app/Http/Controllers/AdminLeavingCertificateController.php
+index 784bfce..d2e8d21 100644
+--- a/app/Http/Controllers/AdminLeavingCertificateController.php
++++ b/app/Http/Controllers/AdminLeavingCertificateController.php
+@@ -33,7 +33,7 @@ class AdminLeavingCertificateController extends Controller
+     {
+         if (LeavingCertificate::where('student_id', $student->id)->exists()) {
+             return redirect()->route('admin.leaving-certificates.index')
+-                ->with('status', 'Is student ka leaving certificate pehle se bana hua hai.');
++                ->with('status', 'A leaving certificate already exists for this student. / هن شاگرد جو ليونگ سرٽيفڪيٽ اڳ ۾ ئي ٺهيل آهي.');
+         }
+ 
+         $defaults = [
+@@ -61,7 +61,7 @@ class AdminLeavingCertificateController extends Controller
+     {
+         if (LeavingCertificate::where('student_id', $student->id)->exists()) {
+             return redirect()->route('admin.leaving-certificates.index')
+-                ->with('status', 'Is student ka leaving certificate pehle se bana hua hai.');
++                ->with('status', 'A leaving certificate already exists for this student. / هن شاگرد جو ليونگ سرٽيفڪيٽ اڳ ۾ ئي ٺهيل آهي.');
+         }
+ 
+         $text = ['nullable', 'string', 'max:255'];
+@@ -99,7 +99,7 @@ class AdminLeavingCertificateController extends Controller
+         });
+ 
+         return redirect()->route('admin.leaving-certificates.index')
+-            ->with('status', sprintf('Leaving certificate LC-%04d save ho gaya.', $certificate->serial_no));
++            ->with('status', sprintf('Leaving certificate LC-%1$04d saved. / ليونگ سرٽيفڪيٽ LC-%1$04d محفوظ ٿيو.', $certificate->serial_no));
+     }
+ 
+     public function pdf(LeavingCertificate $certificate)
+diff --git a/app/Http/Controllers/AdminMediaController.php b/app/Http/Controllers/AdminMediaController.php
+index 4a8d1e8..65ae793 100644
+--- a/app/Http/Controllers/AdminMediaController.php
++++ b/app/Http/Controllers/AdminMediaController.php
+@@ -32,13 +32,13 @@ class AdminMediaController extends Controller
+         } elseif (! empty($d['url'])) {
+             $url = $d['url'];
+         } else {
+-            return back()->withErrors(['image' => 'Photo ya link dein.']);
++            return back()->withErrors(['image' => 'Provide a photo or link. / تصوير يا لنڪ ڏيو.']);
+         }
+         DB::table('gallery')->insert([
+             'id' => Str::random(10), 'url' => $url, 'caption' => $d['caption'] ?? null,
+             'created_at' => now(), 'updated_at' => now(),
+         ]);
+-        return redirect()->route('admin.media.index')->with('ok', 'Photo add ho gayi.');
++        return redirect()->route('admin.media.index')->with('ok', 'Photo added. / تصوير شامل ٿي.');
+     }
+ 
+     public function galleryDelete(string $id)
+@@ -48,7 +48,7 @@ class AdminMediaController extends Controller
+             Storage::disk('public')->delete(substr($g->url, 9));
+         }
+         DB::table('gallery')->where('id', $id)->delete();
+-        return redirect()->route('admin.media.index')->with('ok', 'Photo hata di gayi.');
++        return redirect()->route('admin.media.index')->with('ok', 'Photo removed. / تصوير هٽائي وئي.');
+     }
+ 
+     public function textbookAdd(Request $r)
+@@ -58,18 +58,18 @@ class AdminMediaController extends Controller
+             'book_name' => 'required|string|max:200', 'book_url' => 'required|url|max:1000',
+         ]);
+         DB::table('textbooks')->insert($d + ['id' => Str::random(10), 'created_at' => now(), 'updated_at' => now()]);
+-        return redirect()->route('admin.media.index')->with('ok', 'Kitaab add ho gayi.');
++        return redirect()->route('admin.media.index')->with('ok', 'Book added. / ڪتاب شامل ٿيو.');
+     }
+ 
+     public function textbookDelete(string $id)
+     {
+         DB::table('textbooks')->where('id', $id)->delete();
+-        return redirect()->route('admin.media.index')->with('ok', 'Kitaab hata di gayi.');
++        return redirect()->route('admin.media.index')->with('ok', 'Book removed. / ڪتاب هٽايو ويو.');
+     }
+ 
+     public function feedbackDelete(string $id)
+     {
+         DB::table('feedback')->where('id', $id)->delete();
+-        return redirect()->route('admin.media.index')->with('ok', 'Feedback hata diya gaya.');
++        return redirect()->route('admin.media.index')->with('ok', 'Feedback removed. / راءِ هٽائي وئي.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminReliefController.php b/app/Http/Controllers/AdminReliefController.php
+index 9aee3f1..89e5007 100644
+--- a/app/Http/Controllers/AdminReliefController.php
++++ b/app/Http/Controllers/AdminReliefController.php
+@@ -159,7 +159,7 @@ class AdminReliefController extends Controller
+         $date = $this->dateFrom($request);
+         $ds = $date->toDateString();
+         $day = $date->dayOfWeekIso;
+-        abort_unless(isset(TimetableService::DAYS[$day]), 422, 'Weekend par timetable nahi.');
++        abort_unless(isset(TimetableService::DAYS[$day]), 422, 'No timetable on weekends. / هفتيوار موڪل تي ٽائيم ٽيبل ناهي.');
+ 
+         $rows = (array) $request->input('rows', []);
+         $entries = TimetableEntry::where('day', $day)->get();
+@@ -184,13 +184,13 @@ class AdminReliefController extends Controller
+             $relief = (string) ($r['relief'] ?? '');
+             if ($relief !== '') {
+                 if (! in_array($relief, $valid, true)) {
+-                    return back()->withErrors(['relief' => 'Relief teacher theek nahi.'])->withInput();
++                    return back()->withErrors(['relief' => 'Invalid relief teacher. / ريليف استاد غلط آهي.'])->withInput();
+                 }
+                 if (isset($busy[$p][$relief])) {
+-                    return back()->withErrors(['relief' => "Period $p mein ek chuna hua teacher pehle se class mein hai."])->withInput();
++                    return back()->withErrors(['relief' => "In period $p a selected teacher is already in class. / پيريڊ $p ۾ هڪ چونڊيل استاد اڳ ۾ ئي ڪلاس ۾ آهي."])->withInput();
+                 }
+                 if (isset($taken[$p][$relief])) {
+-                    return back()->withErrors(['relief' => "Period $p mein ek hi teacher do jagah nahi ho sakta."])->withInput();
++                    return back()->withErrors(['relief' => "In period $p one teacher cannot be in two places. / پيريڊ $p ۾ هڪ ئي استاد ٻن هنڌن تي نٿو ٿي سگهي."])->withInput();
+                 }
+                 $taken[$p][$relief] = true;
+             }
+@@ -205,6 +205,6 @@ class AdminReliefController extends Controller
+             }
+         });
+ 
+-        return redirect(route('admin.relief', ['date' => $ds], false))->with('success', 'Relief roster save ho gaya.');
++        return redirect(route('admin.relief', ['date' => $ds], false))->with('success', 'Relief roster saved. / ريليف روسٽر محفوظ ٿيو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminSettingsController.php b/app/Http/Controllers/AdminSettingsController.php
+index aec68df..548dc01 100644
+--- a/app/Http/Controllers/AdminSettingsController.php
++++ b/app/Http/Controllers/AdminSettingsController.php
+@@ -56,8 +56,8 @@ class AdminSettingsController extends Controller
+             'off' => 'required|array|min:1',
+             'off.*' => 'integer|between:0,6',
+         ], [
+-            'off.required' => 'Kam az kam ek haftawar chhutti ka din chunein.',
+-            'off.min' => 'Kam az kam ek haftawar chhutti ka din chunein.',
++            'off.required' => 'Select at least one weekly off day. / گهٽ ۾ گهٽ هڪ هفتيوار موڪل جو ڏينهن چونڊيو.',
++            'off.min' => 'Select at least one weekly off day. / گهٽ ۾ گهٽ هڪ هفتيوار موڪل جو ڏينهن چونڊيو.',
+         ]);
+ 
+         $data = [];
+@@ -74,6 +74,6 @@ class AdminSettingsController extends Controller
+             DB::table('school_info')->insert($data + ['id' => 1, 'created_at' => now()]);
+         }
+ 
+-        return redirect()->route('admin.settings.edit')->with('ok', 'Settings save ho gayin.');
++        return redirect()->route('admin.settings.edit')->with('ok', 'Settings saved. / سيٽنگس محفوظ ٿي ويون.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminStudentController.php b/app/Http/Controllers/AdminStudentController.php
+index 3a5aaf0..483e3ed 100644
+--- a/app/Http/Controllers/AdminStudentController.php
++++ b/app/Http/Controllers/AdminStudentController.php
+@@ -110,15 +110,15 @@ class AdminStudentController extends Controller
+         $class = trim($data['class']);
+         $base = \App\Services\SeatNumbers::BASE[$class] ?? null;
+         if ($base === null) {
+-            return back()->withInput()->withErrors(['class' => 'Class VI, VII ya VIII chunein.']);
++            return back()->withInput()->withErrors(['class' => 'Select Class VI, VII or VIII. / ڪلاس VI، VII يا VIII چونڊيو.']);
+         }
+         if ($this->unseatedCount($class) > 0) {
+-            return back()->withInput()->withErrors(['lines' => 'Pehle is class ke maujooda students ko seat number dein (Admit Cards > "Seat No lagayen"), warna seat numbers takra jayenge.']);
++            return back()->withInput()->withErrors(['lines' => 'First give seat numbers to current students of this class (Admit Cards > "Seat No"), otherwise seat numbers will clash. / پهرين هن ڪلاس جي موجوده شاگردن کي سيٽ نمبر ڏيو (Admit Cards > "Seat No")، ٻي صورت ۾ سيٽ نمبر ٽڪرائجي ويندا.']);
+         }
+         $rows = collect(preg_split('/\r\n|\r|\n/', $data['lines']))->map(fn ($l) => trim($l))->filter()->values();
+         $seat = $this->nextSeatFor($class);
+         if ($seat + $rows->count() - 1 > $base + \App\Services\SeatNumbers::MAX_PER_CLASS) {
+-            return back()->withInput()->withErrors(['lines' => 'Itne seat numbers is class mein nahi bachay.']);
++            return back()->withInput()->withErrors(['lines' => 'Not enough seat numbers left in this class. / هن ڪلاس ۾ ايترا سيٽ نمبر باقي ناهن.']);
+         }
+         DB::transaction(function () use ($rows, $class, &$seat) {
+             foreach ($rows as $line) {
+@@ -159,7 +159,7 @@ class AdminStudentController extends Controller
+         $gr = (int) $request->input('gr_number', 0) ?: $this->nextGr();
+         $hasReg = Schema::hasTable('gr_register');
+         if (DB::table('students')->where('gr_number', (string) $gr)->exists() || ($hasReg && DB::table('gr_register')->where('reg_no', $gr)->exists())) {
+-            return back()->withErrors(['gr_number' => "GR {$gr} pehle se maujood hai. Doosra GR number likhein."]);
++            return back()->withErrors(['gr_number' => "GR {$gr} already exists. Enter another GR number. / GR {$gr} اڳ ۾ ئي موجود آهي. ٻيو GR نمبر لکو."]);
+         }
+         DB::transaction(function () use ($student, $gr, $hasReg) {
+             $student->update(['gr_number' => (string) $gr]);
+@@ -173,7 +173,7 @@ class AdminStudentController extends Controller
+             }
+         });
+ 
+-        return redirect(route('admin.gr-register', ['q' => $gr], false))->with('ok', "Student ko GR {$gr} mil gaya aur General Register mein darj ho gaya. Result pehle jaisa hi rahega.");
++        return redirect(route('admin.gr-register', ['q' => $gr], false))->with('ok', "Student got GR {$gr} and was entered in the General Register. Result stays as before. / شاگرد کي GR {$gr} مليو ۽ جنرل رجسٽر ۾ درج ٿيو. نتيجو اڳ جهڙو ئي رهندو.");
+     }
+ 
+     public function store(Request $request)
+@@ -195,7 +195,7 @@ class AdminStudentController extends Controller
+         $reg = ctype_digit(trim($data['gr_number'])) ? (int) $data['gr_number'] : null;   // provisional (P-n) students stay out of the register
+         $hasReg = Schema::hasTable('gr_register');
+         if ($reg && $hasReg && DB::table('gr_register')->where('reg_no', $reg)->exists()) {
+-            return back()->withInput()->withErrors(['gr_number' => "GR {$reg} General Register me pehle se maujood hai (purana/left student). Naya GR number likhein."]);
++            return back()->withInput()->withErrors(['gr_number' => "GR {$reg} already exists in the General Register (old/left student). Enter a new GR number. / GR {$reg} جنرل رجسٽر ۾ اڳ ۾ ئي موجود آهي (پراڻو/ڇڏي ويل شاگرد). نئون GR نمبر لکو."]);
+         }
+         $data['id'] = str_replace('-', '', (string) Str::uuid());   // students.id is varchar(32)
+         $data = $this->applyPhoto($request, $data, $data['id']);
+@@ -215,7 +215,7 @@ class AdminStudentController extends Controller
+             }
+         });
+ 
+-        return redirect()->route('admin.gr-register', ['q' => $data['gr_number']])->with('ok', $reg ? 'Naya student add ho gaya aur GR register me darj ho gaya (GR '.$data['gr_number'].').' : 'Student add ho gaya (abhi GR nahi, number '.$data['gr_number'].'). Marks entry aur result mein aa jayega; documents poore hon to Edit mein "GR dein" dabayen.');
++        return redirect()->route('admin.gr-register', ['q' => $data['gr_number']])->with('ok', $reg ? 'New student added and entered in GR register / نئون شاگرد شامل ٿيو ۽ GR رجسٽر ۾ درج ٿيو (GR '.$data['gr_number'].').' : 'Student added (no GR yet, number '.$data['gr_number'].'). He will appear in marks entry and results; when documents are complete press "Give GR" in Edit. / شاگرد شامل ٿيو (اڃا GR ناهي، نمبر '.$data['gr_number'].'). مارڪس انٽري ۽ نتيجي ۾ ايندو؛ دستاويز پورا ٿين ته Edit ۾ "Give GR" دٻايو.');
+     }
+ 
+     public function edit(Student $student)
+@@ -233,13 +233,13 @@ class AdminStudentController extends Controller
+             app(\App\Services\StudentStatusService::class)->apply((int) $student->gr_number, $student->fresh(), $status);
+         }
+ 
+-        return redirect()->route('admin.students.index')->with('ok', 'Student update ho gaya.');
++        return redirect()->route('admin.students.index')->with('ok', 'Student updated. / شاگرد اپڊيٽ ٿيو.');
+     }
+ 
+     public function destroy(Student $student)
+     {
+         $student->delete();
+ 
+-        return redirect()->route('admin.students.index')->with('ok', 'Student delete ho gaya.');
++        return redirect()->route('admin.students.index')->with('ok', 'Student deleted. / شاگرد ڊليٽ ٿيو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminSyllabusController.php b/app/Http/Controllers/AdminSyllabusController.php
+index f58358e..d68b4ad 100644
+--- a/app/Http/Controllers/AdminSyllabusController.php
++++ b/app/Http/Controllers/AdminSyllabusController.php
+@@ -42,7 +42,7 @@ class AdminSyllabusController extends Controller
+             ['content' => trim($d['content'])]
+         );
+ 
+-        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Syllabus save ho gaya.');
++        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Syllabus saved. / سليبس محفوظ ٿيو.');
+     }
+ 
+     public function edit(int $id)
+@@ -59,18 +59,18 @@ class AdminSyllabusController extends Controller
+         $clash = Syllabus::where('class_name', $d['class_name'])->where('subject', $d['subject'])
+             ->where('term', $d['term'])->where('id', '!=', $s->id)->exists();
+         if ($clash) {
+-            return back()->withInput()->withErrors(['subject' => 'Is class, mazmoon aur term ka syllabus pehle se mojood hai.']);
++            return back()->withInput()->withErrors(['subject' => 'Syllabus for this class, subject and term already exists. / هن ڪلاس، مضمون ۽ ٽرم جو سليبس اڳ ۾ ئي موجود آهي.']);
+         }
+ 
+         $s->update($d);
+ 
+-        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Update ho gaya.');
++        return redirect(route('admin.syllabus.index', ['class' => $s->class_name], false))->with('ok', 'Updated. / اپڊيٽ ٿي ويو.');
+     }
+ 
+     public function destroy(int $id)
+     {
+         Syllabus::findOrFail($id)->delete();
+ 
+-        return redirect(route('admin.syllabus.index', [], false))->with('ok', 'Delete ho gaya.');
++        return redirect(route('admin.syllabus.index', [], false))->with('ok', 'Deleted. / ڊليٽ ٿي ويو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AdminTeacherController.php b/app/Http/Controllers/AdminTeacherController.php
+index 579e073..f1335d1 100644
+--- a/app/Http/Controllers/AdminTeacherController.php
++++ b/app/Http/Controllers/AdminTeacherController.php
+@@ -91,7 +91,7 @@ class AdminTeacherController extends Controller
+             $this->saveClasses($teacher->id, $data['classes'] ?? '');
+         });
+ 
+-        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher add ho gaya.');
++        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher added. / استاد شامل ٿيو.');
+     }
+ 
+     public function edit(Teacher $teacher)
+@@ -121,7 +121,7 @@ class AdminTeacherController extends Controller
+             $this->saveClasses($teacher->id, $data['classes'] ?? '');
+         });
+ 
+-        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher update ho gaya.');
++        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher updated. / استاد اپڊيٽ ٿيو.');
+     }
+ 
+     public function destroy(Teacher $teacher)
+@@ -134,6 +134,6 @@ class AdminTeacherController extends Controller
+             }
+         });
+ 
+-        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher delete ho gaya.');
++        return redirect()->route('admin.teachers.index')->with('ok', 'Teacher deleted. / استاد ڊليٽ ٿيو.');
+     }
+ }
+diff --git a/app/Http/Controllers/AiTutorController.php b/app/Http/Controllers/AiTutorController.php
+index 0656fb7..c3cd723 100644
+--- a/app/Http/Controllers/AiTutorController.php
++++ b/app/Http/Controllers/AiTutorController.php
+@@ -15,7 +15,7 @@ class AiTutorController extends PublicLookupController
+     {
+         $cfg = config('ai_tutor');
+         if (! $cfg['api_key']) {
+-            return response()->json(['error' => 'AI Tutor abhi configure nahi hua — school admin ko ANTHROPIC_API_KEY set karni hogi.'], 503);
++            return response()->json(['error' => 'AI Tutor is not configured yet — the school admin must set ANTHROPIC_API_KEY. / AI ٽيوٽر اڃا ترتيب ڏنل ناهي — اسڪول ايڊمن کي ANTHROPIC_API_KEY سيٽ ڪرڻي پوندي.'], 503);
+         }
+ 
+         $data = $request->validate([
+@@ -31,13 +31,13 @@ class AiTutorController extends PublicLookupController
+         $fails = DB::table('lookup_attempts')->where('scope', 'student')->where('identifier', $gr)
+             ->where('created_at', '>', now()->subMinutes(15)->toDateTimeString())->count();
+         if ($fails >= 8) {
+-            return response()->json(['error' => 'Bohat zyada koshishein. 15 minute baad dobara try karein.'], 429);
++            return response()->json(['error' => 'Too many attempts. Try again after 15 minutes. / ڪوششون تمام گهڻيون. 15 منٽن کان پوءِ ٻيهر ڪوشش ڪريو.'], 429);
+         }
+         $student = $dob ? Student::where('gr_number', $gr)->whereDate('dob', $dob)->first() : null;
+         if (! $student) {
+             DB::table('lookup_attempts')->insert(['scope' => 'student', 'identifier' => $gr, 'created_at' => now()->toDateTimeString()]);
+ 
+-            return response()->json(['error' => 'GR number ya date of birth match nahi hui.'], 401);
++            return response()->json(['error' => 'GR number or date of birth did not match. / GR نمبر يا ڄمڻ جي تاريخ ميل نه کاڌي.'], 401);
+         }
+ 
+         // 2. Daily quota, reserved atomically before the (paid) API call.
+@@ -46,7 +46,7 @@ class AiTutorController extends PublicLookupController
+         $reserved = DB::table('ai_tutor_usage')->where('student_id', $student->id)->where('usage_date', $today)
+             ->where('message_count', '<', $cfg['daily_limit'])->increment('message_count');
+         if (! $reserved) {
+-            return response()->json(['error' => "Aaj ke {$cfg['daily_limit']} sawal poore ho gaye — kal dobara koshish karein."], 429);
++            return response()->json(['error' => "Today's {$cfg['daily_limit']} questions are used up — try again tomorrow. / اڄ جا {$cfg['daily_limit']} سوال پورا ٿي ويا — سڀاڻي ٻيهر ڪوشش ڪريو."], 429);
+         }
+         $refund = fn () => DB::table('ai_tutor_usage')->where('student_id', $student->id)->where('usage_date', $today)->decrement('message_count');
+ 
+@@ -74,17 +74,17 @@ class AiTutorController extends PublicLookupController
+             $refund();
+             report($e);
+ 
+-            return response()->json(['error' => 'AI Tutor se connect nahi ho saka. Thodi der baad koshish karein.'], 502);
++            return response()->json(['error' => 'Could not connect to AI Tutor. Try again later. / AI ٽيوٽر سان ڳنڍجي نه سگهيو. ٿوري دير کان پوءِ ڪوشش ڪريو.'], 502);
+         }
+         if (! $resp->successful()) {
+             $refund();
+             \Log::warning('AI Tutor API error', ['status' => $resp->status()]);
+ 
+-            return response()->json(['error' => 'AI Tutor abhi jawab nahi de saka. Thodi der baad koshish karein.'], 502);
++            return response()->json(['error' => 'AI Tutor could not answer now. Try again later. / AI ٽيوٽر هاڻي جواب نه ڏئي سگهيو. ٿوري دير کان پوءِ ڪوشش ڪريو.'], 502);
+         }
+         $reply = trim(collect($resp->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+         if ($reply === '') {
+-            $reply = 'Maazrat, jawab nahi ban saka. Sawal dobara likh kar poochein.';
++            $reply = 'Sorry, no answer could be made. Please ask again. / معذرت، جواب نه ٺهي سگهيو. سوال ٻيهر لکي پڇو.';
+         }
+ 
+         // 5. Keep both turns (reviewable by the school; auto-deleted after the retention period).
+diff --git a/app/Http/Controllers/Auth/PasswordController.php b/app/Http/Controllers/Auth/PasswordController.php
+index 11db5d3..e30350d 100644
+--- a/app/Http/Controllers/Auth/PasswordController.php
++++ b/app/Http/Controllers/Auth/PasswordController.php
+@@ -60,7 +60,7 @@ class PasswordController extends Controller
+ 
+         // Same answer whether or not the e-mail exists (no account enumeration).
+         return redirect(route('password.reset', ['email' => $email], false))
+-            ->with('ok', 'Agar ye email registered hai to 6 ankon ka code bhej diya gaya hai. Apna inbox (aur spam) dekhein.');
++            ->with('ok', 'If this email is registered, a 6-digit code has been sent. Check your inbox (and spam). / جيڪڏهن هي اي ميل رجسٽر ٿيل آهي ته 6 انگن وارو ڪوڊ موڪليو ويو آهي. پنهنجو ان باڪس (۽ اسپام) ڏسو.');
+     }
+ 
+     // ---- reset with code -------------------------------------------------
+@@ -76,7 +76,7 @@ class PasswordController extends Controller
+             'email' => ['required', 'email', 'max:190'],
+             'code' => ['required', 'digits:6'],
+             'password' => ['required', 'confirmed', Password::min(8)],
+-        ], ['code.digits' => 'Code 6 ankon ka hona chahiye.']);
++        ], ['code.digits' => 'Code must be 6 digits. / ڪوڊ 6 انگن جو هجڻ گهرجي.']);
+         $email = Str::lower(trim($data['email']));
+ 
+         $fail = fn (string $m) => back()->withInput($request->only('email'))->withErrors(['code' => $m]);
+@@ -87,24 +87,24 @@ class PasswordController extends Controller
+                 DB::table('password_reset_codes')->where('id', $row->id)->delete();
+             }
+ 
+-            return $fail('Code galat ya purana hai. Naya code mangwayein.');
++            return $fail('Code is wrong or expired. Request a new code. / ڪوڊ غلط يا پراڻو آهي. نئون ڪوڊ گهرايو.');
+         }
+ 
+         if ($row->attempts >= self::MAX_ATTEMPTS) {
+             DB::table('password_reset_codes')->where('id', $row->id)->delete();
+ 
+-            return $fail('Bohat zyada galat koshishen. Naya code mangwayein.');
++            return $fail('Too many wrong attempts. Request a new code. / تمام گهڻيون غلط ڪوششون. نئون ڪوڊ گهرايو.');
+         }
+ 
+         if (! hash_equals($row->code_hash, $this->hash($email, $data['code']))) {
+             DB::table('password_reset_codes')->where('id', $row->id)->increment('attempts');
+ 
+-            return $fail('Code galat hai.');
++            return $fail('Code is wrong. / ڪوڊ غلط آهي.');
+         }
+ 
+         $user = User::where('email', $email)->where('is_active', 1)->first();
+         if (! $user) {
+-            return $fail('Code galat ya purana hai. Naya code mangwayein.');
++            return $fail('Code is wrong or expired. Request a new code. / ڪوڊ غلط يا پراڻو آهي. نئون ڪوڊ گهرايو.');
+         }
+ 
+         $user->forceFill(['password' => $data['password']])->setRememberToken(Str::random(60));
+@@ -113,7 +113,7 @@ class PasswordController extends Controller
+         RateLimiter::clear('login:'.$email.'|'.$request->ip());
+         ActivityLog::record('password_changed', $user, $request, ['detail' => 'Forgot password code se naya password']);
+ 
+-        return redirect(route('login', [], false))->with('ok', 'Password badal gaya. Ab naye password se login karein.');
++        return redirect(route('login', [], false))->with('ok', 'Password changed. Now log in with the new password. / پاسورڊ بدلجي ويو. هاڻي نئين پاسورڊ سان لاگ ان ڪريو.');
+     }
+ 
+     // ---- change password (email + current password) ---------------------
+@@ -129,7 +129,7 @@ class PasswordController extends Controller
+             'email' => ['required', 'email', 'max:190'],
+             'current_password' => ['required'],
+             'password' => ['required', 'confirmed', Password::min(8), 'different:current_password'],
+-        ], ['password.different' => 'Naya password purane se alag hona chahiye.']);
++        ], ['password.different' => 'New password must differ from the old one. / نئون پاسورڊ پراڻي کان مختلف هجڻ گهرجي.']);
+         $email = Str::lower(trim($data['email']));
+ 
+         // Shares the login lock: 5 wrong tries lock this email+IP for 15 minutes.
+@@ -138,14 +138,14 @@ class PasswordController extends Controller
+             $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
+ 
+             return back()->withInput($request->only('email'))
+-                ->withErrors(['email' => 'Bohat zyada galat koshishen. '.$minutes.' minute baad dobara koshish karein.']);
++                ->withErrors(['email' => 'Too many wrong attempts. Try again after '.$minutes.' minutes. / تمام گهڻيون غلط ڪوششون. '.$minutes.' منٽن کان پوءِ ٻيهر ڪوشش ڪريو.']);
+         }
+ 
+         if (! Auth::validate(['email' => $email, 'password' => $data['current_password'], 'is_active' => 1])) {
+             RateLimiter::hit($key, 900);
+ 
+             return back()->withInput($request->only('email'))
+-                ->withErrors(['email' => 'Email ya maujooda password galat hai.']);
++                ->withErrors(['email' => 'Email or current password is wrong. / اي ميل يا موجوده پاسورڊ غلط آهي.']);
+         }
+ 
+         $user = User::where('email', $email)->firstOrFail();
+@@ -154,7 +154,7 @@ class PasswordController extends Controller
+         RateLimiter::clear($key);
+         ActivityLog::record('password_changed', $user, $request, ['detail' => 'Login page se password badla']);
+ 
+-        return redirect(route('login', [], false))->with('ok', 'Password badal diya gaya. Ab naye password se login karein.');
++        return redirect(route('login', [], false))->with('ok', 'Password changed. Now log in with the new password. / پاسورڊ بدلجي ويو. هاڻي نئين پاسورڊ سان لاگ ان ڪريو.');
+     }
+ 
+     private function hash(string $email, string $code): string
+diff --git a/app/Http/Controllers/DailyAttendanceController.php b/app/Http/Controllers/DailyAttendanceController.php
+index 248b871..cc3c722 100644
+--- a/app/Http/Controllers/DailyAttendanceController.php
++++ b/app/Http/Controllers/DailyAttendanceController.php
+@@ -87,11 +87,11 @@ class DailyAttendanceController extends Controller
+             'marks' => 'nullable|array', 'marks.*' => 'in:P,A,L,clear',
+         ]);
+         if (! in_array($d['class'], $this->classes($request), true)) {
+-            return response()->json(['message' => 'Yeh class aapki nahi hai.'], 403);
++            return response()->json(['message' => 'This is not your class. / هي ڪلاس توهان جو ناهي.'], 403);
+         }
+         $date = $this->date(new Request(['date' => $d['date']]));
+         if ($date !== $d['date']) {
+-            return response()->json(['message' => 'Aane wale din ki attendance nahi lag sakti.'], 422);
++            return response()->json(['message' => 'Attendance cannot be marked for a future date. / ايندڙ ڏينهن جي حاضري نٿي لڳائي سگهجي.'], 422);
+         }
+ 
+         $record = $this->record($date, $d['class']);
+@@ -123,7 +123,7 @@ class DailyAttendanceController extends Controller
+         } else {
+             $student = $students->firstWhere('id', $d['student_id'] ?? null);
+             if (! $student) {
+-                return response()->json(['message' => 'Student nahi mila.'], 404);
++                return response()->json(['message' => 'Student not found. / شاگرد ڪونه مليو.'], 404);
+             }
+             $keys = ['attendance_record_id' => $record->id, 'student_id' => $student->id];
+             if ($d['status'] === 'clear') {
+diff --git a/app/Http/Controllers/DownloadsController.php b/app/Http/Controllers/DownloadsController.php
+index 348f102..2a82862 100644
+--- a/app/Http/Controllers/DownloadsController.php
++++ b/app/Http/Controllers/DownloadsController.php
+@@ -72,7 +72,7 @@ class DownloadsController extends Controller
+             'created_at' => now(), 'updated_at' => now(),
+         ]);
+ 
+-        return redirect(route('downloads.index', [], false))->with('ok', 'File upload ho gayi.');
++        return redirect(route('downloads.index', [], false))->with('ok', 'File uploaded. / فائل اپلوڊ ٿي وئي.');
+     }
+ 
+     public function destroy(string $id)
+@@ -82,6 +82,6 @@ class DownloadsController extends Controller
+         Storage::disk('local')->delete($doc->file_path);
+         DB::table('downloads')->where('id', $id)->delete();
+ 
+-        return redirect(route('downloads.index', [], false))->with('ok', 'File hata di gayi.');
++        return redirect(route('downloads.index', [], false))->with('ok', 'File removed. / فائل هٽائي وئي.');
+     }
+ }
+diff --git a/app/Http/Controllers/ElibraryController.php b/app/Http/Controllers/ElibraryController.php
+index 3274ac8..1215d2a 100644
+--- a/app/Http/Controllers/ElibraryController.php
++++ b/app/Http/Controllers/ElibraryController.php
+@@ -54,7 +54,7 @@ class ElibraryController extends Controller
+             DB::table('funtime_items')->insert($data + ['id' => Str::random(10), 'created_at' => now(), 'updated_at' => now()]);
+         }
+ 
+-        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item save ho gaya.');
++        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item saved. / آئٽم محفوظ ٿيو.');
+     }
+ 
+     public function destroy(string $id)
+@@ -62,7 +62,7 @@ class ElibraryController extends Controller
+         $item = DB::table('funtime_items')->where('id', $id)->first();
+         DB::table('funtime_items')->where('id', $id)->delete();
+ 
+-        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item delete ho gaya.');
++        return redirect(route('elibrary.manage', [], false))->with('ok', 'Item deleted. / آئٽم ڊليٽ ٿيو.');
+     }
+ 
+     /** Turn a YouTube watch/short URL into an embed URL (null for anything else). */
+diff --git a/app/Http/Controllers/FaceEnrollController.php b/app/Http/Controllers/FaceEnrollController.php
+index 3827236..c275964 100644
+--- a/app/Http/Controllers/FaceEnrollController.php
++++ b/app/Http/Controllers/FaceEnrollController.php
+@@ -27,7 +27,7 @@ class FaceEnrollController extends Controller
+     {
+         $teacher = $request->user()->teacher;
+         if (! $teacher) {
+-            return back()->withErrors(['face' => 'Aapke account se koi teacher record linked nahi hai.']);
++            return back()->withErrors(['face' => 'No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.']);
+         }
+ 
+         if ($err = $this->liveness->verify($request, $teacher, 'enroll')) {
+@@ -40,7 +40,7 @@ class FaceEnrollController extends Controller
+         $teacher->save();
+ 
+         return redirect(route('teacher.attendance.index', [], false))
+-            ->with('status', 'Chehra successfully enroll ho gaya. Ab aap face se check-in/check-out kar sakte hain.');
++            ->with('status', 'Face enrolled successfully. You can now check in/out with your face. / چهرو ڪامياب رجسٽر ٿي ويو. هاڻي توهان چهري سان چيڪ ان/آئوٽ ڪري سگهو ٿا.');
+     }
+ 
+     /** Shared by the attendance controller too — decode + validate a descriptor JSON string. */
+@@ -50,14 +50,14 @@ class FaceEnrollController extends Controller
+ 
+         if (! is_array($data) || count($data) !== 128) {
+             throw ValidationException::withMessages([
+-                'attendance' => 'Chehra capture theek se nahi hua. Dobara try karen.',
++                'attendance' => 'Face capture failed. Please try again. / چهرو صحيح ڪئپچر نه ٿيو. ٻيهر ڪوشش ڪريو.',
+             ]);
+         }
+ 
+         foreach ($data as $value) {
+             if (! is_numeric($value)) {
+                 throw ValidationException::withMessages([
+-                    'attendance' => 'Chehra capture theek se nahi hua. Dobara try karen.',
++                    'attendance' => 'Face capture failed. Please try again. / چهرو صحيح ڪئپچر نه ٿيو. ٻيهر ڪوشش ڪريو.',
+                 ]);
+             }
+         }
+diff --git a/app/Http/Controllers/OfficeRegisterController.php b/app/Http/Controllers/OfficeRegisterController.php
+index 8c6f906..50c7df6 100644
+--- a/app/Http/Controllers/OfficeRegisterController.php
++++ b/app/Http/Controllers/OfficeRegisterController.php
+@@ -129,7 +129,7 @@ class OfficeRegisterController extends Controller
+         $diary = $this->nextDiary($d['direction'], $d['entry_date']);
+         DB::table('office_register')->insert($d + ['diary_no' => $diary, 'created_at' => now(), 'updated_at' => now()]);
+ 
+-        return redirect(route('admin.register.index', ['dir' => $d['direction']], false))->with('success', 'Register mein darj ho gaya: '.$diary);
++        return redirect(route('admin.register.index', ['dir' => $d['direction']], false))->with('success', 'Entered in register / رجسٽر ۾ درج ٿيو: '.$diary);
+     }
+ 
+     public function edit(int $id)
+@@ -147,7 +147,7 @@ class OfficeRegisterController extends Controller
+         unset($d['direction']);   // the diary number belongs to the direction it was made in
+         DB::table('office_register')->where('id', $row->id)->update($d + ['updated_at' => now()]);
+ 
+-        return redirect(route('admin.register.index', ['dir' => $row->direction], false))->with('success', 'Update ho gaya.');
++        return redirect(route('admin.register.index', ['dir' => $row->direction], false))->with('success', 'Updated. / اپڊيٽ ٿي ويو.');
+     }
+ 
+     public function done(int $id)
+@@ -164,6 +164,6 @@ class OfficeRegisterController extends Controller
+         $this->ensureTable();
+         DB::table('office_register')->where('id', $id)->delete();
+ 
+-        return back()->with('success', 'Hata diya.');
++        return back()->with('success', 'Removed. / هٽايو ويو.');
+     }
+ }
+diff --git a/app/Http/Controllers/PaperGeneratorController.php b/app/Http/Controllers/PaperGeneratorController.php
+index 9463dd4..9358636 100644
+--- a/app/Http/Controllers/PaperGeneratorController.php
++++ b/app/Http/Controllers/PaperGeneratorController.php
+@@ -589,7 +589,7 @@ class PaperGeneratorController extends Controller
+             $counts[$it['type']] = ($counts[$it['type']] ?? 0) + 1;
+         }
+ 
+-        $name = trim((string) ($d['format_name'] ?? '')) ?: 'Purana paper - '.$subject.' '.$d['class_name'];
++        $name = trim((string) ($d['format_name'] ?? '')) ?: 'Old paper - '.$subject.' '.$d['class_name'];
+         $layout = null;
+         if ($parsed['groups']) {
+             $meta = $parsed['meta'];
+diff --git a/app/Http/Controllers/PublicCardsController.php b/app/Http/Controllers/PublicCardsController.php
+index 2550a1e..503eaa2 100644
+--- a/app/Http/Controllers/PublicCardsController.php
++++ b/app/Http/Controllers/PublicCardsController.php
+@@ -30,7 +30,7 @@ class PublicCardsController extends PublicLookupController
+         $student = $this->lookupStudent($request, $error);
+         if ($student && $student->passed_out) {
+             $student = null;
+-            $error = 'Yeh student ab school mein enrolled nahi (passed out / LC issued), is liye ID card jari nahi ho sakta.';
++            $error = 'This student is no longer enrolled (passed out / LC issued), so an ID card cannot be issued. / هي شاگرد هاڻي اسڪول ۾ داخل ناهي (پاس آئوٽ / LC جاري)، تنهنڪري ID ڪارڊ جاري نٿو ٿي سگهي.';
+         }
+         if (! $student) {
+             return view('pages.id-cards', ['error' => $error, 'terror' => null, 'card' => null, 'tab' => 'student']);
+@@ -57,7 +57,7 @@ class PublicCardsController extends PublicLookupController
+         $tries = DB::table('lookup_attempts')->where('scope', 'teacher')->where('identifier', $key)
+             ->where('created_at', '>', now()->subMinutes(15)->toDateTimeString())->count();
+         if ($tries >= 8) {
+-            $error = 'Bohat zyada koshishein ho gayi hain. 15 minute baad dobara try karein.';
++            $error = 'Too many attempts. Try again after 15 minutes. / ڪوششون تمام گهڻيون ٿي ويون. 15 منٽن کان پوءِ ٻيهر ڪوشش ڪريو.';
+ 
+             return null;
+         }
+@@ -67,7 +67,7 @@ class PublicCardsController extends PublicLookupController
+             preg_replace('/[\s-]+/', '', (string) $t->pid) === $key || preg_replace('/[\s-]+/', '', (string) $t->getRawOriginal('cnic')) === $key
+         ));
+         if (! $teacher) {
+-            $error = 'Is CNIC / PID ka koi staff record nahi mila.';
++            $error = 'No staff record found for this CNIC / PID. / هن CNIC / PID جو ڪو اسٽاف رڪارڊ ڪونه مليو.';
+         }
+ 
+         return $teacher;
+diff --git a/app/Http/Controllers/PublicLeaveController.php b/app/Http/Controllers/PublicLeaveController.php
+index d8c4f9f..889463b 100644
+--- a/app/Http/Controllers/PublicLeaveController.php
++++ b/app/Http/Controllers/PublicLeaveController.php
+@@ -44,6 +44,6 @@ class PublicLeaveController extends PublicLookupController
+ 
+         \App\Services\HeadMasterNotifier::leaveApplied($student->name, (string) $student->class, (string) $request->input('leave_date'), (string) $request->input('purpose'));
+ 
+-        return $this->renderStudent($student, $request->input('dob'), 'Aap ki arzi school ko bhej di gayi hai. Shukriya.');
++        return $this->renderStudent($student, $request->input('dob'), 'Your application has been sent to the school. Thank you. / توهان جي درخواست اسڪول ڏانهن موڪلي وئي آهي. مهرباني.');
+     }
+ }
+diff --git a/app/Http/Controllers/PublicLookupController.php b/app/Http/Controllers/PublicLookupController.php
+index 5d7fb22..553fedd 100644
+--- a/app/Http/Controllers/PublicLookupController.php
++++ b/app/Http/Controllers/PublicLookupController.php
+@@ -50,7 +50,7 @@ class PublicLookupController extends Controller
+         $tries = DB::table('lookup_attempts')->where('scope', 'student')->where('identifier', $gr)
+             ->where('created_at', '>', now()->subMinutes(15)->toDateTimeString())->count();
+         if ($tries >= 8) {
+-            $error = 'Bohat zyada koshishein ho gayi hain. 15 minute baad dobara try karein.';
++            $error = 'Too many attempts. Try again after 15 minutes. / ڪوششون تمام گهڻيون ٿي ويون. 15 منٽن کان پوءِ ٻيهر ڪوشش ڪريو.';
+ 
+             return null;
+         }
+diff --git a/app/Http/Controllers/PublicRecordsController.php b/app/Http/Controllers/PublicRecordsController.php
+index 71a2f7d..338700c 100644
+--- a/app/Http/Controllers/PublicRecordsController.php
++++ b/app/Http/Controllers/PublicRecordsController.php
+@@ -20,7 +20,7 @@ class PublicRecordsController extends PublicLookupController
+         $student = $this->lookupStudent($request, $error);
+         if ($student && $student->passed_out) {
+             $student = null;
+-            $error = 'Yeh student ab school mein enrolled nahi (passed out / LC issued), is liye admit card jari nahi ho sakta.';
++            $error = 'This student is no longer enrolled (passed out / LC issued), so an admit card cannot be issued. / هي شاگرد هاڻي اسڪول ۾ داخل ناهي (پاس آئوٽ / LC جاري)، تنهنڪري ايڊمٽ ڪارڊ جاري نٿو ٿي سگهي.';
+         }
+         $class = trim((string) $request->input('class', ''));
+         if ($student && $class !== '' && $student->class !== $class) {
+diff --git a/app/Http/Controllers/StaffAttendanceLogController.php b/app/Http/Controllers/StaffAttendanceLogController.php
+index 2e8e127..ae71499 100644
+--- a/app/Http/Controllers/StaffAttendanceLogController.php
++++ b/app/Http/Controllers/StaffAttendanceLogController.php
+@@ -119,12 +119,12 @@ class StaffAttendanceLogController extends Controller
+                 $m = $r->check_in_at->diffInMinutes($r->check_out_at);
+                 $row['hours'] = intdiv($m, 60).'h '.($m % 60).'m';
+             } elseif (! $date->isSameDay($now)) {
+-                $row['flags'][] = 'Time Out nahi hua';
++                $row['flags'][] = 'No Time Out / ٽائيم آئوٽ ناهي';
+             }
+             if ($r->check_in_dist === null) {
+-                $row['flags'][] = 'Location record nahi (purani hazri)';
++                $row['flags'][] = 'No location record (old entry) / لوڪيشن رڪارڊ ناهي (پراڻي حاضري)';
+             } elseif ($radius > 0 && $r->check_in_dist > $radius * 0.8) {
+-                $row['flags'][] = 'School ki hadd ke bilkul qareeb se';
++                $row['flags'][] = 'Very close to the school boundary / اسڪول جي حد جي بلڪل ويجهو';
+             }
+             if ($r->check_out_at && $r->check_in_ip && $r->check_out_ip && $r->check_in_ip !== $r->check_out_ip) {
+                 $row['flags'][] = 'In/Out ka IP alag';
+@@ -146,13 +146,13 @@ class StaffAttendanceLogController extends Controller
+     public static function reasonLabel(string $reason): string
+     {
+         return match (true) {
+-            str_starts_with($reason, 'geo_outside_') => 'School se bahar se koshish ('.preg_replace('/\D/', '', $reason).' m door)',
+-            $reason === 'geo_missing' => 'Phone ki location nahi mili',
++            str_starts_with($reason, 'geo_outside_') => 'Attempt from outside school / اسڪول کان ٻاهر کان ڪوشش ('.preg_replace('/\D/', '', $reason).' m)',
++            $reason === 'geo_missing' => 'Phone location not received / فون جي لوڪيشن ڪانه ملي',
+             $reason === 'geo_weak_gps' => 'GPS kamzor / ghalat',
+-            $reason === 'geo_school_not_set' => 'School ki location Settings mein set nahi',
+-            $reason === 'photo_missing' => 'Camera ki tasveer nahi mili',
+-            $reason === 'face_mismatch' => 'Chehra match nahi hua',
+-            str_starts_with($reason, 'liveness') => 'Liveness (palak/sir) pass nahi hua',
++            $reason === 'geo_school_not_set' => 'School location not set in Settings / اسڪول جي لوڪيشن سيٽنگس ۾ سيٽ ناهي',
++            $reason === 'photo_missing' => 'Camera photo not received / ڪئميرا جي تصوير ڪانه ملي',
++            $reason === 'face_mismatch' => 'Face did not match / چهرو ميل نه کاڌو',
++            str_starts_with($reason, 'liveness') => 'Liveness (blink/head) failed / زندگي جي جاچ (اک/مٿو) ناڪام',
+             default => $reason,
+         };
+     }
+diff --git a/app/Http/Controllers/StudentLeaveController.php b/app/Http/Controllers/StudentLeaveController.php
+index 7bd0a59..178878a 100644
+--- a/app/Http/Controllers/StudentLeaveController.php
++++ b/app/Http/Controllers/StudentLeaveController.php
+@@ -55,7 +55,7 @@ class StudentLeaveController extends Controller
+             }
+         }
+ 
+-        return back()->with('ok', 'Status badal gaya.');
++        return back()->with('ok', 'Status changed. / حالت بدلجي وئي.');
+     }
+ 
+     public function file(Request $request, string $id)
+diff --git a/app/Http/Controllers/TeacherAttendanceController.php b/app/Http/Controllers/TeacherAttendanceController.php
+index 9beabde..12923ee 100644
+--- a/app/Http/Controllers/TeacherAttendanceController.php
++++ b/app/Http/Controllers/TeacherAttendanceController.php
+@@ -171,7 +171,7 @@ class TeacherAttendanceController extends Controller
+                     $mins = $r->check_in_at->diffInMinutes($r->check_out_at);
+                     $row['hours'] = intdiv($mins, 60) . 'h ' . ($mins % 60) . 'm';
+                 } elseif (! $isToday) {
+-                    $row['note'] = 'Check-out nahi hua';
++                    $row['note'] = 'No check-out / چيڪ آئوٽ ناهي';
+                 }
+                 $row['bar'] = $this->bar($r, $d, $times);
+                 if ($row['late'] > 0) {
+@@ -188,7 +188,7 @@ class TeacherAttendanceController extends Controller
+                 $row['note'] = \Illuminate\Support\Str::limit((string) $dayLeaves->firstWhere('status', 'approved')->reason, 40);
+                 $sum['leave']++;
+             } elseif ($d->gt($now->copy()->endOfDay())) {
+-                $row['status'] = 'upcoming'; $row['label'] = 'Aane wala';
++                $row['status'] = 'upcoming'; $row['label'] = 'Upcoming / ايندڙ';
+             } elseif ($joined && $d->lt($joined)) {
+                 $row['status'] = 'na'; $row['label'] = '—';
+             } elseif ($isToday && $now->lt($now->copy()->setTimeFromTimeString($times['out_start']))) {
+@@ -196,7 +196,7 @@ class TeacherAttendanceController extends Controller
+             } else {
+                 $row['status'] = 'absent'; $row['label'] = 'Absent';
+                 if ($dayLeaves && $dayLeaves->contains('status', 'pending')) {
+-                    $row['note'] = 'Chhutti ki darkhwast pending';
++                    $row['note'] = 'Leave request pending / موڪل جي درخواست باقي';
+                 }
+                 $sum['absent']++;
+             }
+@@ -225,18 +225,18 @@ class TeacherAttendanceController extends Controller
+     {
+         $teacher = $request->user()->teacher;
+         if (! $teacher) {
+-            return back()->withErrors(['attendance' => 'Aapke account se koi teacher record linked nahi hai.']);
++            return back()->withErrors(['attendance' => 'No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.']);
+         }
+ 
+         if (empty($teacher->face_descriptor)) {
+             return redirect(route('teacher.face.enroll', [], false))
+-                ->withErrors(['attendance' => 'Pehle apna chehra enroll karen.']);
++                ->withErrors(['attendance' => 'Enroll your face first. / پهرين پنهنجو چهرو رجسٽر ڪريو.']);
+         }
+ 
+         $now = Carbon::now();
+ 
+         if (! $this->schedule->isWithinCheckInPeriod($now)) {
+-            return back()->withErrors(['attendance' => 'Check-in ka waqt khatam ho chuka hai ya aaj school off hai. Details ke liye Principal/Admin se rabta karen.']);
++            return back()->withErrors(['attendance' => 'Check-in time is over or the school is off today. Contact the Principal/Admin. / چيڪ ان جو وقت ختم ٿي چڪو آهي يا اڄ اسڪول بند آهي. پرنسپل/ايڊمن سان رابطو ڪريو.']);
+         }
+ 
+         $geo = $this->geo->inspect($request);
+@@ -250,7 +250,7 @@ class TeacherAttendanceController extends Controller
+         if (! $photo) {
+             $this->logAttempt($teacher, 'photo_missing', 'check_in');
+ 
+-            return back()->withErrors(['attendance' => 'Camera ki tasveer nahi mili. Page refresh kar ke dobara koshish karen.']);
++            return back()->withErrors(['attendance' => 'Camera photo not received. Refresh the page and try again. / ڪئميرا جي تصوير ڪانه ملي. صفحو ريفريش ڪري ٻيهر ڪوشش ڪريو.']);
+         }
+ 
+         if ($err = $this->liveness->verify($request, $teacher, 'check_in')) {
+@@ -264,13 +264,13 @@ class TeacherAttendanceController extends Controller
+         }
+ 
+         if (! $this->face->isMatch($teacher->face_descriptor, $descriptor)) {
+-            $this->logFace($teacher, 'check_in'); return back()->withErrors(['attendance' => 'Chehra match nahi hua. Dobara try karen ya achi roshni mein camera use karen.']);
++            $this->logFace($teacher, 'check_in'); return back()->withErrors(['attendance' => 'Face did not match. Try again in good light. / چهرو ميل نه کاڌو. ٻيهر ڪوشش ڪريو يا سٺي روشني ۾ ڪئميرا استعمال ڪريو.']);
+         }
+ 
+         $record = TeacherAttendance::whereDate('date', $now->toDateString())->where('teacher_id', $teacher->id)->first() ?? new TeacherAttendance(['teacher_id' => $teacher->id, 'date' => $now->toDateString()]);
+ 
+         if ($record->exists && $record->check_in_at) {
+-            return back()->withErrors(['attendance' => 'Aap aaj already check-in kar chuke hain.']);
++            return back()->withErrors(['attendance' => 'You have already checked in today. / توهان اڄ اڳ ۾ ئي چيڪ ان ڪري چڪا آهيو.']);
+         }
+ 
+         $record->check_in_at = $now;
+@@ -280,25 +280,25 @@ class TeacherAttendanceController extends Controller
+         $record->late_minutes = $this->schedule->lateMinutes($now);
+         $record->save();
+ 
+-        return back()->with('status', 'Check-in ho gaya: ' . $now->format('h:i A') . ($record->late_minutes > 0 ? ' (Late ' . $record->late_minutes . ' min)' : ' - waqt par'));
++        return back()->with('status', 'Checked in / چيڪ ان ٿيو: ' . $now->format('h:i A') . ($record->late_minutes > 0 ? ' (Late ' . $record->late_minutes . ' min)' : ' - on time / وقت تي'));
+     }
+ 
+     public function checkOut(Request $request)
+     {
+         $teacher = $request->user()->teacher;
+         if (! $teacher) {
+-            return back()->withErrors(['attendance' => 'Aapke account se koi teacher record linked nahi hai.']);
++            return back()->withErrors(['attendance' => 'No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.']);
+         }
+ 
+         if (empty($teacher->face_descriptor)) {
+             return redirect(route('teacher.face.enroll', [], false))
+-                ->withErrors(['attendance' => 'Pehle apna chehra enroll karen.']);
++                ->withErrors(['attendance' => 'Enroll your face first. / پهرين پنهنجو چهرو رجسٽر ڪريو.']);
+         }
+ 
+         $now = Carbon::now();
+ 
+         if (! $this->schedule->isWithinCheckOutWindow($now)) {
+-            return back()->withErrors(['attendance' => 'Check-out sirf school khatam hone se pehle aakhri 15 minutes mein ho sakta hai.']);
++            return back()->withErrors(['attendance' => 'Check-out is allowed only in the last 15 minutes before school ends. / چيڪ آئوٽ رڳو اسڪول ختم ٿيڻ کان اڳ آخري 15 منٽن ۾ ٿي سگهي ٿو.']);
+         }
+ 
+         $geo = $this->geo->inspect($request);
+@@ -312,7 +312,7 @@ class TeacherAttendanceController extends Controller
+         if (! $photo) {
+             $this->logAttempt($teacher, 'photo_missing', 'check_out');
+ 
+-            return back()->withErrors(['attendance' => 'Camera ki tasveer nahi mili. Page refresh kar ke dobara koshish karen.']);
++            return back()->withErrors(['attendance' => 'Camera photo not received. Refresh the page and try again. / ڪئميرا جي تصوير ڪانه ملي. صفحو ريفريش ڪري ٻيهر ڪوشش ڪريو.']);
+         }
+ 
+         if ($err = $this->liveness->verify($request, $teacher, 'check_out')) {
+@@ -326,7 +326,7 @@ class TeacherAttendanceController extends Controller
+         }
+ 
+         if (! $this->face->isMatch($teacher->face_descriptor, $descriptor)) {
+-            $this->logFace($teacher, 'check_out'); return back()->withErrors(['attendance' => 'Chehra match nahi hua. Dobara try karen ya achi roshni mein camera use karen.']);
++            $this->logFace($teacher, 'check_out'); return back()->withErrors(['attendance' => 'Face did not match. Try again in good light. / چهرو ميل نه کاڌو. ٻيهر ڪوشش ڪريو يا سٺي روشني ۾ ڪئميرا استعمال ڪريو.']);
+         }
+ 
+         $record = TeacherAttendance::where('teacher_id', $teacher->id)
+@@ -334,11 +334,11 @@ class TeacherAttendanceController extends Controller
+             ->first();
+ 
+         if (! $record || ! $record->check_in_at) {
+-            return back()->withErrors(['attendance' => 'Aap ne aaj check-in nahi kiya, is liye check-out nahi ho sakta.']);
++            return back()->withErrors(['attendance' => 'You did not check in today, so check-out is not possible. / توهان اڄ چيڪ ان ناهي ڪيو، تنهنڪري چيڪ آئوٽ نٿو ٿي سگهي.']);
+         }
+ 
+         if ($record->check_out_at) {
+-            return back()->withErrors(['attendance' => 'Aap aaj already check-out kar chuke hain.']);
++            return back()->withErrors(['attendance' => 'You have already checked out today. / توهان اڄ اڳ ۾ ئي چيڪ آئوٽ ڪري چڪا آهيو.']);
+         }
+ 
+         $record->check_out_at = $now;
+@@ -347,7 +347,7 @@ class TeacherAttendanceController extends Controller
+         $record->check_out_method = 'face_recognition';
+         $record->save();
+ 
+-        return back()->with('status', 'Check-out ho gaya: ' . $now->format('h:i A'));
++        return back()->with('status', 'Checked out / چيڪ آئوٽ ٿيو: ' . $now->format('h:i A'));
+     }
+ 
+     /** The camera picture as raw JPEG bytes, or null when it is missing or not a real small JPEG. */
+diff --git a/app/Http/Controllers/TeacherHomeworkController.php b/app/Http/Controllers/TeacherHomeworkController.php
+index f6dc8ff..b1676cd 100644
+--- a/app/Http/Controllers/TeacherHomeworkController.php
++++ b/app/Http/Controllers/TeacherHomeworkController.php
+@@ -52,7 +52,7 @@ class TeacherHomeworkController extends Controller
+             $row['attachment_type'] = $f->getClientMimeType();
+         }
+         Homework::create($row);
+-        return redirect()->route('teacher.homework.index')->with('ok', 'Homework save ho gaya.');
++        return redirect()->route('teacher.homework.index')->with('ok', 'Homework saved. / گهر جو ڪم محفوظ ٿيو.');
+     }
+ 
+     public function destroy(string $id)
+@@ -63,6 +63,6 @@ class TeacherHomeworkController extends Controller
+             Storage::disk('public')->delete($h->attachment_path);
+         }
+         $h->delete();
+-        return redirect()->route('teacher.homework.index')->with('ok', 'Homework delete ho gaya.');
++        return redirect()->route('teacher.homework.index')->with('ok', 'Homework deleted. / گهر جو ڪم ڊليٽ ٿيو.');
+     }
+ }
+diff --git a/app/Http/Controllers/TeacherLeaveController.php b/app/Http/Controllers/TeacherLeaveController.php
+index 6b890c2..9ca8d89 100644
+--- a/app/Http/Controllers/TeacherLeaveController.php
++++ b/app/Http/Controllers/TeacherLeaveController.php
+@@ -37,6 +37,6 @@ class TeacherLeaveController extends Controller
+             'date' => $d['date'], 'reason' => $d['reason'], 'submitted_at' => now(),
+             'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+         ]);
+-        return redirect()->route('teacher.leave.index')->with('ok', 'Darkhwast bhej di gayi.');
++        return redirect()->route('teacher.leave.index')->with('ok', 'Request sent. / درخواست موڪلي وئي.');
+     }
+ }
+diff --git a/app/Http/Controllers/TeacherQrScanController.php b/app/Http/Controllers/TeacherQrScanController.php
+index e02c3dc..d47ef34 100644
+--- a/app/Http/Controllers/TeacherQrScanController.php
++++ b/app/Http/Controllers/TeacherQrScanController.php
+@@ -36,17 +36,17 @@ class TeacherQrScanController extends Controller
+         $teacher = $request->user()->teacher;
+         $isAdmin = $request->user()->role === 'admin';
+         if (! $teacher && ! $isAdmin) {
+-            return $this->error('Aapke account se koi teacher record linked nahi hai.', 403);
++            return $this->error('No teacher record is linked to your account. / توهان جي اڪائونٽ سان ڪو استاد رڪارڊ ڳنڍيل ناهي.', 403);
+         }
+ 
+         $now = Carbon::now();
+         if (! $this->schedule->isWithinSchoolHours($now)) {
+-            return $this->error('QR attendance sirf school ke waqt mein ho sakti hai.', 422);
++            return $this->error('QR attendance is possible only during school hours. / QR حاضري رڳو اسڪول جي وقت ۾ ٿي سگهي ٿي.', 422);
+         }
+ 
+         $code = strtoupper(trim((string) $request->input('qr_code')));
+         if ($code === '' || strlen($code) > 64) {
+-            return $this->error('QR code sahi nahi hai.', 422);
++            return $this->error('QR code is not valid. / QR ڪوڊ صحيح ناهي.', 422);
+         }
+ 
+         $student = Student::where('qr_code', $code)->first();
+@@ -55,15 +55,15 @@ class TeacherQrScanController extends Controller
+             $student = Student::all()->first(fn ($s) => (int) $s->gr_number === (int) $m[1]);
+         }
+         if (! $student) {
+-            return $this->error('Yeh QR code kisi student ka nahi hai.', 404);
++            return $this->error('This QR code does not belong to any student. / هي QR ڪوڊ ڪنهن شاگرد جو ناهي.', 404);
+         }
+         if ($student->passed_out) {
+-            return $this->error($student->name.' passed out hai, attendance nahi lag sakti.', 422);
++            return $this->error($student->name.' has passed out; attendance cannot be marked. / پاس آئوٽ ٿي چڪو آهي، حاضري نٿي لڳائي سگهجي.', 422);
+         }
+         $norm = fn ($c) => mb_strtolower(preg_replace('/\s+/', '', (string) $c));
+         // Head master / admin can scan any class at the gate; a teacher only her own classes.
+         if (! $isAdmin && ! in_array($norm($student->class), array_map($norm, $teacher->assigned_classes_list), true)) {
+-            return $this->error($student->name.' aapki class ka student nahi hai.', 403);
++            return $this->error($student->name.' is not a student of your class. / توهان جي ڪلاس جو شاگرد ناهي.', 403);
+         }
+ 
+         $record = $this->recordFor($now->toDateString(), $student->class);
+@@ -74,7 +74,7 @@ class TeacherQrScanController extends Controller
+         $via = $mark?->marked_via ?? 'qr_code';
+         $late = ($state !== 'on_leave' && $via === 'qr_code') ? $this->schedule->lateMinutes($at->copy()) : 0;
+         if ($state === 'already_present') {
+-            $message = $student->name.' ki hazri pehle se lagi hui hai ('.($via === 'manual' ? 'manual' : 'QR').', '.$at->format('g:i A').').';
++            $message = $student->name.' - attendance already marked / حاضري اڳ ۾ ئي لڳل آهي ('.($via === 'manual' ? 'manual' : 'QR').', '.$at->format('g:i A').').';
+         }
+ 
+         return response()->json([
+@@ -148,7 +148,7 @@ class TeacherQrScanController extends Controller
+             try {
+                 $new = AttendanceMark::create($keys + ['status' => 'P', 'marked_via' => 'qr_code']);
+ 
+-                return ['marked', $student->name.' ki attendance lag gayi.', $new];
++                return ['marked', $student->name.' - attendance marked. / حاضري لڳي وئي.', $new];
+             } catch (QueryException $e) {
+                 // A concurrent scan inserted the same mark; re-read it below.
+                 $mark = AttendanceMark::where($keys)->first();
+@@ -159,15 +159,15 @@ class TeacherQrScanController extends Controller
+         }
+ 
+         if ($mark->status === 'P') {
+-            return ['already_present', $student->name.' pehle se present hai.', $mark];
++            return ['already_present', $student->name.' is already present. / اڳ ۾ ئي حاضر آهي.', $mark];
+         }
+         if ($mark->status === 'L') {
+-            return ['on_leave', $student->name.' leave par hai, attendance change nahi hui.', $mark];
++            return ['on_leave', $student->name.' is on leave; attendance not changed. / موڪل تي آهي، حاضري نه بدلي وئي.', $mark];
+         }
+ 
+         $mark->update(['status' => 'P', 'marked_via' => 'qr_code']);
+ 
+-        return ['marked', $student->name.' ki attendance lag gayi.', $mark->fresh()];
++        return ['marked', $student->name.' - attendance marked. / حاضري لڳي وئي.', $mark->fresh()];
+     }
+ 
+     private function error(string $message, int $status): JsonResponse
+diff --git a/app/Http/Controllers/TimetableController.php b/app/Http/Controllers/TimetableController.php
+index 914564c..4478cba 100644
+--- a/app/Http/Controllers/TimetableController.php
++++ b/app/Http/Controllers/TimetableController.php
+@@ -41,9 +41,9 @@ class TimetableController extends Controller
+             'teacher_id' => ['required', 'string', 'exists:teachers,id'],
+         ]);
+         $class = TimetableService::validClass($data['class_name']);
+-        abort_unless($class, 422, 'Class theek nahi.');
++        abort_unless($class, 422, 'Invalid class. / ڪلاس غلط آهي.');
+         $subject = trim(preg_replace('/\s+/u', ' ', $data['subject']));
+-        abort_if($subject === '', 422, 'Subject likhein.');
++        abort_if($subject === '', 422, 'Enter the subject. / مضمون لکو.');
+ 
+         $existing = TeachingAssignment::where('class_name', $class)->where('subject', $subject)->first();
+         TeachingAssignment::updateOrCreate(['class_name' => $class, 'subject' => $subject], ['teacher_id' => $data['teacher_id']]);
+@@ -52,7 +52,7 @@ class TimetableController extends Controller
+             TimetableEntry::where('class_name', $class)->where('subject', $subject)->update(['teacher_id' => $data['teacher_id']]);
+         }
+ 
+-        return redirect(route('admin.teaching.index', ['class' => $class], false))->with('ok', 'Teaching assignment save ho gaya.');
++        return redirect(route('admin.teaching.index', ['class' => $class], false))->with('ok', 'Teaching assignment saved. / تدريسي ذميواري محفوظ ٿي وئي.');
+     }
+ 
+     public function assignmentDestroy(int $id)
+@@ -63,7 +63,7 @@ class TimetableController extends Controller
+             $a->delete();
+         });
+ 
+-        return redirect(route('admin.teaching.index', ['class' => $a->class_name], false))->with('ok', 'Hata diya (timetable se bhi).');
++        return redirect(route('admin.teaching.index', ['class' => $a->class_name], false))->with('ok', 'Removed (from timetable too). / هٽايو ويو (ٽائيم ٽيبل مان به).');
+     }
+ 
+     // ---------- admin: timetable grid ----------
+@@ -85,7 +85,7 @@ class TimetableController extends Controller
+     public function save(Request $request, TimetableService $tt)
+     {
+         $class = TimetableService::validClass((string) $request->input('class_name'));
+-        abort_unless($class, 422, 'Class theek nahi.');
++        abort_unless($class, 422, 'Invalid class. / ڪلاس غلط آهي.');
+ 
+         $assign = TeachingAssignment::with('teacher:id,name')->where('class_name', $class)->get()->keyBy('id');
+         $names = $assign->mapWithKeys(fn ($a) => [$a->teacher_id => $a->teacher?->name])->all();
+@@ -100,7 +100,7 @@ class TimetableController extends Controller
+                 }
+                 $a = $assign->get((int) $id);
+                 if (! $a) {
+-                    return back()->withInput()->withErrors(['grid' => 'Ek khana is class ke Teaching Assignment mein nahi hai.']);
++                    return back()->withInput()->withErrors(['grid' => 'One cell is not in this class Teaching Assignment. / هڪ خانو هن ڪلاس جي تدريسي ذميواري ۾ ناهي.']);
+                 }
+                 $new[] = ['day' => $day, 'period' => $p, 'subject' => $a->subject, 'teacher_id' => $a->teacher_id];
+                 $cells[$day][$p] = $a->teacher_id;
+@@ -109,7 +109,7 @@ class TimetableController extends Controller
+ 
+         $clashes = $tt->clashes($class, $cells, $names);
+         if ($clashes) {
+-            return back()->withInput()->withErrors(['grid' => 'Save nahi hua. '.implode(' · ', $clashes)]);
++            return back()->withInput()->withErrors(['grid' => 'Not saved. / محفوظ نه ٿيو. '.implode(' · ', $clashes)]);
+         }
+ 
+         $times = [];
+@@ -117,7 +117,7 @@ class TimetableController extends Controller
+             foreach (['starts_at', 'ends_at'] as $k) {
+                 $v = trim((string) $request->input("times.$p.$k", ''));
+                 if ($v !== '' && ! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v)) {
+-                    return back()->withInput()->withErrors(['grid' => "Period $p ka waqt theek nahi (HH:MM)."]);
++                    return back()->withInput()->withErrors(['grid' => "Period $p time is invalid (HH:MM). / پيريڊ $p جو وقت غلط آهي (HH:MM)."]);
+                 }
+                 $times[$p][$k] = $v === '' ? null : $v;
+             }
+@@ -133,7 +133,7 @@ class TimetableController extends Controller
+             }
+         });
+ 
+-        return redirect(route('admin.timetable.edit', ['class' => $class], false))->with('ok', 'Timetable save ho gaya.');
++        return redirect(route('admin.timetable.edit', ['class' => $class], false))->with('ok', 'Timetable saved. / ٽائيم ٽيبل محفوظ ٿيو.');
+     }
+ 
+     // ---------- teacher: own week ----------
+diff --git a/app/Models/Complaint.php b/app/Models/Complaint.php
+index 4d2a235..e216153 100644
+--- a/app/Models/Complaint.php
++++ b/app/Models/Complaint.php
+@@ -10,11 +10,11 @@ class Complaint extends Model
+     public const KINDS = ['complaint' => 'Shikayat', 'suggestion' => 'Mashwara'];
+ 
+     public const CATEGORIES = [
+-        'Parhai / Teaching', 'Anuzabat / Behaviour', 'Imarat aur sahulaten (paani, washroom)',
+-        'Safai', 'Hazri / Chhutti', 'Kitaben / Samaan', 'Dusra',
++        'Teaching / پڙهائي', 'Behaviour / نظم و ضبط', 'Building & facilities (water, washroom) / عمارت ۽ سهولتون (پاڻي، واش روم)',
++        'Cleanliness / صفائي', 'Attendance / Leave / حاضري / موڪل', 'Books / Supplies / ڪتاب / سامان', 'Other / ٻيو',
+     ];
+ 
+-    public const STATUSES = ['new' => 'Naya', 'review' => 'Dekha ja raha hai', 'resolved' => 'Hal ho gaya'];
++    public const STATUSES = ['new' => 'New / نئون', 'review' => 'Under review / ڏسجي پيو', 'resolved' => 'Resolved / حل ٿيو'];
+ 
+     protected $guarded = [];
+ 
+diff --git a/app/Services/LivenessService.php b/app/Services/LivenessService.php
+index 92e8189..475c159 100644
+--- a/app/Services/LivenessService.php
++++ b/app/Services/LivenessService.php
+@@ -61,6 +61,6 @@ class LivenessService
+             ]);
+         }
+ 
+-        return 'Liveness check mukammal nahi hua (hidayat ke mutabiq palak jhapakna ya sir ghumana zaroori hai). Page dobara khol kar scan karen.';
++        return 'Liveness check failed (blink or turn your head as instructed). Reopen the page and scan again. / زندگي جي جاچ ناڪام ٿي (هدايت مطابق اک ڇنڀيو يا مٿو ڦيرايو). صفحو ٻيهر کوليو ۽ اسڪين ڪريو.';
+     }
+ }
+diff --git a/app/Services/TimetableService.php b/app/Services/TimetableService.php
+index 63e498d..3249e42 100644
+--- a/app/Services/TimetableService.php
++++ b/app/Services/TimetableService.php
+@@ -83,7 +83,7 @@ class TimetableService
+                 }
+                 $hit = $others->get($day.'-'.$period.'-'.$tid);
+                 if ($hit) {
+-                    $out[] = ($teacherNames[$tid] ?? $tid).' pehle se Class '.$hit->first()->class_name.' mein hai ('
++                    $out[] = ($teacherNames[$tid] ?? $tid).' is already in Class '.$hit->first()->class_name.' / اڳ ۾ ئي ڪلاس '.$hit->first()->class_name.' ۾ آهي ('
+                         .self::DAYS[$day].', Period '.$period.')';
+                 }
+             }
+diff --git a/app/Support/BackupCheck.php b/app/Support/BackupCheck.php
+index a1b00bf..45ad966 100644
+--- a/app/Support/BackupCheck.php
++++ b/app/Support/BackupCheck.php
+@@ -12,11 +12,11 @@ class BackupCheck
+         $fail = fn (string $m, int $t = 0) => ['ok' => false, 'tables' => $t, 'bytes' => $bytes, 'message' => $m];
+ 
+         if (! is_file($path) || $bytes < 200) {
+-            return $fail('File nahi mili ya bohat chhoti hai.');
++            return $fail('File not found or too small. / فائل ڪانه ملي يا تمام ننڍي آهي.');
+         }
+         $gz = @gzopen($path, 'rb');
+         if (! $gz) {
+-            return $fail('gzip file khul nahi saki.');
++            return $fail('Could not open gzip file. / gzip فائل کلي نه سگهي.');
+         }
+ 
+         $tables = 0;
+@@ -34,16 +34,16 @@ class BackupCheck
+         gzclose($gz);
+ 
+         if (! $any || ! $clean) {
+-            return $fail('File adhoori ya kharab hai (gzip error).', $tables);
++            return $fail('File is incomplete or damaged (gzip error). / فائل اڻپوري يا خراب آهي (gzip error).', $tables);
+         }
+         if ($tables === 0) {
+-            return $fail('Is mein koi table nahi mili.');
++            return $fail('No table found in it. / ان ۾ ڪو ٽيبل ڪونه مليو.');
+         }
+         if (! $completed) {
+-            return $fail('Dump mukammal nahi hua (aakhri line "Dump completed" nahi mili).', $tables);
++            return $fail('Dump is incomplete (last line "Dump completed" missing). / ڊمپ اڻپورو آهي (آخري سٽ "Dump completed" ڪانه ملي).', $tables);
+         }
+ 
+-        return ['ok' => true, 'tables' => $tables, 'bytes' => $bytes, 'message' => "Theek hai: {$tables} tables."];
++        return ['ok' => true, 'tables' => $tables, 'bytes' => $bytes, 'message' => "OK / ٺيڪ: {$tables} tables."];
+     }
+ 
+     /** Newest-first list of backup files in storage. */
+diff --git a/resources/views/admin/activity.blade.php b/resources/views/admin/activity.blade.php
+index adb59e0..c31fd1f 100644
+--- a/resources/views/admin/activity.blade.php
++++ b/resources/views/admin/activity.blade.php
+@@ -17,13 +17,13 @@
+                 <option value="passwords" @selected($type === 'passwords')>Password</option>
+             </select>
+         </label>
+-        <label>Talash <input type="text" name="q" value="{{ $q }}" placeholder="naam, route, IP"></label>
++        <label>Search / ڳولا <input type="text" name="q" value="{{ $q }}" placeholder="name, route, IP"></label>
+         <button type="submit">ڏسو</button>
+     </form>
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-        <tr><th>Waqt</th><th>Kis ne</th><th>Kya</th><th>Tafseel</th><th>IP</th></tr>
++        <tr><th>Time / وقت</th><th>By / ڪنهن</th><th>Action / ڪم</th><th>Details / تفصيل</th><th>IP</th></tr>
+         @forelse ($logs as $l)
+             @php
+                 $label = match ($l->action) {
+diff --git a/resources/views/admin/admit-cards/index.blade.php b/resources/views/admin/admit-cards/index.blade.php
+index 9b4f5e1..5b36af3 100644
+--- a/resources/views/admin/admit-cards/index.blade.php
++++ b/resources/views/admin/admit-cards/index.blade.php
+@@ -7,7 +7,7 @@
+     <p class="sd sd-note">امتحان لاءِ ايڊمٽ ڪارڊ ڏسو ۽ پرنٽ ڪريو. پوري ڪلاس لاءِ "Print All" استعمال ڪريو.</p>
+ 
+     <form method="GET" action="{{ route('admin.admit-cards.index', [], false) }}">
+-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
++        <input type="text" name="q" value="{{ $q }}" placeholder="Name or GR number / نالو يا GR نمبر" style="width:70%">
+         <button type="submit">Search</button>
+     </form>
+ 
+diff --git a/resources/views/admin/assets/index.blade.php b/resources/views/admin/assets/index.blade.php
+index 5f77566..80ea9fc 100644
+--- a/resources/views/admin/assets/index.blade.php
++++ b/resources/views/admin/assets/index.blade.php
+@@ -18,7 +18,7 @@
+     @endif
+ 
+     <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+-        <form method="POST" action="{{ route('admin.assets.import-hto', [], false) }}" onsubmit="return confirm('HTO list (12-10-2024) ke 23 items register mein daalein?')">@csrf
++        <form method="POST" action="{{ route('admin.assets.import-hto', [], false) }}" onsubmit="return confirm('Add the 23 items of the HTO list (12-10-2024) to the register? / HTO لسٽ (12-10-2024) جون 23 شيون رجسٽر ۾ داخل ڪجن؟')">@csrf
+             <button type="submit">⬇ Import HTO list (12-10-2024)</button></form>
+         <a href="{{ route('admin.assets.print', ['hto' => 1], false) }}" target="_blank">🖨 Print HTO format</a>
+         <span class="sd sd-note" style="margin:0">هينڊنگ ٽيڪنگ اوور (HTO) جي لسٽ هڪ ڪلڪ ۾ رجسٽر ۾ شامل ڪريو يا ان فارميٽ ۾ پرنٽ ڪريو.</span>
+diff --git a/resources/views/admin/awards.blade.php b/resources/views/admin/awards.blade.php
+index eb001b8..84da136 100644
+--- a/resources/views/admin/awards.blade.php
++++ b/resources/views/admin/awards.blade.php
+@@ -23,7 +23,7 @@
+             @endif
+             @if ($cand[$kind])
+                 <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px">
+-                    <tr style="text-align:left"><th>#</th><th>Naam</th><th>Class / Post</th><th>Present</th><th>Absent</th><th>Late</th><th>%</th><th>Score</th><th></th></tr>
++                    <tr style="text-align:left"><th>#</th><th>Name / نالو</th><th>Class / Post</th><th>Present</th><th>Absent</th><th>Late</th><th>%</th><th>Score</th><th></th></tr>
+                     @foreach ($cand[$kind] as $i => $c)
+                         <tr style="border-top:1px solid #eee">
+                             <td>{{ $i + 1 }}</td><td>{{ $c['name'] }}</td><td>{{ $c['label'] }}</td><td>{{ $c['present'] }}</td><td>{{ $c['absent'] }}</td><td>{{ $c['late'] }}</td><td>{{ $c['pct'] }}%</td><td>{{ $c['score'] }}</td>
+diff --git a/resources/views/admin/backups.blade.php b/resources/views/admin/backups.blade.php
+index 3fb3bac..a2170f3 100644
+--- a/resources/views/admin/backups.blade.php
++++ b/resources/views/admin/backups.blade.php
+@@ -19,7 +19,7 @@
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-        <tr><th>File</th><th>Waqt</th><th>Size</th><th>Jaanch</th><th></th></tr>
++        <tr><th>File</th><th>Time / وقت</th><th>Size</th><th>Check / جاچ</th><th></th></tr>
+         @forelse ($rows as $r)
+             <tr>
+                 <td style="font-size:12px">{{ $r['name'] }}</td>
+diff --git a/resources/views/admin/complaints/index.blade.php b/resources/views/admin/complaints/index.blade.php
+index 1306f83..9ec9764 100644
+--- a/resources/views/admin/complaints/index.blade.php
++++ b/resources/views/admin/complaints/index.blade.php
+@@ -19,7 +19,7 @@
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-        <tr><th>Code</th><th>Qisam</th><th>Mauzoo</th><th>Baat</th><th>Status</th><th>Tareekh</th></tr>
++        <tr><th>Code</th><th>Type / قسم</th><th>Subject / موضوع</th><th>Details / تفصيل</th><th>Status</th><th>Date / تاريخ</th></tr>
+         @forelse ($items as $c)
+             <tr style="{{ $c->status === 'new' ? 'background:#fff8e1' : '' }}">
+                 <td><a href="{{ route('admin.complaints.show', $c->id, false) }}">{{ $c->code }}</a></td>
+diff --git a/resources/views/admin/complaints/show.blade.php b/resources/views/admin/complaints/show.blade.php
+index 72d4ac7..9c923c9 100644
+--- a/resources/views/admin/complaints/show.blade.php
++++ b/resources/views/admin/complaints/show.blade.php
+@@ -12,7 +12,7 @@
+         <p><b>{{ $c->category }}</b> &middot; {{ $c->created_at->timezone('Asia/Karachi')->format('d M Y H:i') }}</p>
+         <p dir="auto" style="background:#f6f4ec;padding:10px;border-radius:8px">{{ $c->message }}</p>
+         <p>
+-            Naam: {{ $c->name ?: 'nahi diya' }} &middot;
++            Name / نالو: {{ $c->name ?: 'not given / ڏنل ناهي' }} &middot;
+             @if ($c->phone) Phone: <a href="tel:{{ preg_replace('/[^\d+]/', '', $c->phone) }}">{{ $c->phone }}</a>
+             @else فون: ڏنو ناهي (رابطو نٿو ٿي سگهي، جواب رڳو ٽريڪنگ ڪوڊ سان ڏسڻ ۾ ايندو) @endif
+         </p>
+diff --git a/resources/views/admin/content/event-edit.blade.php b/resources/views/admin/content/event-edit.blade.php
+index 79db6cf..0e87397 100644
+--- a/resources/views/admin/content/event-edit.blade.php
++++ b/resources/views/admin/content/event-edit.blade.php
+@@ -10,7 +10,7 @@
+     @endif
+     <form method="POST" action="{{ route('admin.content.event.update', $event->id) }}">
+         @csrf @method('PUT')
+-        <p>Naam: <input name="title" value="{{ old('title', $event->title) }}" style="width:80%" required></p>
++        <p>Name / نالو: <input name="title" value="{{ old('title', $event->title) }}" style="width:80%" required></p>
+         <p>Date: <input type="date" name="date" value="{{ old('date', substr($event->date, 0, 10)) }}" required></p>
+         <p>Type: <input name="type" list="etypes" value="{{ old('type', $event->type) }}">
+             <datalist id="etypes"><option value="event"><option value="holiday"><option value="celebration"><option value="exam"></datalist></p>
+diff --git a/resources/views/admin/content/index.blade.php b/resources/views/admin/content/index.blade.php
+index 90a151f..65ed94a 100644
+--- a/resources/views/admin/content/index.blade.php
++++ b/resources/views/admin/content/index.blade.php
+@@ -33,7 +33,7 @@
+                     @if ($n->pinned) &#128204; Pinned<br>@endif
+                     @if ($n->expires_on && substr($n->expires_on, 0, 10) < now('Asia/Karachi')->toDateString())<span style="color:#9B1C1C">Expired ({{ substr($n->expires_on, 0, 10) }})</span>
+                     @elseif ($n->expires_on)تائين {{ substr($n->expires_on, 0, 10) }}
+-                    @else Chalu @endif
++                    @else Active / هلندڙ @endif
+                 </td>
+                 <td>{{ $n->text }}</td>
+                 <td>
+diff --git a/resources/views/admin/datesheets/index.blade.php b/resources/views/admin/datesheets/index.blade.php
+index c67f20b..4b5b578 100644
+--- a/resources/views/admin/datesheets/index.blade.php
++++ b/resources/views/admin/datesheets/index.blade.php
+@@ -9,7 +9,7 @@
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+ 
+     <div class="lk-card">
+-        <h3>Nayi date sheet</h3>
++        <h3>New date sheet <span class="sd">/ نئين ڊيٽ شيٽ</span></h3>
+         <form method="POST" action="{{ route('admin.datesheets.store', [], false) }}">
+             @csrf
+             <label for="title">NAAM (jaise: Annual Exam 2027)</label>
+@@ -22,7 +22,7 @@
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-        <tr><th>Naam</th><th>Papers</th><th>Status</th><th></th></tr>
++        <tr><th>Name / نالو</th><th>Papers</th><th>Status</th><th></th></tr>
+         @forelse ($sheets as $s)
+             <tr>
+                 <td>{{ $s->title }}</td>
+diff --git a/resources/views/admin/datesheets/show.blade.php b/resources/views/admin/datesheets/show.blade.php
+index 3bf1983..29d06e1 100644
+--- a/resources/views/admin/datesheets/show.blade.php
++++ b/resources/views/admin/datesheets/show.blade.php
+@@ -18,7 +18,7 @@
+         <form method="POST" action="{{ route('admin.datesheets.publish', $sheet->id, false) }}" style="margin-top:8px">
+             @csrf @method('PUT')
+             <input type="hidden" name="publish" value="{{ $sheet->published ? 0 : 1 }}">
+-            <button type="submit">{{ $sheet->published ? 'Chhupayein' : 'Abhi public karein' }}</button>
++            <button type="submit">{{ $sheet->published ? 'Hide / لڪايو' : 'Publish now / هاڻي شايع ڪريو' }}</button>
+         </form>
+     </div>
+ 
+@@ -67,7 +67,7 @@
+         <h3>Class {{ $c }}</h3>
+         <div style="overflow-x:auto">
+         <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-            <tr><th>Tareekh</th><th>Din</th><th>Mazmoon</th><th>Waqt</th><th>Note</th><th></th></tr>
++            <tr><th>Date / تاريخ</th><th>Day / ڏينهن</th><th>Subject / مضمون</th><th>Time / وقت</th><th>Note / نوٽ</th><th></th></tr>
+             @forelse ($byClass[$c] ?? [] as $e)
+                 <tr>
+                     <td>{{ $e->paper_date->format('d M Y') }}</td><td>{{ $e->paper_date->format('l') }}</td>
+diff --git a/resources/views/admin/gender-check.blade.php b/resources/views/admin/gender-check.blade.php
+index 572e1ee..c6877e9 100644
+--- a/resources/views/admin/gender-check.blade.php
++++ b/resources/views/admin/gender-check.blade.php
+@@ -13,7 +13,7 @@
+     <form method="POST" action="{{ route('admin.gender.save', [], false) }}">
+         @csrf <input type="hidden" name="class" value="{{ $class }}">
+         <table style="width:100%;border-collapse:collapse;font-size:15px">
+-            <tr style="text-align:left"><th>GR</th><th>Naam</th><th>Walid</th><th>Gender</th></tr>
++            <tr style="text-align:left"><th>GR</th><th>Name / نالو</th><th>Father / والد</th><th>Gender</th></tr>
+             @foreach ($students as $s)
+                 <tr style="border-top:1px solid #eee;{{ $s->gender ? '' : 'background:#FEF3C7' }}">
+                     <td>{{ $s->gr_number }}</td><td>{{ $s->name }}</td><td>{{ $s->father_name }}</td>
+diff --git a/resources/views/admin/gr-register.blade.php b/resources/views/admin/gr-register.blade.php
+index a105375..733119b 100644
+--- a/resources/views/admin/gr-register.blade.php
++++ b/resources/views/admin/gr-register.blade.php
+@@ -8,7 +8,7 @@
+     <p class="sd sd-note">جنرل رجسٽر: GR نمبر 1 کان وٺي تازو داخلا تائين سمورا شاگرد.</p>
+ 
+     <p><a class="btn" href="{{ route('admin.students.create', ['gr' => $last + 1], false) }}">+ نئون داخلو (New Entry) &mdash; GR {{ $last + 1 }}</a>
+-        <form method="POST" action="{{ route('admin.gr-register.sync') }}" style="display:inline" onsubmit="return confirm('Jo students register mein nahi hain unki entries add ho jayengi. Theek hai?')">@csrf <button type="submit">↻ Sync GR Register</button></form></p>
++        <form method="POST" action="{{ route('admin.gr-register.sync') }}" style="display:inline" onsubmit="return confirm('Entries will be added for students not yet in the register. Continue? / جيڪي شاگرد رجسٽر ۾ ناهن تن جون داخلائون شامل ٿينديون. ٺيڪ آهي؟')">@csrf <button type="submit">↻ Sync GR Register</button></form></p>
+ 
+     <div class="fb-sum" style="flex-wrap:wrap">
+         <span>Total: <b>{{ $total }}</b></span>
+@@ -34,7 +34,7 @@
+     </details>
+ 
+     <form method="GET" action="{{ route('admin.gr-register', [], false) }}">
+-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
++        <input type="text" name="q" value="{{ $q }}" placeholder="Name, father or GR number / نالو، والد يا GR نمبر" style="width:55%">
+         <select name="f">
+             <option value="all" @selected($f === 'all')>سڀ (1 &ndash; {{ $last }})</option>
+             <option value="active" @selected($f === 'active')>Active</option>
+@@ -73,7 +73,7 @@
+     </table></div>
+ 
+     <p>
+-        @if ($page > 1)<a href="{{ request()->fullUrlWithQuery(['page' => $page - 1]) }}">&larr; Pichla</a>@endif
++        @if ($page > 1)<a href="{{ request()->fullUrlWithQuery(['page' => $page - 1]) }}">&larr; Previous / اڳيون</a>@endif
+         @if ($page < $pages) <a href="{{ request()->fullUrlWithQuery(['page' => $page + 1]) }}">Agla &rarr;</a>@endif
+     </p>
+ @endsection
+diff --git a/resources/views/admin/id-cards/index.blade.php b/resources/views/admin/id-cards/index.blade.php
+index 2210fdb..4d14d48 100644
+--- a/resources/views/admin/id-cards/index.blade.php
++++ b/resources/views/admin/id-cards/index.blade.php
+@@ -7,7 +7,7 @@
+     <p class="sd sd-note">ID ڪارڊ ٺاهڻ لاءِ ڪو اسٽوڊنٽ چونڊيو. Front ۽ Back — ٻئي پاسا ڪٽي هڪ ٻئي پويان لڳايو (double-sided card).</p>
+ 
+     <form method="GET" action="{{ route('admin.id-cards.index', [], false) }}">
+-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam ya GR number" style="width:70%">
++        <input type="text" name="q" value="{{ $q }}" placeholder="Name or GR number / نالو يا GR نمبر" style="width:70%">
+         <button type="submit">Search</button>
+     </form>
+ 
+diff --git a/resources/views/admin/leaving-certificates/create.blade.php b/resources/views/admin/leaving-certificates/create.blade.php
+index c55fd42..df3d077 100644
+--- a/resources/views/admin/leaving-certificates/create.blade.php
++++ b/resources/views/admin/leaving-certificates/create.blade.php
+@@ -30,7 +30,7 @@
+ 
+ @section('content')
+     <h1>Leaving Certificate &mdash; {{ $student->name }}</h1>
+-    <p><a href="{{ route('admin.leaving-certificates.index', [], false) }}">&larr; Wapas</a></p>
++    <p><a href="{{ route('admin.leaving-certificates.index', [], false) }}">&larr; Back / واپس</a></p>
+ 
+     @if ($errors->any())
+         <ul>
+diff --git a/resources/views/admin/leaving-certificates/index.blade.php b/resources/views/admin/leaving-certificates/index.blade.php
+index 0ec88a5..955ba95 100644
+--- a/resources/views/admin/leaving-certificates/index.blade.php
++++ b/resources/views/admin/leaving-certificates/index.blade.php
+@@ -29,7 +29,7 @@
+         </table>
+     @endif
+ 
+-    <h2>Jari kiye gaye certificates</h2>
++    <h2>Issued certificates <span class="sd">/ جاري ڪيل سرٽيفڪيٽ</span></h2>
+     @if ($certificates->isEmpty())
+         <p class="sd">هن سال ۾ ڪو رڪارڊ نه مليو.</p>
+     @else
+diff --git a/resources/views/admin/media.blade.php b/resources/views/admin/media.blade.php
+index cd02af7..d98ae97 100644
+--- a/resources/views/admin/media.blade.php
++++ b/resources/views/admin/media.blade.php
+@@ -54,7 +54,7 @@
+ 
+     <h2>Feedback</h2>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+-        <tr><th>Naam</th><th>Rating</th><th>Paigham</th><th></th></tr>
++        <tr><th>Name / نالو</th><th>Rating</th><th>Message / پيغام</th><th></th></tr>
+         @forelse ($feedback as $f)
+             <tr>
+                 <td>{{ $f->name }}</td><td>{{ $f->rating }}</td><td>{{ $f->message }}</td>
+diff --git a/resources/views/admin/partials/status-fields.blade.php b/resources/views/admin/partials/status-fields.blade.php
+index a27d660..928a572 100644
+--- a/resources/views/admin/partials/status-fields.blade.php
++++ b/resources/views/admin/partials/status-fields.blade.php
+@@ -12,7 +12,7 @@
+         </select></p>
+     <p>Removal / LC date<br><input type="date" name="removal_date" value="{{ old('removal_date', $d($gr->removal_date ?? null)) }}"></p>
+     <p>Removal class<br><input name="removal_class" value="{{ old('removal_class', $gr->removal_class ?? '') }}"></p>
+-    <p>Wajah (cause)<br><input name="removal_cause" value="{{ old('removal_cause', $gr->removal_cause ?? '') }}"></p>
++    <p>Cause / سبب<br><input name="removal_cause" value="{{ old('removal_cause', $gr->removal_cause ?? '') }}"></p>
+     <p>Remarks<br><input name="remarks" value="{{ old('remarks', $gr->remarks ?? '') }}"></p>
+     <small>Active چونڊڻ تي شاگرد واپس active لسٽ ۾ اچي وڃي ٿو ۽ هٽائڻ جي تفصيل صاف ٿي وڃي ٿي.</small>
+ </fieldset>
+diff --git a/resources/views/admin/promotions/history.blade.php b/resources/views/admin/promotions/history.blade.php
+index 5f7496e..146c059 100644
+--- a/resources/views/admin/promotions/history.blade.php
++++ b/resources/views/admin/promotions/history.blade.php
+@@ -47,7 +47,7 @@
+                         @if (! $batch->undone_at)
+                             <form method="POST" action="{{ route('admin.promotions.undo', $batch) }}" style="display:inline" onsubmit="return confirm('پورو batch #{{ $batch->id }} undo ڪرڻو آهي؟ هي سڀ promoted/passed-out شاگردن کي واپس ڪري ڇڏيندو.');">
+                                 @csrf
+-                                <button type="submit">Undo poora batch</button>
++                                <button type="submit">Undo whole batch / سڄو بيچ واپس</button>
+                             </form>
+                         @endif
+                     </td>
+diff --git a/resources/views/admin/security.blade.php b/resources/views/admin/security.blade.php
+index ddc9cf7..2e34aa2 100644
+--- a/resources/views/admin/security.blade.php
++++ b/resources/views/admin/security.blade.php
+@@ -23,7 +23,7 @@
+ 
+     <h2>Khulasa (pichle {{ $hours }} ghante)</h2>
+     <table border="1" cellpadding="6" cellspacing="0">
+-        <tr><th>Teacher</th><th>Wajah</th><th>Tadaad</th><th>Aakhri</th></tr>
++        <tr><th>Teacher</th><th>Reason / سبب</th><th>Count / تعداد</th><th>Last / آخري</th></tr>
+         @forelse ($summary as $s)
+             <tr><td>{{ $s->teacher_name ?? 'Unknown' }}</td><td>{{ $s->reason }}</td><td>{{ $s->cnt }}</td><td>{{ substr($s->last_at, 0, 16) }}</td></tr>
+         @empty
+@@ -33,7 +33,7 @@
+ 
+     <h2>Taaza 30 naakaam koshishein</h2>
+     <table border="1" cellpadding="6" cellspacing="0">
+-        <tr><th>Waqt</th><th>Teacher</th><th>Wajah</th><th>Qism</th></tr>
++        <tr><th>Time / وقت</th><th>Teacher</th><th>Reason / سبب</th><th>Type / قسم</th></tr>
+         @foreach ($recent as $x)
+             <tr><td>{{ substr($x->occurred_at, 0, 16) }}</td><td>{{ $x->teacher_name ?? 'Unknown' }}</td><td>{{ $x->reason }}</td><td>{{ $x->failure_type }}</td></tr>
+         @endforeach
+diff --git a/resources/views/admin/staff-attendance.blade.php b/resources/views/admin/staff-attendance.blade.php
+index 39efb53..125ba4a 100644
+--- a/resources/views/admin/staff-attendance.blade.php
++++ b/resources/views/admin/staff-attendance.blade.php
+@@ -22,7 +22,7 @@
+                     @foreach ($teachers as $t)<option value="{{ $t->id }}" @selected($t->id === $teacherId)>{{ $t->name }}</option>@endforeach
+                 </select>
+             </label>
+-            <button class="sa-btn" type="submit">Dikhayein</button>
++            <button class="sa-btn" type="submit">Show / ڏيکاريو</button>
+         </form>
+ 
+         <div class="sa-scroll"><table class="sa-t">
+@@ -40,12 +40,12 @@
+                         <td><b>{{ $r['in'] }}</b></td>
+                         <td>{{ $r['out'] ?? '—' }}</td>
+                         <td>{{ $r['hours'] ?? '—' }}</td>
+-                        <td>{{ $r['late'] > 0 ? $r['late'].' min' : 'Waqt par' }}</td>
++                        <td>{{ $r['late'] > 0 ? $r['late'].' min' : 'On time / وقت تي' }}</td>
+                         <td>{{ $r['in_dist'] !== null ? $r['in_dist'].' m' : '—' }} / {{ $r['out_dist'] !== null ? $r['out_dist'].' m' : '—' }}@if ($r['in_acc'] !== null)<small>GPS &plusmn;{{ $r['in_acc'] }} m</small>@endif</td>
+                         <td>@if ($r['in_photo'])<a href="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'in'], false) }}" target="_blank" rel="noopener"><img class="sa-ph" loading="lazy" alt="In" src="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'in'], false) }}"></a>@endif @if ($r['out_photo'])<a href="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'out'], false) }}" target="_blank" rel="noopener"><img class="sa-ph" loading="lazy" alt="Out" src="{{ route('admin.staff-attendance.photo', ['id' => $r['id'], 'kind' => 'out'], false) }}"></a>@endif @unless ($r['in_photo'] || $r['out_photo'])—@endunless</td>
+                         <td>@foreach ($r['flags'] as $f)<span class="sa-flag">{{ $f }}</span>@endforeach</td>
+                     @else
+-                        <td colspan="7" class="sa-none">{{ ['absent' => 'Absent', 'leave' => 'Chhutti (approved)', 'off' => 'School band', 'pending' => 'Abhi baqi'][$r['status']] ?? '' }}</td>
++                        <td colspan="7" class="sa-none">{{ ['absent' => 'Absent', 'leave' => 'Leave (approved) / موڪل (منظور)', 'off' => 'School off / اسڪول بند', 'pending' => 'Pending / باقي'][$r['status']] ?? '' }}</td>
+                     @endif
+                 </tr>
+             @empty
+@@ -58,7 +58,7 @@
+         <h3 class="sa-h">Refused koshishen</h3>
+         <p class="sa-note">جڏهن ڪنهن اسڪول کان ٻاهران يا ڪمزور/غلط لوڪيشن سان حاضري لڳائڻ جي ڪوشش ڪئي، يا چهرو ميچ نه ٿيو.</p>
+         <div class="sa-scroll"><table class="sa-t">
+-            <thead><tr><th class="nm">Teacher</th><th>Waqt</th><th>Kya hua</th></tr></thead>
++            <thead><tr><th class="nm">Teacher</th><th>Time / وقت</th><th>Status / ڪهڙي حالت</th></tr></thead>
+             <tbody>
+             @forelse ($attempts as $a)
+                 <tr><td class="nm">{{ $a['name'] }}</td><td>{{ $a['at']->format('d M, h:i A') }}</td><td>{{ $a['what'] }}</td></tr>
+diff --git a/resources/views/admin/staff-id-cards/index.blade.php b/resources/views/admin/staff-id-cards/index.blade.php
+index 8e3a3ea..7607aeb 100644
+--- a/resources/views/admin/staff-id-cards/index.blade.php
++++ b/resources/views/admin/staff-id-cards/index.blade.php
+@@ -10,7 +10,7 @@
+     </form>
+     <table class="table">
+         <thead>
+-            <tr><th>Naam</th><th>Designation</th><th>PID</th><th>PDF</th></tr>
++            <tr><th>Name / نالو</th><th>Designation</th><th>PID</th><th>PDF</th></tr>
+         </thead>
+         <tbody>
+         @forelse($teachers as $teacher)
+diff --git a/resources/views/admin/students/form.blade.php b/resources/views/admin/students/form.blade.php
+index 13aaf11..399e192 100644
+--- a/resources/views/admin/students/form.blade.php
++++ b/resources/views/admin/students/form.blade.php
+@@ -4,7 +4,7 @@
+ 
+ @section('content')
+     <p><a href="{{ route('admin.students.index') }}">&larr; Students</a></p>
+-    <h1>{{ $student ? 'Student edit' : 'Naya student' }}</h1>
++    <h1>{{ $student ? 'Student edit' : 'New student / نئون شاگرد' }}</h1>
+ 
+     @if ($errors->any())
+         <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+@@ -30,7 +30,7 @@
+         @else
+             <p id="grBox">GR number<br><input name="gr_number" value="{{ $student ? $f('gr_number') : old('gr_number', $nextGr ?? '') }}" inputmode="numeric" @if (! $student) data-req @else required @endif></p>
+         @endif
+-        <p>Naam<br><input name="name" value="{{ $f('name') }}" required></p>
++        <p>Name / نالو<br><input name="name" value="{{ $f('name') }}" required></p>
+         <p>پيءُ جو نالو<br><input name="father_name" value="{{ $f('father_name') }}"></p>
+         <p>Date of birth<br><input type="date" name="dob" value="{{ $f('dob') }}"></p>
+         <p>Class<br><input name="class" value="{{ $f('class') }}" required></p>
+diff --git a/resources/views/admin/students/index.blade.php b/resources/views/admin/students/index.blade.php
+index 0e37a74..02b9f05 100644
+--- a/resources/views/admin/students/index.blade.php
++++ b/resources/views/admin/students/index.blade.php
+@@ -35,7 +35,7 @@
+     @endif
+ 
+     <form method="GET" action="{{ route('admin.students.index') }}">
+-        <input type="text" name="q" value="{{ $q }}" placeholder="Naam, father ya GR number" style="width:55%">
++        <input type="text" name="q" value="{{ $q }}" placeholder="Name, father or GR number / نالو، والد يا GR نمبر" style="width:55%">
+         <select name="class">
+             <option value="">سڀ ڪلاس</option>
+             @foreach ($classes as $c)
+@@ -61,7 +61,7 @@
+                 <td>{{ $s->guardian_phone }}</td>
+                 <td>
+                     <a href="{{ route('admin.students.edit', $s) }}">Edit</a>
+-                    <form method="POST" action="{{ route('admin.students.destroy', $s) }}" style="display:inline" onsubmit="return confirm('Is student ko delete karna hai? Iski attendance aur results bhi chale jayenge.')">
++                    <form method="POST" action="{{ route('admin.students.destroy', $s) }}" style="display:inline" onsubmit="return confirm('Delete this student? / هي شاگرد ڊليٽ ڪجي؟ Iski attendance aur results bhi chale jayenge.')">
+                         @csrf @method('DELETE')
+                         <button type="submit">Delete</button>
+                     </form>
+@@ -73,7 +73,7 @@
+     </table></div>
+ 
+     <p>
+-        @if ($students->previousPageUrl())<a href="{{ $students->previousPageUrl() }}">&larr; Pichla</a>@endif
++        @if ($students->previousPageUrl())<a href="{{ $students->previousPageUrl() }}">&larr; Previous / اڳيون</a>@endif
+         @if ($students->nextPageUrl())<a href="{{ $students->nextPageUrl() }}">Agla &rarr;</a>@endif
+     </p>
+ @endsection
+diff --git a/resources/views/admin/students/provisional-bulk.blade.php b/resources/views/admin/students/provisional-bulk.blade.php
+index 32c21bc..0c707c4 100644
+--- a/resources/views/admin/students/provisional-bulk.blade.php
++++ b/resources/views/admin/students/provisional-bulk.blade.php
+@@ -25,8 +25,8 @@
+     <form method="POST" action="{{ route('admin.students.provisional.store') }}">
+         @csrf
+         <input type="hidden" name="class" value="{{ $class }}">
+-        <p>Har line mein ek student: <code>Naam | Walid ka naam</code> (walid ka naam zaroori nahi)<br>
++        <p>One student per line: <code>Name | Father's name</code> (father's name is optional) / هر سٽ ۾ هڪ شاگرد: <code>نالو | والد جو نالو</code> (والد جو نالو ضروري ناهي)<br>
+             <textarea name="lines" rows="14" style="width:100%" placeholder="Rehan | M. Jumman&#10;Riaz&#10;Niaz">{{ old('lines') }}</textarea></p>
+-        <button type="submit" @disabled($unseated > 0)>Add karein</button>
++        <button type="submit" @disabled($unseated > 0)>Add / شامل ڪريو</button>
+     </form>
+ @endsection
+diff --git a/resources/views/admin/syllabus/edit.blade.php b/resources/views/admin/syllabus/edit.blade.php
+index ee81405..d784e18 100644
+--- a/resources/views/admin/syllabus/edit.blade.php
++++ b/resources/views/admin/syllabus/edit.blade.php
+@@ -4,7 +4,7 @@
+ 
+ @section('content')
+     <h1>Syllabus edit</h1>
+-    <p><a href="{{ route('admin.syllabus.index', ['class' => $s->class_name], false) }}">&larr; Wapas</a></p>
++    <p><a href="{{ route('admin.syllabus.index', ['class' => $s->class_name], false) }}">&larr; Back / واپس</a></p>
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+     <div class="lk-card">
+         @include('admin.syllabus._form', ['action' => route('admin.syllabus.update', $s->id, false), 'method' => 'PUT'])
+diff --git a/resources/views/admin/syllabus/index.blade.php b/resources/views/admin/syllabus/index.blade.php
+index cc9ed71..cc86e35 100644
+--- a/resources/views/admin/syllabus/index.blade.php
++++ b/resources/views/admin/syllabus/index.blade.php
+@@ -9,7 +9,7 @@
+     @if ($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
+ 
+     <div class="lk-card">
+-        <h3>Syllabus likhein</h3>
++        <h3>Write Syllabus <span class="sd">/ سليبس لکو</span></h3>
+         <p style="font-size:13px;color:#555">ساڳيو ڪلاس، مضمون ۽ ٽرم ٻيهر لکندا ته پراڻو سليبس بدلجي ويندو.</p>
+         @include('admin.syllabus._form', ['s' => null, 'action' => route('admin.syllabus.store', [], false), 'method' => 'POST'])
+     </div>
+@@ -21,7 +21,7 @@
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+-        <tr><th>Class</th><th>Mazmoon</th><th>Term</th><th>Syllabus</th><th></th></tr>
++        <tr><th>Class</th><th>Subject / مضمون</th><th>Term</th><th>Syllabus</th><th></th></tr>
+         @forelse ($items as $i)
+             <tr>
+                 <td>{{ $i->class_name }}</td><td>{{ $i->subject }}</td><td>{{ $i->term }}</td>
+diff --git a/resources/views/admin/teachers/form.blade.php b/resources/views/admin/teachers/form.blade.php
+index cbc5a29..4fdcda8 100644
+--- a/resources/views/admin/teachers/form.blade.php
++++ b/resources/views/admin/teachers/form.blade.php
+@@ -4,7 +4,7 @@
+ 
+ @section('content')
+     <p><a href="{{ route('admin.teachers.index') }}">&larr; Teachers</a></p>
+-    <h1>{{ $teacher ? 'Teacher edit' : 'Naya teacher' }}</h1>
++    <h1>{{ $teacher ? 'Teacher edit' : 'New teacher / نئون استاد' }}</h1>
+ 
+     @if ($errors->any())
+         <ul style="color:red">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+@@ -21,7 +21,7 @@
+             };
+             $cls = old('classes', $teacher ? $teacher->classes->pluck('class_name')->implode(', ') : '');
+         @endphp
+-        <p>Naam<br><input name="name" value="{{ $f('name') }}" required></p>
++        <p>Name / نالو<br><input name="name" value="{{ $f('name') }}" required></p>
+         <div style="border:1px solid #d9d9d9;border-radius:8px;padding:10px;margin:10px 0">
+             <b>Photo (Staff ID card)</b>
+             @if ($teacher && $teacher->photo_url)
+diff --git a/resources/views/admin/teachers/index.blade.php b/resources/views/admin/teachers/index.blade.php
+index ceb5695..4fa876a 100644
+--- a/resources/views/admin/teachers/index.blade.php
++++ b/resources/views/admin/teachers/index.blade.php
+@@ -11,7 +11,7 @@
+ 
+     <div style="overflow-x:auto">
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+-        <tr><th>Naam</th><th>Designation</th><th>Subject</th><th>Classes</th><th>Login email</th><th>Chehra</th><th></th></tr>
++        <tr><th>Name / نالو</th><th>Designation</th><th>Subject</th><th>Classes</th><th>Login email</th><th>Face / چهرو</th><th></th></tr>
+         @foreach ($teachers as $t)
+             <tr>
+                 <td>{{ $t->name }}</td>
+@@ -19,10 +19,10 @@
+                 <td>{{ $t->subject }}</td>
+                 <td>{{ $t->classes->pluck('class_name')->implode(', ') }}</td>
+                 <td>{{ $t->auth_email }}</td>
+-                <td>{{ $t->face_descriptor ? 'Enrolled' : 'Nahi' }}</td>
++                <td>{{ $t->face_descriptor ? 'Enrolled / رجسٽر' : 'No / نه' }}</td>
+                 <td>
+                     <a href="{{ route('admin.teachers.edit', $t) }}">Edit</a>
+-                    <form method="POST" action="{{ route('admin.teachers.destroy', $t) }}" style="display:inline" onsubmit="return confirm('Is teacher ko delete karna hai? Login bhi band ho jayega.')">
++                    <form method="POST" action="{{ route('admin.teachers.destroy', $t) }}" style="display:inline" onsubmit="return confirm('Delete this teacher? Login will also stop. / هي استاد ڊليٽ ڪجي؟ لاگ ان به بند ٿي ويندو.')">
+                         @csrf @method('DELETE')
+                         <button type="submit">Delete</button>
+                     </form>
+diff --git a/resources/views/attendance/class-report.blade.php b/resources/views/attendance/class-report.blade.php
+index 0cb21bb..ad151b4 100644
+--- a/resources/views/attendance/class-report.blade.php
++++ b/resources/views/attendance/class-report.blade.php
+@@ -51,7 +51,7 @@
+                         <option value="leave" @selected($dayStatus === 'leave')>Leave</option>
+                     </select>
+                 </label>
+-                <button type="submit" class="cr-go">Dikhayein</button>
++                <button type="submit" class="cr-go">Show / ڏيکاريو</button>
+             </form>
+ 
+             @if (! $data)
+@@ -103,7 +103,7 @@
+                             </div>
+                             <div class="cr-right">
+                                 @if ($dayDate)
+-                                    <span class="cr-day d-{{ $r['dayState'] ?? 'N' }}">{{ ['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'][$r['dayState']] ?? 'Nahi lagi' }}</span>
++                                    <span class="cr-day d-{{ $r['dayState'] ?? 'N' }}">{{ ['P' => 'Present', 'A' => 'Absent', 'L' => 'Leave'][$r['dayState']] ?? 'Not marked / نه لڳل' }}</span>
+                                 @endif
+                                 <span class="cr-badge b-{{ $r['level'] }}">{{ $lv[$r['level']] }}@if ($lvSd[$r['level']]) <em class="sd">{{ $lvSd[$r['level']] }}</em>@endif</span>
+                             </div>
+diff --git a/resources/views/attendance/overview.blade.php b/resources/views/attendance/overview.blade.php
+index 20db2f8..77ceebb 100644
+--- a/resources/views/attendance/overview.blade.php
++++ b/resources/views/attendance/overview.blade.php
+@@ -52,7 +52,7 @@
+                 <p class="cr-note">ڪو فعال شاگرد نه مليو.</p>
+             @else
+                 <div class="ao-scroll"><table class="ao-t">
+-                    <thead><tr><th>Class</th><th>Students</th><th>Din</th><th>Present</th><th>Absent</th><th>Leave</th><th>%</th></tr></thead>
++                    <thead><tr><th>Class</th><th>Students</th><th>Days / ڏينهن</th><th>Present</th><th>Absent</th><th>Leave</th><th>%</th></tr></thead>
+                     <tbody>
+                     @foreach ($students['rows'] as $r)
+                         <tr>
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index dd33725..611b5bc 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -13,12 +13,13 @@
+     @vite(['resources/css/app.css', 'resources/js/app.js'])
+     <style>
+         @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
++        @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+         :root { --g:#0F5132; --g2:#1B7A4D; --g3:#0a3a24; --gold:#DBB43C; --gold2:#c9a22c; --bg:#F7F5EE; --ink:#2b2b2b; --muted:#6b6b6b; --red:#9b2c2c; }
+         * { box-sizing: border-box; }
+         html { -webkit-text-size-adjust: 100%; }
+-        body { margin:0; background:var(--bg); color:var(--ink); font-family: 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'CustomSindhi','Noto Naskh Arabic',sans-serif; line-height:1.55; min-height:100vh; display:flex; flex-direction:column; }
++        body { margin:0; background:var(--bg); color:var(--ink); font-family: 'SindhiAuto','Inter',system-ui,-apple-system,'Segoe UI',Roboto,'CustomSindhi','Noto Naskh Arabic',sans-serif; line-height:1.55; min-height:100vh; display:flex; flex-direction:column; }
+         a { color: var(--g2); }
+-        h1, h2, h3, .brand b { font-family: 'Noto Serif',Georgia,'CustomSindhi','Noto Naskh Arabic',serif; }
++        h1, h2, h3, .brand b { font-family: 'SindhiAuto','Noto Serif',Georgia,'CustomSindhi','Noto Naskh Arabic',serif; }
+         body.has-bg::before { content:""; position:fixed; inset:0; z-index:-1; background: linear-gradient(#F7F5EFF2,#F7F5EFF2), var(--bgimg) center/cover no-repeat; }
+         .wrap { width:100%; max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+ 
+@@ -27,7 +28,7 @@
+         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
+         .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
+         .sd, .err, .ok { unicode-bidi: plaintext; }
+-        .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif !important; font-size: 1.08em; line-height: 1.9; }
++        .sd, :lang(sd) { font-family: 'CustomSindhi','Noto Naskh Arabic', serif !important; font-size: 1.08em; line-height: 1.9; }
+         .sd-note { color: var(--muted); }
+         .highlights { display:grid; grid-template-columns:1fr; gap:10px; margin: 6px 0 18px; }
+         @media (min-width:700px){ .highlights { grid-template-columns: repeat(2,1fr); } }
+@@ -726,7 +727,7 @@
+         });
+     }
+     // Mark elements whose text is Urdu (it has letters Sindhi does not use and none of Sindhi's own) so CSS can give them the Urdu font.
+-    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06CC\u0698\u06A9]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
++    var URDU = /[\u06D2\u0679\u0688\u0691\u06BA]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
+     function markUrdu(root) {
+         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+         while ((n = w.nextNode())) {
+diff --git a/resources/views/pages/feedback.blade.php b/resources/views/pages/feedback.blade.php
+index 9fb006a..277df23 100644
+--- a/resources/views/pages/feedback.blade.php
++++ b/resources/views/pages/feedback.blade.php
+@@ -15,7 +15,7 @@
+         <div class="lk-title sd">پنهنجو فيڊبيڪ ڏيو</div>
+         <form method="POST" action="{{ route('public.feedback.store', [], false) }}">
+             @csrf
+-            <label for="name">Naam (optional) <span class="sd">/ توهان جو نالو (اختياري)</span></label>
++            <label for="name">Name (optional) <span class="sd">/ توهان جو نالو (اختياري)</span></label>
+             <input id="name" name="name" maxlength="80" value="{{ old('name') }}" placeholder="Parent / Student">
+             <label>Rating</label>
+             <div class="stars">
+diff --git a/resources/views/pages/notices.blade.php b/resources/views/pages/notices.blade.php
+index fe03934..f713802 100644
+--- a/resources/views/pages/notices.blade.php
++++ b/resources/views/pages/notices.blade.php
+@@ -42,7 +42,7 @@
+         <div class="nb-list nb-old">
+             @foreach ($archive as $n)
+                 <article class="nb-card">
+-                    <div class="nb-top"><span class="nb-date">{{ $n->date->format('d M Y') }}</span><span class="nb-exp">Khatam: {{ $n->expires_on->format('d M Y') }}</span></div>
++                    <div class="nb-top"><span class="nb-date">{{ $n->date->format('d M Y') }}</span><span class="nb-exp">Expires / ختم: {{ $n->expires_on->format('d M Y') }}</span></div>
+                     <p class="nb-text" dir="auto">{{ $n->text }}</p>
+                 </article>
+             @endforeach
+diff --git a/resources/views/pages/toppers.blade.php b/resources/views/pages/toppers.blade.php
+index c899c27..21092b8 100644
+--- a/resources/views/pages/toppers.blade.php
++++ b/resources/views/pages/toppers.blade.php
+@@ -17,7 +17,7 @@
+                 @endif
+                 <div>
+                     <b>#{{ $i + 1 }} &nbsp;{{ $t->name }}</b><br>
+-                    <small>Kul numbers: {{ $t->total }} ({{ $t->subjects }} subjects)</small>
++                    <small>Total marks / ڪل نمبر: {{ $t->total }} ({{ $t->subjects }} subjects)</small>
+                 </div>
+             </div>
+         @empty
+diff --git a/resources/views/pages/word-of-the-day.blade.php b/resources/views/pages/word-of-the-day.blade.php
+index a608a8e..8981675 100644
+--- a/resources/views/pages/word-of-the-day.blade.php
++++ b/resources/views/pages/word-of-the-day.blade.php
+@@ -62,7 +62,7 @@
+         </div>
+ 
+         <div class="wd-box">
+-            <h3>3. Same meaning wala lafz (Synonym)</h3>
++            <h3>3. Word with the same meaning (Synonym) / ساڳي معنيٰ وارو لفظ</h3>
+             <div>هن لفظ جي برابر مطلب: <b>{{ $w['word'] }}</b></div>
+             <div class="wd-opts" id="wdSynOpts"></div>
+         </div>
+@@ -88,7 +88,7 @@
+         function paintTasks() {
+             var n = 0; [].forEach.call(boxes, function (b) { b.checked = data.t.indexOf(b.dataset.t) >= 0; if (b.checked) { n++; } });
+             document.getElementById('wdBar').style.width = (n / boxes.length * 100) + '%';
+-            document.getElementById('wdProg').textContent = n + ' / ' + boxes.length + ' kaam mukammal' + (n === boxes.length ? ' - shabash!' : '');
++            document.getElementById('wdProg').textContent = n + ' / ' + boxes.length + ' tasks done / ڪم مڪمل' + (n === boxes.length ? ' - well done! / شاباس!' : '');
+         }
+         [].forEach.call(boxes, function (b) { b.onchange = function () { var i = data.t.indexOf(b.dataset.t); if (b.checked && i < 0) { data.t.push(b.dataset.t); } if (!b.checked && i >= 0) { data.t.splice(i, 1); } save(data); paintTasks(); }; });
+ 
+diff --git a/resources/views/teacher/attendance.blade.php b/resources/views/teacher/attendance.blade.php
+index 9a6f59e..9e1e64e 100644
+--- a/resources/views/teacher/attendance.blade.php
++++ b/resources/views/teacher/attendance.blade.php
+@@ -30,7 +30,7 @@
+                 </div>
+ 
+                 @if ($mode === 'done' || $mode === 'waiting_out')
+-                    <span class="hz-state {{ $late > 0 ? 'warn' : 'ok' }}">{{ $late > 0 ? 'Late '.$late.' min' : 'Waqt par' }}</span>
++                    <span class="hz-state {{ $late > 0 ? 'warn' : 'ok' }}">{{ $late > 0 ? 'Late '.$late.' min' : 'On time / وقت تي' }}</span>
+                 @elseif ($mode === 'missed')
+                     <span class="hz-state bad">Absent</span>
+                 @elseif ($mode === 'checkin' && $late > 0)
+@@ -104,7 +104,7 @@
+             <div class="hz-wk-head">
+                 <h2>{{ $weekStart->format('j M') }} &ndash; {{ $end->format('j M Y') }}</h2>
+                 <span class="hz-nav">
+-                    <a href="{{ route('teacher.attendance.index', ['week' => $prevWeek], false) }}">&larr; Pichla</a>
++                    <a href="{{ route('teacher.attendance.index', ['week' => $prevWeek], false) }}">&larr; Previous / اڳيون</a>
+                     @unless ($isCurrentWeek)<a href="{{ route('teacher.attendance.index', [], false) }}">هن هفتي</a><a href="{{ route('teacher.attendance.index', ['week' => $nextWeek], false) }}">اڳيون &rarr;</a>@endunless
+                 </span>
+             </div>
+@@ -112,7 +112,7 @@
+             <div class="hz-summary">
+                 <div class="hz-score" style="--p:{{ $score ?? 0 }}"><span><b>{{ $score === null ? '—' : $score.'%' }}</b><small>حاضري</small></span></div>
+                 <div class="hz-chips">
+-                    <div><i style="background:#16A34A"></i><span><b>{{ $sum['present'] - $sum['late'] }}</b>Waqt par</span></div>
++                    <div><i style="background:#16A34A"></i><span><b>{{ $sum['present'] - $sum['late'] }}</b>On time / وقت تي</span></div>
+                     <div><i style="background:#F59E0B"></i><span><b>{{ $sum['late'] }}</b>Late{{ $sum['late_minutes'] ? ' ('.$sum['late_minutes'].'m)' : '' }}</span></div>
+                     <div><i style="background:#6366F1"></i><span><b>{{ $sum['leave'] }}</b>Leave</span></div>
+                     <div><i style="background:#DC2626"></i><span><b>{{ $sum['absent'] }}</b>Absent</span></div>
+@@ -138,7 +138,7 @@
+                                 @if ($d['hours'])<div><small>اسڪول ۾</small><strong>{{ $d['hours'] }}</strong></div>@endif
+                             </div>
+                             <div class="dp-meta">
+-                                @if ($d['late'] > 0)<span class="lt">Late {{ $d['late'] }} min</span>@else Waqt par pohanche @endif
++                                @if ($d['late'] > 0)<span class="lt">Late {{ $d['late'] }} min</span>@else On time / وقت تي پهتو @endif
+                                 @if ($d['note']) &middot; {{ $d['note'] }}@endif
+                             </div>
+                             @if ($d['bar'])<div class="dp-bar"><i style="left:{{ $d['bar']['left'] }}%;width:{{ $d['bar']['width'] }}%"></i></div>@endif
+diff --git a/resources/views/teacher/homework.blade.php b/resources/views/teacher/homework.blade.php
+index 20d3872..e1443a5 100644
+--- a/resources/views/teacher/homework.blade.php
++++ b/resources/views/teacher/homework.blade.php
+@@ -25,7 +25,7 @@
+     </form>
+     @endif
+ 
+-    <h2>Pichla homework</h2>
++    <h2>Previous homework <span class="sd">/ اڳوڻو گهر جو ڪم</span></h2>
+     <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
+         <tr><th>Date</th><th>Class</th><th>Subject</th><th>Homework</th><th></th></tr>
+         @forelse ($items as $h)
+diff --git a/resources/views/teacher/qr-scan.blade.php b/resources/views/teacher/qr-scan.blade.php
+index 8087dd1..7ccdd9c 100644
+--- a/resources/views/teacher/qr-scan.blade.php
++++ b/resources/views/teacher/qr-scan.blade.php
+@@ -56,7 +56,7 @@
+ 
+         <details class="qr-more">
+             <summary>Camera na chale ya QR kharab ho</summary>
+-            <p>Code khud likhein:</p>
++            <p>Type the code / ڪوڊ پاڻ لکو:</p>
+             <input type="text" id="manual_code" maxlength="64" autocapitalize="characters">
+             <button type="button" id="manual_submit">Mark Present</button>
+             <p>يا گيلري/اسڪرين شاٽ مان QR تصوير چونڊيو:</p>
+@@ -91,7 +91,7 @@
+                 const pic = st.photo ? '<img src="' + esc(st.photo) + '" alt="">' : '<div class="sc-ph">&#128100;</div>';
+                 sc.className = 'sc-card on' + (data.late ? ' late' : '') + (data.status === 'already_present' ? ' already' : '');
+                 sc.innerHTML = pic + '<div><div class="n">' + esc(st.name) + '</div><div class="c">Class ' + esc(st.class) + (st.section ? ' - ' + esc(st.section) : '') + (st.gr_number ? ' | GR ' + esc(st.gr_number) : '') + '</div>'
+-                    + '<div class="c">Waqt: <b>' + esc(data.time) + '</b></div>'
++                    + '<div class="c">Time / وقت: <b>' + esc(data.time) + '</b></div>'
+                     + '<span class="sc-tag ' + tag[0] + '">' + tag[1] + '</span> ' + late + '</div>';
+             }
+             function hideCard() { sc.className = 'sc-card'; sc.innerHTML = ''; }
