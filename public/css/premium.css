@@ -154,3 +154,9 @@ body .tb:nth-child(3n+2) { border-top-color:#7A1424; } body .tb:nth-child(3n) { 
 body .tb .bd b { font-family:var(--serif); }
 body .tb .open { background:linear-gradient(135deg,#146B45,#0B3D26); border-radius:12px; }
 body .site-foot { font-family:var(--serif); letter-spacing:.02em; }
+
+/* Hero title must stay white (global h1 rule above is for inner pages) */
+body .hm-hero h1 { -webkit-text-fill-color:#fff; color:#fff; background:none; }
+/* Parent lookup: panes like the teacher/admin portal */
+body .pane-b > small { color:#6B5F52; }
+body .pane-b h3 { margin-top:0; }
