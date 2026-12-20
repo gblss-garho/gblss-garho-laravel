@@ -1,0 +1,63 @@
+/* Premium theme: Sindh Ajrak Heritage with the school green (dec21a). Delete this file and its <link> in layouts/portal.blade.php to roll back. */
+:root { --bg:#FBF6EC; --ink:#22201B; --muted:#6B5F52; --ajrak-r:#7A1424; --ajrak-b:#1D2B64; --ajrak-g:#0F5132; --cream:#FBF6EC; --line:#ECD9B0; --gold:#E0B84A; }
+body { background: var(--bg); }
+body.has-bg::before { background: linear-gradient(#FBF6ECF4,#FBF6ECF4), var(--bgimg) center/cover no-repeat; }
+
+/* Ajrak bands (header bottom + hero bottom) */
+body .ajrak, body .hm-strip { height:10px; background: repeating-linear-gradient(90deg, #7A1424 0 20px, #FBF6EC 20px 24px, #0F5132 24px 44px, #FBF6EC 44px 48px, #1D2B64 48px 68px, #FBF6EC 68px 72px); }
+
+/* Header */
+body .site-head { box-shadow: 0 10px 28px -14px rgba(11,61,38,.55); }
+body .head-btn, body .ng-btn.on { background: linear-gradient(135deg,#F0CF72,#DDB440); color:#2A1F00; }
+
+/* Home hero: ajrak pattern overlay on the school green */
+body .hm-hero { border-radius: 28px; }
+body .hm-hero:not(.photo):before { content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 10px, rgba(255,255,255,.07) 10px 12px, transparent 12px) 0 0/44px 44px,
+    linear-gradient(45deg, rgba(255,255,255,.035) 25%, transparent 25% 75%, rgba(255,255,255,.035) 75%) 0 0/44px 44px; }
+body .hm-hero .in, body .hm-hero .hm-strip { position:relative; }
+body .hm-hero h1 { font-weight:700; letter-spacing:-.01em; }
+body .hm-tag { -webkit-text-fill-color:#F0CF72; background:none; color:#F0CF72; }
+body .hm-btns a { border-radius:10px; }
+body .hm-b1 { background: linear-gradient(135deg,#F0CF72,#DDB440); color:#2A1F00; box-shadow:0 10px 26px -10px rgba(221,180,64,.8); }
+
+/* Stats card overlaps the hero */
+body .hm-stats { gap:0; background:#fff; border:1px solid var(--line); border-radius:20px; box-shadow:0 24px 44px -26px #0a3a24; margin: -64px 14px 44px; position:relative; z-index:2; overflow:hidden; }
+body .hm-stat { background:transparent; border:0; border-radius:0; box-shadow:none; border-right:1px dashed #E0C98F; padding:22px 10px; }
+body .hm-stat:last-child { border-right:0; }
+body .hm-stat:before { display:none; }
+body .hm-stat b { color:#0F5132 !important; }
+body .hm-stat span { color:#6B5F52; }
+@media (max-width:699px){ body .hm-stats { margin:-40px 6px 36px; } body .hm-stat { border-bottom:1px dashed #E0C98F; } body .hm-stat:nth-child(2n) { border-right:0; } }
+
+/* Section headings */
+body .hm-head small, body .hm-label { color:#8A6A10 !important; }
+body .hm-head h2 { color:#0F5132; }
+
+/* Cards: ajrak-coloured top rule */
+body .hm-fc, body .hm-m, body .hm-soft, body .card, body .panel, body .hm-stat { border-color: var(--line); }
+body .hm-fc, body .hm-soft { background:#fff; border-radius:16px; box-shadow:0 14px 30px -22px rgba(94,13,27,.45); }
+body .hm-fc:before { height:5px; background:#0F5132; }
+body .hm-fc:nth-child(2n):before { background:#7A1424; }
+body .hm-fc:nth-child(3n):before { background:#1D2B64; }
+body .hm-fc .ico { background: var(--t, #F4EBD3) !important; }
+body .hm-m { border-radius:14px; background:#fff; }
+body .hm-m:hover { box-shadow:0 16px 30px -18px rgba(94,13,27,.5); border-color:#7A1424; }
+body .card, body .panel { border:1px solid var(--line); border-radius:16px; box-shadow:0 10px 26px -20px rgba(94,13,27,.35); }
+body .hm-dark { background: radial-gradient(circle at 20% 15%,#1B7A4D,#0A3A24); border:1px solid rgba(240,207,114,.35); }
+body .hm-soft a.go { background:#0F5132; }
+
+/* Links and focus */
+body .page-title { color:#0F5132; }
+body .hm-hero { margin-bottom:0; }
+body .hm-hero .in { padding-bottom:96px; }
+body .hm-soft a.go { color:#fff; }
+body .hm-dark .hm-label { color:#F0CF72 !important; }
+body .hm-b3 { color:#F0CF72; border-color:rgba(240,207,114,.5); }
+
+/* Real ajrak textures (supplied by the school) as decorative bands */
+body .ajrak { height:30px; background:url('../images/ajrak-red.jpg') 0 -78px/150px auto repeat-x; border-top:2px solid #E0B84A; border-bottom:2px solid #E0B84A; box-sizing:content-box; }
+body .hm-strip { height:34px; background:url('../images/ajrak-multi.jpg') 0 -150px/180px auto repeat-x; border-top:2px solid #E0B84A; box-sizing:content-box; }
+body .site-foot { border-top:30px solid transparent; border-image:url('../images/ajrak-red.jpg') 120 0 0 0 / 30px 0 0 0 repeat; }
+body .hm-strip { display:none; }

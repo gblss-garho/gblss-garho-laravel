@@ -268,6 +268,7 @@
         }
         @media (min-width:769px) and (max-width:1023px) { body.has-sb .sb-burger { display:inline-block; } }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ @filemtime(public_path('css/premium.css')) }}">
 </head>
 @php $info = \Illuminate\Support\Facades\DB::table('school_info')->first(); @endphp
 <body class="{{ in_array(auth()->user()->role ?? null, ['admin', 'teacher'], true) ? 'has-sb ' : '' }}{{ !empty($info->school_photo_url) ? 'has-bg' : '' }}{{ (($festive ?? null) === 'sindhi') ? ' sc-theme' : '' }}"@if (!empty($info->school_photo_url)) style="--bgimg:url('{{ $info->school_photo_url }}')"@endif>
