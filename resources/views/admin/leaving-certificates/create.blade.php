@@ -1,6 +1,6 @@
 @extends('layouts.portal')
 
-@section('title', 'Leaving Certificate Banayen')
+@section('title', 'Make Leaving Certificate')
 
 @php
     $fields = [

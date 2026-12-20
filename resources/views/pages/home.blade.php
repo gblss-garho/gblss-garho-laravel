@@ -219,7 +219,7 @@
 <div class="hm-sec">
     <a class="hm-wotd" href="{{ route('public.word', [], false) }}">
         <div><small>WORD OF THE DAY</small><b>{{ $wotd['word'] }}</b><div>{{ $wotd['meaning'] }}</div></div>
-        <span>Sentence banayen &rarr;</span>
+        <span>Make a sentence &middot; جملو ٺاهيو &rarr;</span>
     </a>
 </div>
 @endif
