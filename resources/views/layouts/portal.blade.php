@@ -700,7 +700,7 @@
 <script>
 (function () {
     var sheet = document.getElementById('moreSheet'), back = document.getElementById('moreBackdrop');
-    function set(open) { sheet.classList.toggle('open', open); back.classList.toggle('open', open); }
+    function set(open) { sheet.classList.toggle('open', open); back.classList.toggle('open', open); document.body.classList.toggle('more-open', open); }
     document.getElementById('moreBtn').addEventListener('click', function () { set(!sheet.classList.contains('open')); });
     document.getElementById('moreClose').addEventListener('click', function () { set(false); });
     back.addEventListener('click', function () { set(false); });
