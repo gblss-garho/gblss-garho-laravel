@@ -47,6 +47,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'index'])->name('admin.relief');
     Route::post('/admin/relief', [\App\Http\Controllers\AdminReliefController::class, 'save'])->name('admin.relief.save');
     Route::get('/admin/relief/print', [\App\Http\Controllers\AdminReliefController::class, 'print'])->name('admin.relief.print');
+    Route::get('/admin/extractor', [\App\Http\Controllers\AdminExtractorController::class, 'index'])->name('admin.extractor');
+    Route::get('/admin/extractor/csv', [\App\Http\Controllers\AdminExtractorController::class, 'csv'])->name('admin.extractor.csv');
+    Route::get('/admin/extractor/print', [\App\Http\Controllers\AdminExtractorController::class, 'print'])->name('admin.extractor.print');
     Route::get('/admin/staff-report', [\App\Http\Controllers\AdminStaffReportController::class, 'index'])->name('admin.staff-report');
     Route::get('/admin/staff-report/print', [\App\Http\Controllers\AdminStaffReportController::class, 'print'])->name('admin.staff-report.print');
     Route::get('/admin/monthly-report', [\App\Http\Controllers\AdminMonthlyReportController::class, 'index'])->name('admin.monthly-report');

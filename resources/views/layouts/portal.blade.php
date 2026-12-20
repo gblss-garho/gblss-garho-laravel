@@ -337,6 +337,7 @@
             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*'],
             ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*'],
             ['Relief Roster', route('admin.relief', [], false), 'admin/relief*'],
+            ['Data Extractor', route('admin.extractor', [], false), 'admin/extractor*'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*'],
             ['Asset Register', route('admin.assets.index', [], false), 'admin/assets*'],
             ['Office Register', route('admin.register.index', [], false), 'admin/register*'],
@@ -440,6 +441,7 @@
             ['Monthly Report', route('admin.monthly-report', [], false), 'admin/monthly-report*', '🗓️'],
             ['Staff Report', route('admin.staff-report', [], false), 'admin/staff-report*', '🧑‍🏫'],
             ['Relief Roster', route('admin.relief', [], false), 'admin/relief*', '🔄'],
+            ['Data Extractor', route('admin.extractor', [], false), 'admin/extractor*', '📤'],
             ['Gender Check', route('admin.gender', [], false), 'admin/gender-check*', '⚥'],
             ['Asset Register', route('admin.assets.index', [], false), 'admin/assets*', '🗃️'],
             ['Office Register', route('admin.register.index', [], false), 'admin/register*', '📮'],
@@ -532,7 +534,7 @@
             $groupMaps = [
                 'admin' => [
                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
-                    'Staff' => ['Teachers', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster'],
+                    'Staff' => ['Teachers', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster', 'Data Extractor'],
                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
