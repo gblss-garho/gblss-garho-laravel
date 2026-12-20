@@ -691,6 +691,12 @@
     @endforeach
     <button type="button" id="moreBtn" class="{{ $moreActive ? 'on' : '' }}"><i>&#8943;</i>More</button>
 </nav>
+<style>
+@keyframes sheetUp { from { transform:translateY(60px); opacity:0; } to { transform:none; opacity:1; } }
+.more-sheet.open { animation:sheetUp .25s ease-out; }
+.more-sheet.open::before { content:''; position:absolute; top:6px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:4px; background:rgba(255,255,255,.45); z-index:2; }
+.more-head { touch-action:none; padding-top:18px; }
+</style>
 <script>
 (function () {
     var sheet = document.getElementById('moreSheet'), back = document.getElementById('moreBackdrop');
@@ -698,6 +704,22 @@
     document.getElementById('moreBtn').addEventListener('click', function () { set(!sheet.classList.contains('open')); });
     document.getElementById('moreClose').addEventListener('click', function () { set(false); });
     back.addEventListener('click', function () { set(false); });
+    (function () {
+        var hd = sheet.querySelector('.more-head'), y0 = null, dy = 0;
+        hd.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; dy = 0; sheet.style.transition = 'none'; }, { passive: true });
+        hd.addEventListener('touchmove', function (e) { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+        hd.addEventListener('touchend', function () {
+            if (y0 === null) return;
+            y0 = null; sheet.style.transition = 'transform .2s ease';
+            if (dy > 70) {
+                sheet.style.transform = 'translateY(120%)';
+                setTimeout(function () { set(false); sheet.style.transform = ''; sheet.style.transition = ''; }, 200);
+            } else {
+                sheet.style.transform = '';
+                setTimeout(function () { sheet.style.transition = ''; }, 200);
+            }
+        });
+    })();
 })();
 </script>
 
