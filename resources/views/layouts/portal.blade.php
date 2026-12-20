@@ -260,6 +260,7 @@
         .sb .sub a.sb-i { font-size:13.5px; font-weight:500; padding:7px 10px; }
         .sb a.sb-i.on { background:#DBB43C; color:#0a3a24; font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,.3); }
         body.sb-open #pwa-install, body.sb-open #pwa-help, body.sb-open #pwa-ios { display:none !important; }
+        body.more-open #pwa-install, body.more-open #pwa-help, body.more-open #pwa-ios { display:none !important; }
         .sb-burger { width:38px; height:38px; border-radius:10px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.12); color:#fff; font-size:20px; line-height:1; cursor:pointer; padding:0; margin:0 8px 0 0; }
         @media (min-width:1024px) {
             body.has-sb { padding-left:250px; }
