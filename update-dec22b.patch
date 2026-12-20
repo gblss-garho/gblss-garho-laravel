@@ -1,0 +1,134 @@
+diff --git a/public/css/premium.css b/public/css/premium.css
+index 930a30a..0102d45 100644
+--- a/public/css/premium.css
++++ b/public/css/premium.css
+@@ -154,3 +154,9 @@ body .tb:nth-child(3n+2) { border-top-color:#7A1424; } body .tb:nth-child(3n) {
+ body .tb .bd b { font-family:var(--serif); }
+ body .tb .open { background:linear-gradient(135deg,#146B45,#0B3D26); border-radius:12px; }
+ body .site-foot { font-family:var(--serif); letter-spacing:.02em; }
++
++/* Hero title must stay white (global h1 rule above is for inner pages) */
++body .hm-hero h1 { -webkit-text-fill-color:#fff; color:#fff; background:none; }
++/* Parent lookup: panes like the teacher/admin portal */
++body .pane-b > small { color:#6B5F52; }
++body .pane-b h3 { margin-top:0; }
+diff --git a/resources/views/pages/lookup.blade.php b/resources/views/pages/lookup.blade.php
+index 2cc8597..4e6184d 100644
+--- a/resources/views/pages/lookup.blade.php
++++ b/resources/views/pages/lookup.blade.php
+@@ -51,8 +51,9 @@
+         @include('pages._ai-tutor')
+ 
+         @forelse ($exams as $exam => $rows)
+-            <div class="lk-card">
+-                <h3 style="margin-top:0">{{ ucfirst($exam) }}</h3>
++            <div class="pane">
++                <div class="pane-h"><span class="ico">🏆</span><div><b>{{ ucfirst($exam) }}</b><small>نتيجو</small></div></div>
++                <div class="pane-b">
+                 <div class="scroll">
+                     <table>
+                         <tr><th>Subject</th><th>Marks</th></tr>
+@@ -62,6 +63,7 @@
+                         <tr><td><b>Total</b></td><td><b>{{ $rows->sum('score') }}</b></td></tr>
+                     </table>
+                 </div>
++                </div>
+             </div>
+         @empty
+             <div class="card"><p class="sd">نتيجو اڃا شايع نه ٿيو آهي</p></div>
+@@ -71,8 +73,9 @@
+             $todayHw = $homework->filter(fn ($h) => $h->date->isToday());
+             $subjects = $homework->pluck('subject')->filter()->map(fn ($x) => ucfirst($x))->unique()->sort()->values();
+         @endphp
+-        <div class="lk-card">
+-            <h3 style="margin-top:0">&#128218; Today's Homework <span class="sd">&mdash; اڄ جو هوم ورڪ</span></h3>
++        <div class="pane">
++            <div class="pane-h"><span class="ico">📚</span><div><b>Homework</b><small>اڄ جو هوم ورڪ</small></div></div>
++            <div class="pane-b">
+             <small>Class {{ $student->class }}</small>
+             @forelse ($todayHw as $h)
+                 <div class="pp-hw"><span class="tag">{{ ucfirst($h->subject) }}</span><p>{!! nl2br(e($h->text)) !!}</p>
+@@ -97,6 +100,7 @@
+                 @endforeach
+                 <div class="pp-empty" id="hwNone" hidden>هن فلٽر مطابق ڪو هوم ورڪ ناهي.</div>
+             </div>
++            </div>
+         </div>
+         <script>
+             (function () {
+@@ -113,8 +117,9 @@
+             })();
+         </script>
+ 
+-        <div class="lk-card">
+-            <h3 style="margin-top:0">Leave / Absence Application <span class="sd">&mdash; موڪل جي درخواست</span></h3>
++        <div class="pane">
++            <div class="pane-h"><span class="ico">✉️</span><div><b>Leave Application</b><small>موڪل جي درخواست</small></div></div>
++            <div class="pane-b">
+             @if ($leaveError)<div class="err"><p>{{ $leaveError }}</p></div>@endif
+             <form method="POST" action="{{ route('public.lookup.leave', [], false) }}" enctype="multipart/form-data">
+                 @csrf
+@@ -133,46 +138,55 @@
+                     <div class="pp-lv"><b>{{ substr($lv->leave_date, 0, 10) }}</b> &middot; {{ $lv->purpose }} <span class="st {{ $lv->status }}">{{ ucfirst($lv->status) }}</span></div>
+                 @endforeach
+             @endif
++            </div>
+         </div>
+ 
+         @php
+             $p = (int) ($attMonth['P'] ?? 0); $a = (int) ($attMonth['A'] ?? 0); $l = (int) ($attMonth['L'] ?? 0);
+             $tot = $p + $a + $l;
+         @endphp
+-        <div class="card">
+-            <h3>هن مهيني جي حاضري ({{ now()->format('F Y') }})</h3>
++        <div class="pane">
++            <div class="pane-h"><span class="ico">🗓️</span><div><b>Monthly Attendance</b><small>هن مهيني جي حاضري ({{ now()->format('F Y') }})</small></div></div>
++            <div class="pane-b">
+             @if ($tot > 0)
+                 <p>Present: {{ $p }} | Absent: {{ $a }} | Leave: {{ $l }} | Fi sad: {{ round((($p + $l) / $tot) * 100) }}%</p>
+             @else
+                 <p class="sd">هن دوري لاءِ ڪو رڪارڊ نه مليو.</p>
+             @endif
++            </div>
+         </div>
+ 
+-        <div class="card">
+-            <h3>&#128221; ايندڙ پيپر &mdash; ڪلاس {{ $student->class }}</h3>
++        <div class="pane">
++            <div class="pane-h"><span class="ico">📝</span><div><b>Upcoming Papers</b><small>ڪلاس {{ $student->class }}</small></div></div>
++            <div class="pane-b">
+             @if (($papers ?? collect())->isNotEmpty())
+                 @include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => false])
+             @else
+                 <p>اڃا هن ڪلاس جو ڪو پيپر جاري نه ٿيو آهي. <a href="{{ route('public.datesheet', [], false) }}">ڊيٽ شيٽ ڏسو</a></p>
+             @endif
++            </div>
+         </div>
+ 
+-        <div class="card">
+-            <h3>Taaza notices</h3>
++        <div class="pane">
++            <div class="pane-h"><span class="ico">📢</span><div><b>Latest Notices</b><small>تازا نوٽيس</small></div></div>
++            <div class="pane-b">
+             @forelse ($notices as $n)
+                 <p><b>{{ substr($n->date, 0, 10) }}</b> &mdash; {{ $n->text }}</p>
+             @empty
+                 <p>ڪو نوٽيس ناهي.</p>
+             @endforelse
++            </div>
+         </div>
+ 
+-        <div class="card">
+-            <h3>ايندڙ ايونٽس</h3>
++        <div class="pane">
++            <div class="pane-h"><span class="ico">🎉</span><div><b>Upcoming Events</b><small>ايندڙ ايونٽس</small></div></div>
++            <div class="pane-b">
+             @forelse ($events as $e)
+                 <p><b>{{ substr($e->date, 0, 10) }}</b> &mdash; {{ $e->title }}</p>
+             @empty
+                 <p>ڪو ايونٽ ناهي.</p>
+             @endforelse
++            </div>
+         </div>
+     @endif
+ @endsection
