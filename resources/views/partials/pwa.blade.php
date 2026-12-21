@@ -33,3 +33,4 @@
     if (ios && !hide) document.getElementById('pwa-ios').hidden = false;
 })();
 </script>
+<style>#pwa-install, #pwa-help, #pwa-ios { display:none !important; }</style>
