@@ -615,7 +615,7 @@
 <aside class="sb" id="sb" aria-label="Menu">
     <div class="sb-head">
         <img src="{{ $logo }}" alt="">
-        <div><b>{{ \Illuminate\Support\Str::limit($u->name ?? 'GBLSS Garho', 22) }}</b><small>{{ $role === 'admin' ? 'Admin' : ($role === 'teacher' ? 'Teacher' : 'Parents &amp; Visitors') }}</small></div>
+        <div><b>{{ \Illuminate\Support\Str::limit($u->name ?? 'GBLSS Garho', 22) }}</b><small>{{ $role === 'admin' ? 'Admin' : ($role === 'teacher' ? 'Teacher' : 'Parents & Visitors') }}</small></div>
         <button type="button" class="sb-x" id="sbClose" aria-label="Close">&#10005;</button>
     </div>
     <div class="sb-list">
