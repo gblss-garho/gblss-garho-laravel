@@ -280,7 +280,7 @@ body.pub-sb .sb-burger { display:inline-block; }
   .site-head .brand { flex:1 1 100% !important; min-width:0; }
   .site-head .brand span { flex:1; min-width:0; }
   .site-head .brand b { font-size:22px !important; line-height:1.25 !important; }
-  .site-head .head-right { flex:1 1 100% !important; justify-content:center !important; gap:10px !important; }
+  .site-head .head-right { flex:1 1 100% !important; justify-content:flex-start !important; gap:10px !important; }
 }
 </style>
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ @filemtime(public_path('css/premium.css')) }}">
