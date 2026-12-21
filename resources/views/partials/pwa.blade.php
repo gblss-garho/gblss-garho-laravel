@@ -20,11 +20,7 @@
         if (!h) { btn.style.display = 'none'; return; }
         btn.style.cssText = 'position:static;background:#0F5132;color:#fff;border:1.5px solid #DBB43C;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap';
         btn.textContent = '\uD83D\uDCF2 Install';
-        var top = document.querySelector('.site-head .top');
-        if (top && window.matchMedia('(max-width:768px)').matches) {
-            var w = document.createElement('div'); w.style.cssText = 'text-align:center';
-            btn.style.margin = '0 0 8px'; w.appendChild(btn); top.parentNode.insertBefore(w, top.nextSibling);
-        } else { h.insertBefore(btn, h.firstChild); }
+        h.insertBefore(btn, h.firstChild);
     }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', place); } else { place(); }
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; btn.hidden = false; });

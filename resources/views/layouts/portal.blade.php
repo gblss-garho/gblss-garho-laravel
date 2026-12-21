@@ -274,6 +274,15 @@ body.pub-sb .nav, body.pub-sb .nav-sub { display:none !important; }
 body.pub-sb .sb-burger { display:inline-block; }
 @media (max-width:768px) { body.pub-sb .sb-burger { display:none; } }
 </style>
+<style>
+@media (max-width:768px) {
+  .site-head .top { flex-wrap:wrap !important; justify-content:center !important; gap:10px !important; padding:10px 0 12px !important; }
+  .site-head .brand { flex:1 1 100% !important; min-width:0; }
+  .site-head .brand span { flex:1; min-width:0; }
+  .site-head .brand b { font-size:22px !important; line-height:1.25 !important; }
+  .site-head .head-right { flex:1 1 100% !important; justify-content:center !important; gap:10px !important; }
+}
+</style>
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ @filemtime(public_path('css/premium.css')) }}">
 </head>
 @php $info = \Illuminate\Support\Facades\DB::table('school_info')->first(); @endphp
