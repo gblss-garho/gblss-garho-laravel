@@ -15,6 +15,14 @@
     var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (standalone) return;
     var btn = document.getElementById('pwa-install'), ev = null;
+    function place() {
+        var h = document.querySelector('.head-right');
+        if (!h) { btn.style.display = 'none'; return; }
+        btn.style.cssText = 'position:static;background:#0F5132;color:#fff;border:1.5px solid #DBB43C;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap';
+        btn.textContent = '\uD83D\uDCF2 Install';
+        h.insertBefore(btn, h.firstChild);
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', place); } else { place(); }
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; btn.hidden = false; });
     var help = document.getElementById('pwa-help');
     function showHelp() { help.hidden = false; setTimeout(function () { help.hidden = true; }, 12000); }
@@ -33,4 +41,4 @@
     if (ios && !hide) document.getElementById('pwa-ios').hidden = false;
 })();
 </script>
-<style>#pwa-install, #pwa-help, #pwa-ios { display:none !important; }</style>
+<style>@media print { #pwa-install { display:none !important; } }</style>
