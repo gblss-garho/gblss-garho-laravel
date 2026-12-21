@@ -280,7 +280,8 @@ body.pub-sb .sb-burger { display:inline-block; }
   .site-head .brand { flex:1 1 100% !important; min-width:0; }
   .site-head .brand span { flex:1; min-width:0; }
   .site-head .brand b { font-size:22px !important; line-height:1.25 !important; }
-  .site-head .head-right { flex:1 1 100% !important; justify-content:flex-start !important; gap:10px !important; }
+  .site-head .head-right { flex:1 1 100% !important; justify-content:flex-end !important; gap:8px !important; }
+  .site-head .head-right #pwa-install, .site-head .head-right .head-btn { min-height:0 !important; height:auto !important; font-size:12px !important; line-height:1.2 !important; padding:6px 12px !important; border-radius:999px !important; }
 }
 </style>
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ @filemtime(public_path('css/premium.css')) }}">
