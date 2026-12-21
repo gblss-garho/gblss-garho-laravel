@@ -269,10 +269,15 @@
         }
         @media (min-width:769px) and (max-width:1023px) { body.has-sb .sb-burger { display:inline-block; } }
     </style>
+<style>
+body.pub-sb .nav, body.pub-sb .nav-sub { display:none !important; }
+body.pub-sb .sb-burger { display:inline-block; }
+@media (max-width:768px) { body.pub-sb .sb-burger { display:none; } }
+</style>
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ @filemtime(public_path('css/premium.css')) }}">
 </head>
 @php $info = \Illuminate\Support\Facades\DB::table('school_info')->first(); @endphp
-<body class="{{ in_array(auth()->user()->role ?? null, ['admin', 'teacher'], true) ? 'has-sb ' : '' }}{{ !empty($info->school_photo_url) ? 'has-bg' : '' }}{{ (($festive ?? null) === 'sindhi') ? ' sc-theme' : '' }}"@if (!empty($info->school_photo_url)) style="--bgimg:url('{{ $info->school_photo_url }}')"@endif>
+<body class="{{ in_array(auth()->user()->role ?? null, ['admin', 'teacher'], true) ? 'has-sb ' : 'pub-sb ' }}{{ !empty($info->school_photo_url) ? 'has-bg' : '' }}{{ (($festive ?? null) === 'sindhi') ? ' sc-theme' : '' }}"@if (!empty($info->school_photo_url)) style="--bgimg:url('{{ $info->school_photo_url }}')"@endif>
 @php
     $u = auth()->user();
     $role = $u->role ?? null;
@@ -520,7 +525,7 @@
                 </span>
             </a>
             <div class="head-right">
-                @if (in_array($role, ['admin', 'teacher'], true))<button type="button" class="sb-burger" id="sbBurger" aria-label="Menu">&#9776;</button>@endif
+                <button type="button" class="sb-burger" id="sbBurger" aria-label="Menu">&#9776;</button>
                 <span class="flag" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M15.5 4.2a8 8 0 1 0 0 15.6A9.2 9.2 0 0 1 15.5 4.2z" fill="#F7F5EE"/><path d="M18.2 8.6l.7 1.6 1.7.2-1.3 1.2.4 1.7-1.5-.9-1.5.9.4-1.7-1.3-1.2 1.7-.2z" fill="#F7F5EE"/></svg></span>
                 @auth
                     <form class="head-form" method="POST" action="{{ route('logout', [], false) }}">
