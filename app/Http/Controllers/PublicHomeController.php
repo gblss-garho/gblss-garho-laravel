@@ -31,6 +31,7 @@ class PublicHomeController extends Controller
             'events' => DB::table('calendar_events')->whereDate('date', '>=', now()->toDateString())->orderBy('date')->limit(4)->get(),
             'nextHoliday' => DB::table('calendar_events')->where('type', 'holiday')->whereDate('date', '>=', now()->toDateString())->orderBy('date')->first(),
             'attToday' => $this->attendanceToday(),
+            'weather' => $this->weather(),
             'papers' => \App\Models\DateSheet::upcoming(null, 6),
             'awards' => app(\App\Services\MonthlyAwards::class)->forHome(),
             'wotd' => \App\Support\WordOfTheDay::today(),
@@ -61,6 +62,65 @@ class PublicHomeController extends Controller
             'absent' => $absent,
             'percent' => (int) round($present / $total * 100),
             'classes' => (int) DB::table('attendance_records')->where('date', 'like', $today.'%')->distinct()->count('class_name'),
+        ];
+    }
+
+    /**
+     * Current weather of the school's town from Open-Meteo (free, no key), fetched by the server and cached for 30 minutes
+     * so visitors never talk to the weather service. Null (card hidden) if the service cannot be reached.
+     */
+    private function weather(): ?array
+    {
+        $key = 'home:weather';
+        $hit = \Illuminate\Support\Facades\Cache::get($key);
+        if ($hit !== null) {
+            return ($hit['ok'] ?? false) ? $hit : null;
+        }
+
+        try {
+            $r = \Illuminate\Support\Facades\Http::connectTimeout(2)->timeout(3)->get('https://api.open-meteo.com/v1/forecast', [
+                'latitude' => (float) env('WEATHER_LAT', 24.7414),
+                'longitude' => (float) env('WEATHER_LON', 67.5858),
+                'current' => 'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code',
+                'timezone' => 'Asia/Karachi',
+            ]);
+            $out = $r->ok() ? self::parseWeather((array) $r->json()) : null;
+        } catch (\Throwable $e) {
+            $out = null;
+        }
+
+        // remember a failure for 10 minutes so a blocked/slow service is not asked on every page view
+        \Illuminate\Support\Facades\Cache::put($key, $out ?? ['ok' => false], $out ? 1800 : 600);
+
+        return $out;
+    }
+
+    /** @return array{ok:bool,temp:int,humidity:int,wind:int,label:string,emoji:string}|null */
+    public static function parseWeather(array $json): ?array
+    {
+        $c = $json['current'] ?? null;
+        if (! is_array($c) || ! isset($c['temperature_2m'])) {
+            return null;
+        }
+        $code = (int) ($c['weather_code'] ?? 0);
+        [$label, $emoji] = match (true) {
+            $code === 0 => ['صاف آسمان', '☀️'],
+            $code === 1 || $code === 2 => ['گهڻو ڪري صاف', '🌤️'],
+            $code === 3 => ['ڪڪرن وارو', '☁️'],
+            $code === 45 || $code === 48 => ['ڌنڌ', '🌫️'],
+            $code >= 51 && $code <= 57 => ['هلڪي برسات', '🌦️'],
+            ($code >= 61 && $code <= 67) || ($code >= 80 && $code <= 82) => ['برسات', '🌧️'],
+            $code >= 95 => ['گجگوڙ سان برسات', '⛈️'],
+            default => ['موسم', '🌡️'],
+        };
+
+        return [
+            'ok' => true,
+            'temp' => (int) round((float) $c['temperature_2m']),
+            'humidity' => (int) round((float) ($c['relative_humidity_2m'] ?? 0)),
+            'wind' => (int) round((float) ($c['wind_speed_10m'] ?? 0)),
+            'label' => $label,
+            'emoji' => $emoji,
         ];
     }
 

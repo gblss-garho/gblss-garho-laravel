@@ -89,7 +89,7 @@
     .hm-lp q { display:block; font-family:'Noto Serif','CustomSindhi','Noto Naskh Arabic',serif; font-style:italic; font-size:16px; line-height:1.7; color:#17231F; quotes:"\201C" "\201D"; }
     .hm-lp .who { color:#075C42; font-weight:700; margin-top:10px; font-size:15px; }
     .hm-lp details summary { cursor:pointer; color:#0B7A5B; font-weight:700; font-size:13px; margin-top:6px; }
-    .hm-live { display:grid; grid-template-columns:1fr; gap:16px; margin:-14px 0 40px; } @media (min-width:800px){ .hm-live.two { grid-template-columns:1.5fr 1fr; } }
+    .hm-live { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin:-14px 0 40px; }
     .hm-lc { background:#fff; border:1px solid #E4EBE7; border-radius:18px; padding:18px; box-shadow:0 6px 18px rgba(11,79,74,.07); }
     .hm-lc h3 { margin:0 0 12px; font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif; font-size:16px; color:#075C42; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .hm-lc h3 small { font-size:12px; color:#66736D; font-weight:500; }
@@ -103,6 +103,12 @@
     .hm-hol { display:flex; flex-direction:column; justify-content:center; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
     .hm-hol .big { font-size:30px; font-weight:800; color:#6b4e00; line-height:1.2; margin:4px 0; }
     .hm-hol .nm { font-size:16px; font-weight:700; color:#3b2a00; } .hm-hol .dt { font-size:12px; color:#6b4e00; opacity:.85; }
+    .hm-time { font-family:'JetBrains Mono',ui-monospace,monospace; font-size:34px; font-weight:800; color:#075C42; line-height:1.1; font-variant-numeric:tabular-nums; }
+    .hm-time small { font-size:18px; opacity:.7; } .hm-time em { font-style:normal; font-size:14px; color:#B98D08; margin-left:4px; }
+    .hm-date { font-size:13px; color:#66736D; margin-top:4px; }
+    .hm-wx { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px dashed #cbd5d1; }
+    .hm-wx .e { font-size:30px; line-height:1; } .hm-wx b { font-size:26px; color:#075C42; } .hm-wx small { flex-basis:100%; color:#66736D; font-size:12px; }
+    .hm-cr { font-size:10.5px; color:#8a948f; margin-top:6px; } .hm-cr a { color:inherit; }
     .hm-faqbox { max-width:820px; margin:0 auto; }
     .hm-faqbox details { background:#fff; border:1px solid #E4EBE7; border-radius:14px; margin-bottom:10px; box-shadow:0 4px 12px rgba(11,79,74,.05); }
     .hm-faqbox summary { cursor:pointer; padding:14px 16px; font-weight:700; color:#075C42; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:10px; }
@@ -153,8 +159,19 @@
         $holN = max(0, abs((int) \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse(substr((string) $nextHoliday->date, 0, 10)), false)));
     }
 @endphp
-@if (! empty($attT) || $holN !== null)
-<div class="hm-live{{ (! empty($attT) && $holN !== null) ? ' two' : '' }}">
+<div class="hm-live">
+    <div class="hm-lc">
+        <h3 class="sd"><span class="hm-dot"></span>هاڻوڪو وقت</h3>
+        <div class="hm-time" dir="ltr"><span id="hmHM">{{ now()->format('h:i') }}</span><small id="hmS">:{{ now()->format('s') }}</small> <em id="hmAP">{{ now()->format('A') }}</em></div>
+        <div class="hm-date" id="hmDate" dir="ltr">{{ now()->format('l, d F Y') }}</div>
+        @if (! empty($weather ?? null))
+            <div class="hm-wx">
+                <span class="e">{{ $weather['emoji'] }}</span><b dir="ltr">{{ $weather['temp'] }}°C</b><span class="sd">{{ $weather['label'] }}</span>
+                <small dir="ltr">📍 Garho &middot; 💧 {{ $weather['humidity'] }}% &middot; 💨 {{ $weather['wind'] }} km/h</small>
+            </div>
+            <div class="hm-cr" dir="ltr">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></div>
+        @endif
+    </div>
     @if (! empty($attT))
         <div class="hm-lc">
             <h3 class="sd"><span class="hm-dot"></span>اڄ جي حاضري <small>({{ $attT['classes'] }} ڪلاس)</small></h3>
@@ -174,7 +191,22 @@
         </div>
     @endif
 </div>
-@endif
+<script>
+(function () {
+    var hm = document.getElementById('hmHM'), sc = document.getElementById('hmS'), ap = document.getElementById('hmAP'), dt = document.getElementById('hmDate');
+    if (!hm || !window.Intl) { return; }
+    try {
+        var tf = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        var df = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+        function tick() {
+            var p = {}; tf.formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+            hm.textContent = p.hour + ':' + p.minute; sc.textContent = ':' + p.second; ap.textContent = (p.dayPeriod || '').toUpperCase();
+            dt.textContent = df.format(new Date());
+        }
+        tick(); setInterval(tick, 1000);
+    } catch (e) {}
+})();
+</script>
 
 @if (($papers ?? collect())->isNotEmpty())
 <div class="hm-sec">
