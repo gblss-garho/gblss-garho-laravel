@@ -1,0 +1,148 @@
+--- a/resources/views/pages/lookup.blade.php
++++ b/resources/views/pages/lookup.blade.php
+@@ -51,6 +51,28 @@
+         @include('pages._ai-tutor')
+ 
+         @forelse ($exams as $exam => $rows)
++            @php
++                $rsMod = \App\Support\ResultSheet::class;
++                $sc = $rows->filter(fn ($r) => $rsMod::isReal($r->subject) && $r->score !== null)->values();
++                $got = (float) $sc->sum('score');
++                $of = $sc->count() * 100;
++                $pc = $of > 0 ? $got / $of * 100 : null;
++                $best = $sc->count() > 1 ? $sc->sortByDesc('score')->first() : null;
++                $weak = $sc->count() > 1 ? $sc->sortBy('score')->first() : null;
++                $weakN = $sc->filter(fn ($r) => (float) $r->score < $rsMod::SUBJECT_PASS_PERCENT)->count();
++                $passed = $pc !== null && $pc >= $rsMod::PASS_PERCENT;
++                $remark = $pc === null ? null : ($pc >= 80 ? 'شاباش! تمام سٺي ڪارڪردگي آهي. ساڳي محنت جاري رکو.'
++                    : ($pc >= 60 ? 'سٺي ڪارڪردگي آهي. ٿوري وڌيڪ محنت سان اڃا بهتر ٿي سگهي ٿي.'
++                    : ($pc >= $rsMod::PASS_PERCENT ? 'ٻار پاس آهي، پر وڌيڪ محنت جي ضرورت آهي. روزانو پڙهائيءَ لاءِ وقت مقرر ڪريو.'
++                    : 'نتيجو ڪمزور آهي. ڪلاس ٽيچر سان ملي ڪمزور مضمونن تي خاص ڌيان ڏيو.')));
++                $shareText = ($schoolName ?? 'Government Boys Lower Secondary School Garho')."\n"
++                    .'نالو: '.$student->name."\n"
++                    .'ڪلاس: '.$student->class.($student->section ? '-'.$student->section : '')."\n"
++                    .'امتحان: '.ucfirst($exam)."\n\n"
++                    .$sc->map(fn ($r) => '• '.ucfirst($r->subject).': '.rtrim(rtrim(number_format((float) $r->score, 1, '.', ''), '0'), '.').' / 100')->implode("\n")
++                    .($pc !== null ? "\n\n".'ڪل: '.rtrim(rtrim(number_format($got, 1, '.', ''), '0'), '.').' / '.$of.' ('.number_format($pc, 1).'%)'."\n".'نتيجو: '.($passed ? 'پاس' : 'فيل') : '')
++                    ."\n\n".url('/');
++            @endphp
+             <div class="pane">
+                 <div class="pane-h"><span class="ico">🏆</span><div><b>{{ ucfirst($exam) }}</b><small>نتيجو</small></div></div>
+                 <div class="pane-b">
+@@ -63,12 +85,98 @@
+                         <tr><td><b>Total</b></td><td><b>{{ $rows->sum('score') }}</b></td></tr>
+                     </table>
+                 </div>
++
++                @if ($pc !== null)
++                    <style>
++                        .rs-box{margin-top:14px;border-top:1px dashed #cbd5d1;padding-top:12px}
++                        .rs-box h4{margin:0 0 8px;font-size:14px}
++                        .rs-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}
++                        .rs-row .n{flex:0 0 38%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++                        .rs-row .t{flex:1;height:10px;border-radius:6px;background:#e5e7eb;overflow:hidden}
++                        .rs-row .t i{display:block;height:100%;border-radius:6px}
++                        .rs-row .v{flex:0 0 34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
++                        .rs-r{background:#b42318}.rs-y{background:#d99a00}.rs-g{background:#0a7a3d}
++                        .rs-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
++                        .rs-chip{font-size:12px;padding:3px 9px;border-radius:12px;background:#eef3f0;color:#064e3b}
++                        .rs-chip.w{background:#fdecea;color:#8a1c12}
++                        .rs-sum{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
++                        .rs-sum b.p{color:#0a7a3d}.rs-sum b.f{color:#b42318}
++                        .rs-rem{background:#fff8e1;border-right:4px solid #d99a00;border-left:4px solid #d99a00;border-radius:6px;padding:8px 10px;font-size:13px;margin:8px 0}
++                        .rs-note{font-size:11.5px;opacity:.75;margin:6px 0}
++                        .rs-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
++                        .rs-btns button{padding:9px 14px;border:0;border-radius:8px;font-weight:600;cursor:pointer;color:#fff;background:#064e3b}
++                        .rs-btns button.wa{background:#1fa855}
++                    </style>
++                    <div class="rs-box">
++                        <h4 class="sd">مضمون وار ڪارڪردگي</h4>
++                        @foreach ($sc as $r)
++                            @php $sv = max(0, min(100, (float) $r->score)); @endphp
++                            <div class="rs-row">
++                                <span class="n">{{ ucfirst($r->subject) }}</span>
++                                <span class="t"><i class="{{ $sv < $rsMod::SUBJECT_PASS_PERCENT ? 'rs-r' : ($sv < 60 ? 'rs-y' : 'rs-g') }}" style="width:{{ $sv }}%"></i></span>
++                                <span class="v">{{ rtrim(rtrim(number_format($sv, 1, '.', ''), '0'), '.') }}</span>
++                            </div>
++                        @endforeach
++
++                        @if ($best && $weak)
++                            <div class="rs-chips">
++                                <span class="rs-chip sd">⭐ بهترين: {{ ucfirst($best->subject) }} ({{ rtrim(rtrim(number_format((float) $best->score, 1, '.', ''), '0'), '.') }})</span>
++                                <span class="rs-chip w sd">🎯 ڌيان: {{ ucfirst($weak->subject) }} ({{ rtrim(rtrim(number_format((float) $weak->score, 1, '.', ''), '0'), '.') }})</span>
++                            </div>
++                        @endif
++
++                        <div class="rs-sum">
++                            <span>{{ rtrim(rtrim(number_format($got, 1, '.', ''), '0'), '.') }} / {{ $of }}</span>
++                            <span><b>{{ number_format($pc, 1) }}%</b></span>
++                            <span class="sd"><b class="{{ $passed ? 'p' : 'f' }}">{{ $passed ? 'پاس' : 'فيل' }}</b></span>
++                        </div>
++
++                        <div class="rs-rem sd">{{ $remark }}@if ($weakN > 0) <br>ڪمزور مضمون (25٪ کان گهٽ): {{ $weakN }}@endif</div>
++                        <p class="rs-note sd">پاس جو اصول: هر مضمون ۾ گهٽ ۾ گهٽ 25٪، ۽ ڪل 33٪.</p>
++
++                        <div class="rs-btns">
++                            <button type="button" class="rs-copy sd" data-text="{{ $shareText }}">📋 نتيجو ڪاپي ڪريو</button>
++                            <button type="button" class="rs-wa wa sd" data-text="{{ $shareText }}">📲 WhatsApp تي موڪليو</button>
++                        </div>
++                    </div>
++                @endif
+                 </div>
+             </div>
+         @empty
+             <div class="card"><p class="sd">نتيجو اڃا شايع نه ٿيو آهي</p></div>
+         @endforelse
+ 
++        <script>
++            (function () {
++                function copy(t, done) {
++                    function fallback() {
++                        var a = document.createElement('textarea');
++                        a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
++                        document.body.appendChild(a); a.select();
++                        try { document.execCommand('copy'); done(); } catch (e) {}
++                        document.body.removeChild(a);
++                    }
++                    if (navigator.clipboard && window.isSecureContext) {
++                        navigator.clipboard.writeText(t).then(done, fallback);
++                    } else { fallback(); }
++                }
++                [].forEach.call(document.querySelectorAll('.rs-copy'), function (b) {
++                    b.addEventListener('click', function () {
++                        var old = b.textContent;
++                        copy(b.getAttribute('data-text'), function () {
++                            b.textContent = '✓ ڪاپي ٿي ويو';
++                            setTimeout(function () { b.textContent = old; }, 1800);
++                        });
++                    });
++                });
++                [].forEach.call(document.querySelectorAll('.rs-wa'), function (b) {
++                    b.addEventListener('click', function () {
++                        window.open('https://wa.me/?text=' + encodeURIComponent(b.getAttribute('data-text')), '_blank', 'noopener');
++                    });
++                });
++            })();
++        </script>
++
+         @php
+             $todayHw = $homework->filter(fn ($h) => $h->date->isToday());
+             $subjects = $homework->pluck('subject')->filter()->map(fn ($x) => ucfirst($x))->unique()->sort()->values();
+@@ -133,7 +241,7 @@
+                 <div class="btn-row"><button type="submit">Submit Application</button></div>
+             </form>
+             @if ($leaves->isNotEmpty())
+-                <h4 style="margin:18px 0 6px">Pichli arziyan</h4>
++                <h4 style="margin:18px 0 6px">پويون درخواستون</h4>
+                 @foreach ($leaves as $lv)
+                     <div class="pp-lv"><b>{{ substr($lv->leave_date, 0, 10) }}</b> &middot; {{ $lv->purpose }} <span class="st {{ $lv->status }}">{{ ucfirst($lv->status) }}</span></div>
+                 @endforeach
+@@ -149,7 +257,7 @@
+             <div class="pane-h"><span class="ico">🗓️</span><div><b>Monthly Attendance</b><small>هن مهيني جي حاضري ({{ now()->format('F Y') }})</small></div></div>
+             <div class="pane-b">
+             @if ($tot > 0)
+-                <p>Present: {{ $p }} | Absent: {{ $a }} | Leave: {{ $l }} | Fi sad: {{ round((($p + $l) / $tot) * 100) }}%</p>
++                <p>Present: {{ $p }} | Absent: {{ $a }} | Leave: {{ $l }} | سيڪڙو: {{ round((($p + $l) / $tot) * 100) }}%</p>
+             @else
+                 <p class="sd">هن دوري لاءِ ڪو رڪارڊ نه مليو.</p>
+             @endif
