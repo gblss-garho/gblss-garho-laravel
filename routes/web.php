@@ -375,3 +375,19 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
     Route::get('/marks-entry/my-results', [$rc, 'myResults'])->name('results.mine');
     Route::get('/marks-entry/subject-sheet', [$rc, 'printSubject'])->name('results.subject');
 });
+
+// Daily lesson plans: teachers write/print their own; admin can view and print all.
+Route::middleware(['auth', 'role:teacher'])->prefix('teacher/lesson-plans')->name('teacher.lessonplans.')->group(function () {
+    $c = \App\Http\Controllers\LessonPlanController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::post('/', [$c, 'store'])->name('store');
+    Route::get('/{id}/edit', [$c, 'edit'])->whereNumber('id')->name('edit');
+    Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
+    Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
+    Route::get('/{id}/print', [$c, 'printPlan'])->whereNumber('id')->name('print');
+});
+Route::middleware(['auth', 'role:admin'])->prefix('admin/lesson-plans')->name('admin.lessonplans.')->group(function () {
+    $c = \App\Http\Controllers\LessonPlanController::class;
+    Route::get('/', [$c, 'adminIndex'])->name('index');
+    Route::get('/{id}/print', [$c, 'printPlan'])->whereNumber('id')->name('print');
+});

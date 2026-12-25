@@ -312,6 +312,7 @@ body.pub-sb .sb-burger { display:inline-block; }
             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
+            ['Lesson Plans', route('teacher.lessonplans.index', [], false), 'teacher/lesson-plans*'],
             ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*'],
             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
@@ -339,6 +340,7 @@ body.pub-sb .sb-burger { display:inline-block; }
             ['Notices', route('admin.content.index', [], false), 'admin/content*'],
             ['Leaving Certs', route('admin.leaving-certificates.index', [], false), 'admin/leaving-certificates*'],
             ['Progress Report', route('admin.progress-report', [], false), 'admin/progress-report*'],
+            ['Lesson Plans', route('admin.lessonplans.index', [], false), 'admin/lesson-plans*'],
             ['Promotions', route('admin.promotions.history', [], false), 'admin/promotions*'],
             ['Book Bank', route('admin.bookbank.index', [], false), 'admin/bookbank*'],
             ['Downloads', route('downloads.index', [], false), 'downloads*'],
@@ -478,6 +480,7 @@ body.pub-sb .sb-burger { display:inline-block; }
                 ['Dashboard', $dash, 'teacher/dashboard*', '▦'],
                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱'],
                 ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*', '▤'],
+                ['Lesson Plans', route('teacher.lessonplans.index', [], false), 'teacher/lesson-plans*', '📘'],
             ];
         } else {
             // Visitors / parents: only public tabs (no staff-only shortcuts).
@@ -563,7 +566,7 @@ body.pub-sb .sb-burger { display:inline-block; }
             $groupMaps = [
                 'admin' => [
                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
-                    'Staff' => ['Teachers', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster', 'Data Extractor'],
+                    'Staff' => ['Teachers', 'Lesson Plans', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster', 'Data Extractor'],
                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
@@ -573,7 +576,7 @@ body.pub-sb .sb-burger { display:inline-block; }
                 'teacher' => [
                     'Attendance' => ['Attendance', 'Face Registration', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
                     'Exams' => ['Marks Entry', 'Class Gazette', 'Auto Paper', 'Date Sheet', 'Syllabus'],
-                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
+                    'Class' => ['Homework', 'Lesson Plans', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
                     'Library' => ['E-Library', 'Kids Corner', 'Dictionary', 'Library Manage'],
                     'Cards' => ['ID Card', 'Staff ID Card', 'Admit Card'],
                     'Info' => ['Notices', 'Downloads', 'Office Register'],
@@ -633,7 +636,7 @@ body.pub-sb .sb-burger { display:inline-block; }
 @php
     $iconOf = [];
     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Leave Balance' => '🧮', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Lesson Plans' => '📘', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Leave Balance' => '🧮', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
     $iconOf += ['Parents Corner' => '♧', 'Textbooks' => '📚', 'Leaving Cert.' => '📜', 'Downloads' => '⬇️'];
     $groupIcon += ['Results' => '📊', 'Learning' => '📖', 'Notices' => '📢', 'School' => '🏫', 'Contact' => '📞'];
