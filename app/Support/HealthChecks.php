@@ -42,21 +42,21 @@ class HealthChecks
         return ['ok' => true, 'msg' => sprintf('Backup تازو آهي (%s، %d ڪلاڪ اڳ)', basename($f), round($hours))];
     }
 
-    public static function disk(float $minFreePercent = 10.0, ?string $path = null): array
+    /** Alerts on absolute free space (a percentage is misleading on shared hosting: it is of the whole server partition). */
+    public static function disk(int $minFreeMb = 2048, ?string $path = null): array
     {
         $path ??= storage_path();
         $free = @disk_free_space($path);
-        $total = @disk_total_space($path);
-        if (! $free || ! $total) {
+        if (! $free) {
             return ['ok' => true, 'skip' => true, 'msg' => 'Disk جي جاچ ممڪن نه ٿي'];
         }
-        $pct = $free / $total * 100;
-        $mb = round($free / 1048576);
-        if ($pct < $minFreePercent) {
-            return ['ok' => false, 'msg' => sprintf('Disk تي رڳو %.1f%% جاءِ بچي آهي (%d MB)', $pct, $mb)];
+        $mb = (int) round($free / 1048576);
+        $gb = round($free / 1073741824, 1);
+        if ($mb < $minFreeMb) {
+            return ['ok' => false, 'msg' => "Disk تي رڳو {$mb} MB جاءِ بچي آهي"];
         }
 
-        return ['ok' => true, 'msg' => sprintf('Disk تي %.0f%% جاءِ خالي آهي', $pct)];
+        return ['ok' => true, 'msg' => "Disk تي {$gb} GB جاءِ خالي آهي"];
     }
 
     public static function ssl(?string $url, int $warnDays = 14): array

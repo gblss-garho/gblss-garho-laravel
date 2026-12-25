@@ -25,7 +25,7 @@ class HealthCheck extends Command
         $checks = [
             HealthChecks::database(),
             HealthChecks::backup((int) config('monitor.backup_max_hours', 36)),
-            HealthChecks::disk((float) config('monitor.disk_min_percent', 10)),
+            HealthChecks::disk((int) config('monitor.disk_min_mb', 2048)),
             HealthChecks::ssl((string) config('app.url'), (int) config('monitor.ssl_warn_days', 14)),
             HealthChecks::errors((int) config('monitor.error_threshold', 10)),
         ];

@@ -6,7 +6,7 @@ return [
     'email_to' => env('MONITOR_EMAIL_TO'),
 
     'backup_max_hours' => 36,
-    'disk_min_percent' => 10,
+    'disk_min_mb' => 2048,
     'ssl_warn_days' => 14,
     'error_threshold' => 10,
 ];
