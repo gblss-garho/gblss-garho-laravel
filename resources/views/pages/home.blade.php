@@ -114,6 +114,7 @@
     .hm-wxa[hidden] { display:none; }
     .hm-lc .hm-wxb, .hm-lc .hm-wxb:hover, .hm-lc .hm-wxb:focus, .hm-lc .hm-wxb:active { padding:7px 14px; border-radius:999px; border:1px solid #0B7A5B66 !important; background:#E4F3F1 !important; color:#075C42 !important; font-weight:700; font-size:13px; cursor:pointer; box-shadow:none; }
     .hm-lc .hm-wxb[disabled] { opacity:.6; cursor:wait; }
+    .hm-lc .hm-wxb[hidden] { display:none !important; }
     .hm-wxm { font-size:12px; color:#66736D; } .hm-wxm.bad { color:#8a1c12; }
     .hm-faqbox { max-width:820px; margin:0 auto; }
     .hm-faqbox details { background:#fff; border:1px solid #E4EBE7; border-radius:14px; margin-bottom:10px; box-shadow:0 4px 12px rgba(11,79,74,.05); }
