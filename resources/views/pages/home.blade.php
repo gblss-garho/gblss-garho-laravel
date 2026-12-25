@@ -144,19 +144,19 @@
         @if (!empty($info->urdu_name))<div class="sd" style="margin-top:10px;font-size:20px">{{ $info->urdu_name }}</div>@endif
         @if (!empty($info->motto))<p class="hm-motto sd">{{ $info->motto }}</p>@endif
         <div class="hm-btns">
-            <a class="hm-b1" href="{{ route('public.lookup', [], false) }}">Parent Portal &rarr;</a>
-            <a class="hm-b2" href="{{ route('public.about', [], false) }}">About the School</a>
-            <a class="hm-b3" href="{{ route('public.toppers', [], false) }}">Toppers &rarr;</a>
+            <a class="hm-b1 sd" href="{{ route('public.lookup', [], false) }}">پيرنٽس پورٽل &larr;</a>
+            <a class="hm-b2 sd" href="{{ route('public.about', [], false) }}">اسڪول بابت</a>
+            <a class="hm-b3 sd" href="{{ route('public.toppers', [], false) }}">ٽاپرز &larr;</a>
         </div>
     </div>
     <div class="hm-strip"></div>
 </div>
 
 <div class="hm-stats">
-    <div class="hm-stat" style="--c:#D9A91A"><div class="ic">🎓</div><b>{{ $students }}</b><span>Students Enrolled</span></div>
-    <div class="hm-stat" style="--c:#0B7A5B"><div class="ic">🧑‍🏫</div><b>{{ $teachers }}</b><span>Teaching Staff</span></div>
-    <div class="hm-stat" style="--c:#D9A91A"><div class="ic">🏫</div><b>{{ !empty($info->total_classes) ? $info->total_classes : '6 - 8' }}</b><span>Classes</span></div>
-    <div class="hm-stat" style="--c:#075C42"><div class="ic">🏛️</div><b>{{ $info->established_year ?? '—' }}</b><span>Established</span></div>
+    <div class="hm-stat" style="--c:#D9A91A"><div class="ic">🎓</div><b>{{ $students }}</b><span class="sd">داخل شاگرد</span></div>
+    <div class="hm-stat" style="--c:#0B7A5B"><div class="ic">🧑‍🏫</div><b>{{ $teachers }}</b><span class="sd">تدريسي اسٽاف</span></div>
+    <div class="hm-stat" style="--c:#D9A91A"><div class="ic">🏫</div><b>{{ !empty($info->total_classes) ? $info->total_classes : '6 - 8' }}</b><span class="sd">ڪلاس</span></div>
+    <div class="hm-stat" style="--c:#075C42"><div class="ic">🏛️</div><b>{{ $info->established_year ?? '—' }}</b><span class="sd">قائم ٿيو</span></div>
 </div>
 
 @php
@@ -291,22 +291,22 @@
 @endif
 
 <div class="hm-sec">
-    <div class="hm-head"><small>SNAPSHOT</small><h2>Student Strength &amp; Toppers</h2></div>
+    <div class="hm-head"><small>SNAPSHOT</small><h2 class="sd">شاگردن جو تعداد ۽ ٽاپرز</h2></div>
     <div class="hm-two">
         <div class="hm-green">
-            <div style="display:flex;justify-content:space-between;align-items:center"><h3>Class-Wise Strength</h3><span class="tot">{{ $classCounts->sum() }} Total</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center"><h3 class="sd">ڪلاس وار تعداد</h3><span class="tot sd">ڪل {{ $classCounts->sum() }}</span></div>
             @php $max = max(1, $classCounts->max()); @endphp
             @foreach ($classCounts as $cls => $n)
-                <div class="hm-bar"><b>Class {{ $cls }}</b><i style="width: {{ max(4, round($n / $max * 62)) }}%"></i><span>{{ $n }}</span></div>
+                <div class="hm-bar"><b class="sd">ڪلاس {{ $cls }}</b><i style="width: {{ max(4, round($n / $max * 62)) }}%"></i><span>{{ $n }}</span></div>
             @endforeach
         </div>
         <div class="hm-white">
-            <h3>Class Toppers 🏆</h3>
+            <h3 class="sd">ڪلاس ٽاپرز 🏆</h3>
             @if (!empty($info->current_exam_title) || !empty($info->current_exam_year))
                 <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B98D08;margin-bottom:12px">{{ $info->current_exam_title ?: 'Annual Examination' }} {{ $info->current_exam_year }} Result</div>
             @endif
             <p class="sd" style="color:#66736D">ڪلاس وار ٽاپرز ڏسڻ لاءِ هيٺ ڏنل بٽڻ دٻايو.</p>
-            <a class="hm-all" href="{{ route('public.toppers', [], false) }}">View Toppers &rarr;</a>
+            <a class="hm-all sd" href="{{ route('public.toppers', [], false) }}">ٽاپرز ڏسو &larr;</a>
         </div>
     </div>
 </div>
