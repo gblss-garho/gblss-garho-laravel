@@ -1,0 +1,44 @@
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 977da3b..37ad246 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -24,7 +24,7 @@
+         .wrap { width:100%; max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+ 
+         /* Sindhi text uses CustomSindhi (the home-page hero look). Its ڄ looks like ڃ, so words containing ڄ get Noto Naskh Arabic (.sd-j, added by script below). */
+-        .sd-j { font-family: 'Noto Naskh Arabic', serif !important; }
++        .sd-j, .sd.sd-j { font-family: 'Noto Naskh Arabic', serif !important; }
+         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
+         .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
+         .sd, .err, .ok { unicode-bidi: plaintext; }
+@@ -789,17 +789,18 @@ body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease;
+ </footer>
+ <script>
+ (function () {
+-    // Wrap whole words containing ڄ (U+0684) so they are drawn in Noto Naskh Arabic, which has the right glyph.
++    // Wrap whole words containing ڄ (U+0684) or ض (U+0636) so they are drawn in Noto Naskh Arabic, which has the right glyph (the Sindhi font draws ڄ like ڃ and ض without its dot).
++    var NASKH = /[\u0684\u0636]/;
+     function wrap(root) {
+         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+         while ((n = w.nextNode())) {
+             var p = n.parentNode && n.parentNode.nodeName;
+-            if (n.nodeValue.indexOf('\u0684') > -1 && p !== 'SCRIPT' && p !== 'STYLE' && p !== 'TEXTAREA') { nodes.push(n); }
++            if (NASKH.test(n.nodeValue) && p !== 'SCRIPT' && p !== 'STYLE' && p !== 'TEXTAREA' && !(n.parentNode.closest && n.parentNode.closest('.ur,.dc-ur'))) { nodes.push(n); }
+         }
+         nodes.forEach(function (t) {
+             var frag = document.createDocumentFragment();
+             t.nodeValue.split(/(\s+)/).forEach(function (part) {
+-                if (part.indexOf('\u0684') > -1) {
++                if (NASKH.test(part)) {
+                     var s = document.createElement('span'); s.className = 'sd-j'; s.textContent = part; frag.appendChild(s);
+                 } else { frag.appendChild(document.createTextNode(part)); }
+             });
+@@ -848,7 +849,7 @@ body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease;
+         });
+     }
+     document.addEventListener('DOMContentLoaded', function () {
+-        wrap(document.body); markUrdu(document.body);
++        markUrdu(document.body); wrap(document.body);
+         var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { markUrdu(document.body); }, 150); }).observe(document.body, { childList: true, subtree: true });
+     });
+ })();
