@@ -235,6 +235,7 @@
         .stars input:checked ~ label, .stars label:hover, .stars label:hover ~ label { color: var(--gold); }
         .stars input:focus-visible + label { outline:2px solid var(--g2); }
 
+        .site-foot div { line-height:1.7; } .site-foot .ft-dev { margin-top:6px; } .site-foot .ft-dev b { color:var(--gold); } .site-foot .ft-sm { margin-top:6px; font-size:12px; opacity:.8; }
         .site-foot { background: var(--g3); color:#cfd8d2; text-align:center; padding: 18px 12px; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; border-top: 4px solid var(--gold); }
 
         /* ---- left sidebar (admin/teacher). Desktop: fixed. Phone/tablet: slide-in drawer. ---- */
@@ -777,7 +778,12 @@ body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease;
     </div>
 </main>
 
-<footer class="site-foot">{{ $schoolName }} &mdash; records maintained per General Register &middot; <a href="{{ route('public.privacy', [], false) }}">Privacy</a></footer>
+<footer class="site-foot">
+    <div>{{ $schoolName }} &middot; SEMIS 404030082</div>
+    <div>Town Committee Garho, Taluka Ghorabari, District Thatta</div>
+    <div class="ft-dev">Designed &amp; Developed with &#10084;&#65039; by <b>Sir Waris Ghafoor</b></div>
+    <div class="ft-sm">Records maintained per General Register &middot; <a href="{{ route('public.privacy', [], false) }}">Privacy</a></div>
+</footer>
 <script>
 (function () {
     // Wrap whole words containing ڄ (U+0684) so they are drawn in Noto Naskh Arabic, which has the right glyph.
