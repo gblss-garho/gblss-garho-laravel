@@ -16,3 +16,4 @@ Schedule::command('db:backup')->dailyAt('02:30')->timezone('Asia/Karachi');
 Schedule::command('ai-tutor:prune')->dailyAt('03:15')->timezone('Asia/Karachi');
 Schedule::command('attendance:prune-photos')->dailyAt('03:30')->timezone('Asia/Karachi');
 Schedule::command('activity:prune')->weeklyOn(0, '03:45')->timezone('Asia/Karachi');
+Schedule::command('site:health')->dailyAt('08:00')->timezone('Asia/Karachi');
