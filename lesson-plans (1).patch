@@ -1,0 +1,630 @@
+diff --git a/app/Http/Controllers/LessonPlanController.php b/app/Http/Controllers/LessonPlanController.php
+new file mode 100644
+index 0000000..34e3c4b
+--- /dev/null
++++ b/app/Http/Controllers/LessonPlanController.php
+@@ -0,0 +1,141 @@
++<?php
++
++namespace App\Http\Controllers;
++
++use App\Models\LessonPlan;
++use App\Models\TeachingAssignment;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++use Illuminate\Validation\Rule;
++
++class LessonPlanController extends Controller
++{
++    private function ready(): bool
++    {
++        return Schema::hasTable('lesson_plans');
++    }
++
++    /** class => [subjects] taken from this teacher's teaching assignments. */
++    private function subjectMap(): array
++    {
++        $t = auth()->user()->teacher;
++        if (! $t) {
++            return [];
++        }
++        $map = [];
++        foreach (TeachingAssignment::where('teacher_id', $t->id)->get() as $a) {
++            $map[(string) $a->class_name][] = (string) $a->subject;
++        }
++        return array_map(fn ($s) => array_values(array_unique($s)), $map);
++    }
++
++    private function myClasses(): array
++    {
++        $t = auth()->user()->teacher;
++        $own = $t ? collect($t->assigned_classes_list)->map(fn ($c) => (string) $c)->all() : [];
++        return collect($own)
++            ->merge(array_map('strval', array_keys($this->subjectMap())))
++            ->unique()->sort(SORT_NATURAL)->values()->all();
++    }
++
++    private function mine(int|string $id): LessonPlan
++    {
++        $p = LessonPlan::findOrFail($id);
++        abort_unless((int) $p->user_id === (int) auth()->id(), 403);
++        return $p;
++    }
++
++    private function rules(array $classes): array
++    {
++        return [
++            'class_name' => ['required', Rule::in($classes)],
++            'subject' => 'required|string|max:100',
++            'plan_date' => 'required|date',
++            'topic' => 'required|string|max:200',
++            'duration' => 'nullable|string|max:40',
++            'slos' => 'nullable|string|max:3000',
++            'materials' => 'nullable|string|max:3000',
++            'introduction' => 'nullable|string|max:3000',
++            'activities' => 'nullable|string|max:3000',
++            'assessment' => 'nullable|string|max:3000',
++            'homework' => 'nullable|string|max:3000',
++            'reflection' => 'nullable|string|max:3000',
++        ];
++    }
++
++    private function formData(?LessonPlan $plan = null): array
++    {
++        return [
++            'ready' => $this->ready(),
++            'plan' => $plan,
++            'classes' => $this->myClasses(),
++            'subjectMap' => $this->subjectMap(),
++            'templates' => config('lesson_templates', []),
++            'items' => ($this->ready() && ! $plan)
++                ? LessonPlan::where('user_id', auth()->id())->orderByDesc('plan_date')->orderByDesc('id')->limit(60)->get()
++                : collect(),
++        ];
++    }
++
++    public function index()
++    {
++        return view('teacher.lesson-plans.index', $this->formData());
++    }
++
++    public function store(Request $r)
++    {
++        abort_unless($this->ready(), 503);
++        $data = $r->validate($this->rules($this->myClasses()));
++        LessonPlan::create($data + ['user_id' => auth()->id(), 'teacher_name' => auth()->user()->name]);
++        return redirect()->route('teacher.lessonplans.index')->with('ok', 'Lesson plan saved. / سبق جو منصوبو محفوظ ٿيو.');
++    }
++
++    public function edit(string $id)
++    {
++        return view('teacher.lesson-plans.index', $this->formData($this->mine($id)));
++    }
++
++    public function update(Request $r, string $id)
++    {
++        $plan = $this->mine($id);
++        $plan->update($r->validate($this->rules($this->myClasses())));
++        return redirect()->route('teacher.lessonplans.index')->with('ok', 'Lesson plan updated. / سبق جو منصوبو تبديل ٿيو.');
++    }
++
++    public function destroy(string $id)
++    {
++        $this->mine($id)->delete();
++        return redirect()->route('teacher.lessonplans.index')->with('ok', 'Lesson plan deleted. / سبق جو منصوبو ڊليٽ ٿيو.');
++    }
++
++    /** Printable A4 page. Teachers print their own; admin prints any. */
++    public function printPlan(string $id)
++    {
++        $p = LessonPlan::findOrFail($id);
++        if ((auth()->user()->role ?? null) !== 'admin') {
++            abort_unless((int) $p->user_id === (int) auth()->id(), 403);
++        }
++        $school = DB::table('school_info')->first();
++        return view('teacher.lesson-plans.print', ['p' => $p, 'school' => $school]);
++    }
++
++    public function adminIndex(Request $r)
++    {
++        if (! $this->ready()) {
++            return view('admin.lesson-plans', ['ready' => false, 'items' => collect(), 'teachers' => collect(), 'summary' => collect(), 'f' => []]);
++        }
++        $f = $r->only(['teacher', 'class_name', 'from', 'to']);
++        $q = LessonPlan::query();
++        if (! empty($f['teacher'])) { $q->where('teacher_name', $f['teacher']); }
++        if (! empty($f['class_name'])) { $q->where('class_name', $f['class_name']); }
++        if (! empty($f['from'])) { $q->whereDate('plan_date', '>=', $f['from']); }
++        if (! empty($f['to'])) { $q->whereDate('plan_date', '<=', $f['to']); }
++        $items = $q->orderByDesc('plan_date')->orderByDesc('id')->limit(200)->get();
++        $teachers = LessonPlan::query()->whereNotNull('teacher_name')->distinct()->orderBy('teacher_name')->pluck('teacher_name');
++        $summary = LessonPlan::query()
++            ->whereDate('plan_date', '>=', now()->startOfMonth()->toDateString())
++            ->selectRaw('teacher_name, count(*) as n')->groupBy('teacher_name')->orderByDesc('n')->get();
++        return view('admin.lesson-plans', ['ready' => true, 'items' => $items, 'teachers' => $teachers, 'summary' => $summary, 'f' => $f]);
++    }
++}
+diff --git a/app/Models/LessonPlan.php b/app/Models/LessonPlan.php
+new file mode 100644
+index 0000000..55d4b93
+--- /dev/null
++++ b/app/Models/LessonPlan.php
+@@ -0,0 +1,18 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++
++class LessonPlan extends Model
++{
++    protected $fillable = [
++        'user_id', 'teacher_name', 'class_name', 'subject', 'plan_date', 'topic', 'duration',
++        'slos', 'materials', 'introduction', 'activities', 'assessment', 'homework', 'reflection',
++    ];
++
++    protected function casts(): array
++    {
++        return ['plan_date' => 'date'];
++    }
++}
+diff --git a/config/lesson_templates.php b/config/lesson_templates.php
+new file mode 100644
+index 0000000..fd7e37d
+--- /dev/null
++++ b/config/lesson_templates.php
+@@ -0,0 +1,107 @@
++<?php
++
++// Ready-made daily lesson plan templates, picked by matching words in the subject name.
++// English subject: English. Urdu subject: Urdu. Every other subject (and the default): Sindhi.
++// "{topic}" is replaced with the topic the teacher types. Teachers can edit everything before saving.
++return [
++    'default' => [
++        'label' => 'عام',
++        'match' => [],
++        'slos' => "سبق جي پڄاڻيءَ تي شاگرد هن قابل ٿيندا ته:\n1. {topic} جا اهم لفظ/اصطلاح بيان ڪري سگهن.\n2. {topic} جا مکيه نقطا پنهنجن لفظن ۾ ٻڌائي سگهن.\n3. {topic} مان سکيل ڳالهه کي هڪ سادي سوال يا مثال ۾ استعمال ڪري سگهن.",
++        'materials' => 'درسي ڪتاب، وائيٽ بورڊ ۽ مارڪر، چارٽ (جيڪڏهن گهربل هجي).',
++        'introduction' => "(5 منٽ) ڪلاس کي سلام ڪريو ۽ گذريل سبق جا 2-3 سوال پڇي ورجايو. بورڊ تي '{topic}' لکو ۽ هڪ اهڙو سوال پڇو جيڪو شاگردن جي روزمره زندگيءَ سان ڳنڍجي.",
++        'activities' => "(20 منٽ)\n1. استاد بورڊ ۽ ڪتاب جي مثالن سان {topic} قدم بقدم سمجهائي.\n2. شاگرد ڪتاب مان لاڳاپيل حصو واري واري سان وڏي آواز ۾ پڙهن.\n3. جوڙين ۾ ڪم: شاگرد بحث ڪري 2-3 اهم نقطا لکن.\n4. استاد ڪم چيڪ ڪري غلطيون درست ڪري.",
++        'assessment' => "(10 منٽ) {topic} بابت 4-5 زباني سوال پڇو. شاگرد ڪاپين ۾ 3 مختصر سوالن جا جواب لکن. هڪ شاگرد کان چئو ته مکيه نقطو ڪلاس کي سمجهائي.",
++        'homework' => 'گهر ۾ {topic} ٻيهر پڙهو ۽ ڪتاب جي مشق جا جواب لکو.',
++    ],
++    'english' => [
++        'label' => 'English',
++        'match' => ['english'],
++        'slos' => "Students will be able to:\n1. Read the lesson '{topic}' aloud with correct pronunciation.\n2. Find the meanings of new words and use them in sentences.\n3. Answer comprehension questions about {topic}.\n4. Use the grammar point of the lesson correctly in writing.",
++        'materials' => 'English textbook, word cards for new vocabulary, whiteboard and marker.',
++        'introduction' => "(5 min) Revise last lesson's vocabulary with a quick word game. Ask a pre-reading question about {topic} and write students' ideas on the board.",
++        'activities' => "(25 min)\n1. Teacher reads {topic} aloud; students listen and follow in the book.\n2. Choral reading, then individual reading by 4-5 students.\n3. Write difficult words on the board with meanings; students make one sentence each.\n4. Teacher explains the grammar point with 3 examples; students give more examples.\n5. Pair work: students ask and answer comprehension questions.",
++        'assessment' => "(10 min) 5 oral questions on {topic}. Students write 3 sentences using new words. Check notebooks and correct spelling mistakes.",
++        'homework' => 'Write 5 new words with meanings and one sentence each. Answer the exercise questions of {topic} in the notebook.',
++    ],
++    'sindhi' => [
++        'label' => 'سنڌي',
++        'match' => ['sindhi', 'سنڌي'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. '{topic}' کي صحيح اُچار سان رواني سان پڙهي سگهن.\n2. سبق/شعر جو مطلب ۽ پيغام بيان ڪري سگهن.\n3. نون لفظن جو صحيح اِملا لکي ۽ جملن ۾ استعمال ڪري سگهن.\n4. سبق جي سوالن جا جواب پنهنجن لفظن ۾ لکي سگهن.",
++        'materials' => 'سنڌي ڪتاب، وائيٽ بورڊ ۽ مارڪر، لفظن جا ڪارڊ.',
++        'introduction' => "(5 منٽ) گذريل سبق جا 2-3 سوال پڇي ورجايو. {topic} سان لاڳاپيل هڪ سوال ڪريو ۽ 2-3 شاگردن کان خيال ٻڌو.",
++        'activities' => "(25 منٽ)\n1. استاد {topic} نموني طور پڙهي؛ شاگرد ورجائين.\n2. شاگرد هڪ هڪ ڪري پڙهن؛ استاد اُچار درست ڪري.\n3. اوکن لفظن جا معنيٰ بورڊ تي لکي سمجهايو.\n4. شاگرد سبق جو مکيه خيال پنهنجن لفظن ۾ ٻڌائين.\n5. لکت جو ڪم: سبق جا سوال ۽ جواب.",
++        'assessment' => '(10 منٽ) سبق بابت زباني سوال، {topic} مان 5 لفظن جو اِملا (ڊڪٽيشن) ۽ ڪاپين جي چڪاس.',
++        'homework' => 'اوکن لفظن جا معنيٰ لکو ۽ {topic} جي مشق جا جواب سڻڀ لکت ۾ لکو.',
++    ],
++    'urdu' => [
++        'label' => 'اردو',
++        'match' => ['urdu', 'اردو'],
++        'slos' => "سبق کے اختتام پر طلبہ اس قابل ہوں گے کہ:\n1. '{topic}' کو درست تلفظ اور اتار چڑھاؤ کے ساتھ پڑھ سکیں۔\n2. سبق کا مرکزی خیال اپنے الفاظ میں بیان کر سکیں۔\n3. نئے الفاظ کے معنی لکھ کر جملوں میں استعمال کر سکیں۔\n4. سبق کے سوالات کے جوابات تحریری طور پر لکھ سکیں۔",
++        'materials' => 'اردو کی کتاب، وائٹ بورڈ اور مارکر، الفاظ کے کارڈ۔',
++        'introduction' => "(5 منٹ) پچھلے سبق کا مختصر اعادہ کریں۔ دلچسپی پیدا کرنے کے لیے {topic} سے متعلق ایک سوال پوچھیں۔",
++        'activities' => "(25 منٹ)\n1. استاد {topic} کو اتار چڑھاؤ کے ساتھ پڑھے؛ طلبہ دہرائیں۔\n2. طلبہ باری باری پڑھیں؛ استاد تلفظ درست کرائے۔\n3. مشکل الفاظ اور ان کے معنی بورڈ پر لکھ کر سمجھائیں۔\n4. گروپ کام: طلبہ مرکزی خیال اور 3 اہم نکات تلاش کریں۔\n5. تحریری کام: سبق کے مختصر سوالات۔",
++        'assessment' => '(10 منٹ) زبانی سوالات، {topic} میں سے 5 الفاظ کا املا، اور کاپیوں کی جانچ۔',
++        'homework' => 'مشکل الفاظ کے معنی اور {topic} کی مشق کے جوابات لکھ کر لائیں۔',
++    ],
++    'math' => [
++        'label' => 'رياضي',
++        'match' => ['math', 'رياضي'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. {topic} جو قاعدو/فارمولا بيان ڪري سگهن.\n2. {topic} جا سوال صحيح قدمن سان حل ڪري سگهن.\n3. پنهنجا جواب جانچي پنهنجيون غلطيون ڳولي سگهن.\n4. {topic} کي روزمره زندگيءَ جي مسئلي ۾ استعمال ڪري سگهن.",
++        'materials' => 'رياضي جو ڪتاب، وائيٽ بورڊ ۽ مارڪر، جاميٽري باڪس / نمبر ڪارڊ (جيڪڏهن گهربل هجن).',
++        'introduction' => "(5 منٽ) ذهني حساب: گذريل موضوع مان 4-5 تڪڙا سوال. پوءِ روزمره زندگيءَ جي مثال سان {topic} متعارف ڪرايو.",
++        'activities' => "(25 منٽ)\n1. استاد {topic} جا 2 مثال بورڊ تي هر قدم ڏيکاريندي حل ڪري.\n2. شاگرد استاد سان گڏجي 1 مثال حل ڪن.\n3. انفرادي مشق: شاگرد مشق مان 3-4 سوال حل ڪن، استاد گهمي ڦري مدد ڪري.\n4. ٻه شاگرد بورڊ تي سوال حل ڪن ۽ ڪلاس ان جي جاچ ڪري.",
++        'assessment' => '(10 منٽ) {topic} تي 3 سوالن جو تڪڙو امتحان وٺو. ڪاپيون چيڪ ڪريو ۽ انهن شاگردن کي نوٽ ڪريو جن کي وڌيڪ مدد گهرجي.',
++        'homework' => '{topic} جي مشق جا باقي سوال حل ڪريو ۽ قاعدو/فارمولا ورجايو.',
++    ],
++    'science' => [
++        'label' => 'سائنس',
++        'match' => ['science', 'physics', 'chemistry', 'biology', 'سائنس'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. {topic} جا اهم اصطلاح بيان ڪري سگهن.\n2. {topic} جو تصور/عمل شڪل جي مدد سان سمجهائي سگهن.\n3. {topic} جا روزمره زندگيءَ مان ٻه مثال ڏئي سگهن.\n4. سائنسي اصطلاحن سان {topic} بابت سوالن جا جواب ڏئي سگهن.",
++        'materials' => 'سائنس جو ڪتاب، وائيٽ بورڊ ۽ مارڪر، چارٽ/شڪل، سادو مظاهرو ڪرڻ جو سامان (جيڪڏهن هجي).',
++        'introduction' => "(5 منٽ) {topic} سان لاڳاپيل 'ڇو/ڪيئن' وارو سوال پڇو (مثال طور اهڙي شيءِ بابت جيڪا شاگرد روز ڏسن). 2-3 جواب وٺي انهن کي موضوع سان ڳنڍيو.",
++        'activities' => "(25 منٽ)\n1. استاد بورڊ تي نشان لڳل شڪل ٺاهي {topic} سمجهائي.\n2. تصور ڏيکارڻ لاءِ سادو مظاهرو يا مشاهدو (يا تصوير/چارٽ) ڪرايو.\n3. شاگرد شڪل ڪاپين ۾ ٺاهي نشان لڳائين.\n4. گروپ بحث: روزمره زندگيءَ ۾ {topic} جا مثال؛ هر گروپ مان هڪ شاگرد ٻڌائي.",
++        'assessment' => '(10 منٽ) اهم اصطلاحن بابت زباني سوال؛ شاگرد خالي شڪل تي نشان لڳائين؛ ڪاپين ۾ 3 مختصر سوال.',
++        'homework' => '{topic} جي شڪل سڻڀ نموني ٺاهي نشان لڳايو ۽ ڪتاب جا مختصر سوال حل ڪريو.',
++    ],
++    'islamiyat' => [
++        'label' => 'اسلاميات',
++        'match' => ['islam', 'islamiat', 'islamiyat', 'quran', 'deeniyat', 'deeniyaat', 'اسلام'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. {topic} جو لاڳاپيل متن صحيح نموني پڙهي/ورجائي سگهن (جتي لاڳو ٿئي).\n2. {topic} جو مطلب ۽ پيغام بيان ڪري سگهن.\n3. روزمره زندگيءَ ۾ هن تعليم تي عمل ڪرڻ جا مثال ڏئي سگهن.",
++        'materials' => 'اسلاميات جو ڪتاب، وائيٽ بورڊ ۽ مارڪر.',
++        'introduction' => "(5 منٽ) مختصر دعا/تلاوت سان شروعات ڪريو. گذريل سبق جا 2 سوال پڇو ۽ {topic} متعارف ڪرايو.",
++        'activities' => "(25 منٽ)\n1. استاد {topic} سادن لفظن ۾ سمجهائي؛ شاگرد ڪتاب ۾ ساڻس گڏ ڏسن.\n2. پڙهڻ جي مشق (جتي لاڳو ٿئي): استاد پڙهي، شاگرد گڏجي ۽ پوءِ هڪ هڪ ڪري ورجائين.\n3. سبق جي پيغام تي بحث ڪريو ته گهر ۽ اسڪول ۾ سٺي رويي لاءِ ان تي ڪيئن عمل ڪجي.\n4. شاگرد ڪاپين ۾ 3-4 اهم نقطا لکن.",
++        'assessment' => '(10 منٽ) {topic} جي مکيه نقطن بابت زباني سوال؛ چونڊيل شاگردن جي پڙهڻ جي جاچ؛ ڪاپين جي چڪاس.',
++        'homework' => 'پڙهڻ جي مشق ڪريو (جتي لاڳو ٿئي) ۽ {topic} جي مشق جا جواب لکو.',
++    ],
++    'social' => [
++        'label' => 'سماجي علوم',
++        'match' => ['social', 'history', 'geograph', 'pakistan', 'civics', 'سماجي'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. {topic} بابت مکيه حقيقتون بيان ڪري سگهن.\n2. لاڳاپيل هنڌ نقشي تي ڏيکاري/ڳولي سگهن (جتي لاڳو ٿئي).\n3. ٻڌائي سگهن ته {topic} سماج لاءِ ڇو اهم آهي.\n4. {topic} سان لاڳاپيل ماضي ۽ حال (يا ٻن هنڌن) جو مقابلو ڪري سگهن.",
++        'materials' => 'سماجي علوم جو ڪتاب، ڀت وارو نقشو/چارٽ، وائيٽ بورڊ ۽ مارڪر.',
++        'introduction' => "(5 منٽ) شاگردن کان پڇو ته {topic} بابت اڳ ۾ ڇا ڄاڻن ٿا. گذريل سبق جا 2-3 سوال پڇو.",
++        'activities' => "(25 منٽ)\n1. استاد بورڊ، نقشي يا ٽائيم لائين جي مدد سان {topic} پيش ڪري.\n2. شاگرد واري واري سان سبق پڙهن ۽ اهم حقيقتن هيٺ ليڪ ڏين.\n3. نقشي/ٽائيم لائين تي ڪم: شاگرد هنڌ يا واقعا ڳوليندا.\n4. گروپ بحث: اسان جي سماج لاءِ {topic} جي اهميت؛ هر گروپ هڪ نقطو ٻڌائي.",
++        'assessment' => '(10 منٽ) زباني سوال، مختصر لکت وارا سوال، ۽ نقشي/ٽائيم لائين جي تڪڙي جاچ.',
++        'homework' => '{topic} جي مشق جا مختصر جواب لکو ۽ اهم حقيقتون ۽ تاريخون ورجايو.',
++    ],
++    'computer' => [
++        'label' => 'ڪمپيوٽر',
++        'match' => ['computer', 'ict', 'information technology', 'ڪمپيوٽر'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. {topic} جا اهم اصطلاح بيان ڪري سگهن.\n2. {topic} سان لاڳاپيل حصا/قدم سڃاڻي سگهن.\n3. {topic} جو بنيادي ڪم (عملي طور يا ڪاغذ تي) ڪري سگهن.\n4. ڪمپيوٽر جو محفوظ ۽ ذميوار استعمال ڪري سگهن.",
++        'materials' => 'ڪمپيوٽر جو ڪتاب، وائيٽ بورڊ ۽ مارڪر، ڪمپيوٽر/پروجيڪٽر (جيڪڏهن هجي)، شڪل/چارٽ.',
++        'introduction' => "(5 منٽ) گذريل موضوع جا تڪڙا سوال پڇو ۽ معلوم ڪريو ته شاگرد {topic} بابت ڇا ڄاڻن ٿا.",
++        'activities' => "(25 منٽ)\n1. استاد شڪل يا سڌي مظاهري سان {topic} سمجهائي.\n2. شاگرد قدم ڪاپين ۾ لکن.\n3. جوڙين ۾ عملي (يا ڪاغذ تي) مشق؛ استاد مدد ڪري.\n4. شاگرد جيڪو سکيو اهو ڪلاس سان ونڊين.",
++        'assessment' => '(10 منٽ) زباني سوال، مختصر لکت وارو ڪوئز، ۽ عملي ڪم جي جاچ.',
++        'homework' => '{topic} جا قدم/تعريفون سڻڀ نموني لکو ۽ مشق جا جواب ڏيو.',
++    ],
++    'art' => [
++        'label' => 'ڊرائنگ',
++        'match' => ['drawing', 'art', 'arts', 'craft', 'ڊرائنگ'],
++        'slos' => "شاگرد هن قابل ٿيندا ته:\n1. {topic} کي صحيح شڪلن ۽ تناسب سان ٺاهي ۽ رنگ ڀري سگهن.\n2. رنگن کي صاف سٿري نموني استعمال ڪري سگهن.\n3. پنهنجي ٺاهيل تصوير بابت ڪجهه جملا ٻڌائي سگهن.",
++        'materials' => 'ڊرائنگ ڪاپي، پينسلون، ربڙ، رنگ، نموني جي تصوير/چارٽ.',
++        'introduction' => "(5 منٽ) {topic} سان لاڳاپيل نموني جي تصوير ڏيکاريو ۽ پڇو ته شاگرد ڇا ڏسن ٿا (شڪلون، رنگ).",
++        'activities' => "(25 منٽ)\n1. استاد بورڊ تي قدم بقدم ٺاهي ڏيکاري.\n2. شاگرد پهرين پينسل سان هلڪو خاڪو ٺاهين.\n3. شاگرد تصوير پوري ڪري رنگ ڀرين؛ استاد گهمي ڦري هر هڪ جي مدد ڪري.",
++        'assessment' => '(10 منٽ) ڪجهه تصويرون ڏيکاريو؛ شاگرد ٻڌائين ته ڇا وڻيو ۽ ڇا بهتر ٿي سگهي ٿو. استاد صفائي ۽ رنگن جي استعمال کي جاچي.',
++        'homework' => 'گهر ۾ {topic} جي تصوير مڪمل ڪري سڻڀ نموني رنگ ڀريو.',
++    ],
++];
+diff --git a/database/migrations/2026_12_26_000001_create_lesson_plans_table.php b/database/migrations/2026_12_26_000001_create_lesson_plans_table.php
+new file mode 100644
+index 0000000..8ff8953
+--- /dev/null
++++ b/database/migrations/2026_12_26_000001_create_lesson_plans_table.php
+@@ -0,0 +1,35 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('lesson_plans', function (Blueprint $table) {
++            $table->id();
++            $table->unsignedBigInteger('user_id')->index();
++            $table->string('teacher_name')->nullable();
++            $table->string('class_name', 20)->index();
++            $table->string('subject', 100);
++            $table->date('plan_date')->index();
++            $table->string('topic', 200);
++            $table->string('duration', 40)->nullable();
++            $table->text('slos')->nullable();
++            $table->text('materials')->nullable();
++            $table->text('introduction')->nullable();
++            $table->text('activities')->nullable();
++            $table->text('assessment')->nullable();
++            $table->text('homework')->nullable();
++            $table->text('reflection')->nullable();
++            $table->timestamps();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('lesson_plans');
++    }
++};
+diff --git a/resources/views/admin/lesson-plans.blade.php b/resources/views/admin/lesson-plans.blade.php
+new file mode 100644
+index 0000000..7bdae25
+--- /dev/null
++++ b/resources/views/admin/lesson-plans.blade.php
+@@ -0,0 +1,48 @@
++@extends('layouts.portal')
++
++@section('title', 'Lesson Plans')
++
++@section('content')
++    <div class="page-title"><h1>Teachers' Lesson Plans</h1></div>
++    <p class="sd sd-note">استادن جا روزانا سبق جا منصوبا. هتان ڏسو ته ڪنهن ڪيترا منصوبا لکيا آهن.</p>
++    <p><a href="{{ route('admin.dashboard', [], false) }}">&larr; Dashboard</a></p>
++
++    @if (! $ready)
++        <p class="sd">Lesson Plan جو ڊيٽابيس اڃا تيار ناهي (سسٽم اپڊيٽ مڪمل ڪريو).</p>
++    @else
++    <h2>This month <span class="sd">/ هن مهيني</span></h2>
++    <table border="1" cellpadding="6" style="border-collapse:collapse;min-width:260px">
++        <tr><th>Teacher</th><th>Plans</th></tr>
++        @forelse ($summary as $s)
++        <tr><td>{{ $s->teacher_name }}</td><td>{{ $s->n }}</td></tr>
++        @empty
++        <tr><td colspan="2"><span class="sd">هن مهيني ۾ اڃا ڪو منصوبو ناهي.</span></td></tr>
++        @endforelse
++    </table>
++
++    <h2>All plans <span class="sd">/ سڀ منصوبا</span></h2>
++    <form method="GET" action="{{ route('admin.lessonplans.index', [], false) }}" style="margin-bottom:10px">
++        <select name="teacher"><option value="">All teachers</option>
++            @foreach ($teachers as $t)<option value="{{ $t }}" @selected(($f['teacher'] ?? '') === $t)>{{ $t }}</option>@endforeach
++        </select>
++        <input name="class_name" placeholder="Class" value="{{ $f['class_name'] ?? '' }}" style="width:80px">
++        <input type="date" name="from" value="{{ $f['from'] ?? '' }}"> &ndash; <input type="date" name="to" value="{{ $f['to'] ?? '' }}">
++        <button type="submit">Filter</button>
++    </form>
++    <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
++        <tr><th>Date</th><th>Teacher</th><th>Class</th><th>Subject</th><th>Topic</th><th></th></tr>
++        @forelse ($items as $p)
++        <tr>
++            <td>{{ $p->plan_date->format('d-m-Y') }}</td>
++            <td>{{ $p->teacher_name }}</td>
++            <td>{{ $p->class_name }}</td>
++            <td>{{ $p->subject }}</td>
++            <td>{{ $p->topic }}</td>
++            <td><a href="{{ route('admin.lessonplans.print', $p->id, false) }}" target="_blank">Print</a></td>
++        </tr>
++        @empty
++        <tr><td colspan="6"><span class="sd">ڪو منصوبو ناهي مليو.</span></td></tr>
++        @endforelse
++    </table>
++    @endif
++@endsection
+diff --git a/resources/views/layouts/portal.blade.php b/resources/views/layouts/portal.blade.php
+index 7c85f43..381e517 100644
+--- a/resources/views/layouts/portal.blade.php
++++ b/resources/views/layouts/portal.blade.php
+@@ -311,6 +311,7 @@ body.pub-sb .sb-burger { display:inline-block; }
+             ['Students Record', route('teacher.class-attendance', [], false), 'teacher/class-attendance*'],
+             ['Book Bank', route('teacher.bookbank.index', [], false), 'teacher/bookbank*'],
+             ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*'],
++            ['Lesson Plans', route('teacher.lessonplans.index', [], false), 'teacher/lesson-plans*'],
+             ['Leave', route('teacher.leave.index', [], false), 'teacher/leave*'],
+             ['Student Leave', route('teacher.student-leave.index', [], false), 'teacher/student-leave*'],
+             ['Time Table', route('teacher.timetable', [], false), 'teacher/timetable*'],
+@@ -338,6 +339,7 @@ body.pub-sb .sb-burger { display:inline-block; }
+             ['Notices', route('admin.content.index', [], false), 'admin/content*'],
+             ['Leaving Certs', route('admin.leaving-certificates.index', [], false), 'admin/leaving-certificates*'],
+             ['Progress Report', route('admin.progress-report', [], false), 'admin/progress-report*'],
++            ['Lesson Plans', route('admin.lessonplans.index', [], false), 'admin/lesson-plans*'],
+             ['Promotions', route('admin.promotions.history', [], false), 'admin/promotions*'],
+             ['Book Bank', route('admin.bookbank.index', [], false), 'admin/bookbank*'],
+             ['Downloads', route('downloads.index', [], false), 'downloads*'],
+@@ -477,6 +479,7 @@ body.pub-sb .sb-burger { display:inline-block; }
+                 ['Dashboard', $dash, 'teacher/dashboard*', '▦'],
+                 ['Attendance', route('teacher.attendance.index', [], false), 'teacher/attendance*', '⏱'],
+                 ['Homework', route('teacher.homework.index', [], false), 'teacher/homework*', '▤'],
++                ['Lesson Plans', route('teacher.lessonplans.index', [], false), 'teacher/lesson-plans*', '📘'],
+             ];
+         } else {
+             // Visitors / parents: only public tabs (no staff-only shortcuts).
+@@ -562,7 +565,7 @@ body.pub-sb .sb-burger { display:inline-block; }
+             $groupMaps = [
+                 'admin' => [
+                     'Students' => ['Students', 'GR Register', 'Promotions', 'Progress Report', 'Leaving Certs', 'Leaving Certificates', 'Gender Check'],
+-                    'Staff' => ['Teachers', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster', 'Data Extractor'],
++                    'Staff' => ['Teachers', 'Lesson Plans', 'Teacher Leave', 'Leave Balance', 'Student Leave', 'Appreciation', 'Monthly Report', 'Staff Report', 'Relief Roster', 'Data Extractor'],
+                     'Exams' => ['Results', 'Results History', 'Result Analytics', 'Date Sheet', 'Syllabus', 'Awards', 'Month Awards', 'ID Cards', 'Staff ID Cards', 'Admit Cards'],
+                     'Content' => ['Notices', 'Notices & Calendar', 'Gallery', 'Gallery & Textbooks', 'Downloads', 'Book Bank'],
+                     'Library' => ['Dictionary', 'E-Library', 'Kids Corner', 'Library Manage'],
+@@ -572,7 +575,7 @@ body.pub-sb .sb-burger { display:inline-block; }
+                 'teacher' => [
+                     'Attendance' => ['Attendance', 'Face Registration', 'QR Attendance', 'Daily Attendance', 'Absentees', 'Students Record'],
+                     'Exams' => ['Marks Entry', 'Class Gazette', 'Auto Paper', 'Date Sheet', 'Syllabus'],
+-                    'Class' => ['Homework', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
++                    'Class' => ['Homework', 'Lesson Plans', 'Time Table', 'Book Bank', 'Student Leave', 'Leave'],
+                     'Library' => ['E-Library', 'Kids Corner', 'Dictionary', 'Library Manage'],
+                     'Cards' => ['ID Card', 'Staff ID Card', 'Admit Card'],
+                     'Info' => ['Notices', 'Downloads', 'Office Register'],
+@@ -632,7 +635,7 @@ body.pub-sb .sb-burger { display:inline-block; }
+ @php
+     $iconOf = [];
+     foreach (array_merge($more ?? [], $bottom ?? []) as $m) { $iconOf[$m[0]] = $m[3]; }
+-    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Leave Balance' => '🧮', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
++    $iconOf += ['Dashboard' => '🏠', 'Marks Entry' => '📝', 'My Results' => '📄', 'Class Gazette' => '📊', 'Auto Paper' => '🧾', 'Daily Attendance' => '✅', 'Attendance' => '⏱', 'Face Registration' => '🙂', 'QR Attendance' => '🔳', 'Absentees' => '🚫', 'Students Record' => '👥', 'Homework' => '📚', 'Lesson Plans' => '📘', 'Leave' => '🏖️', 'Time Table' => '🕒', 'Notices' => '📢', 'ID Card' => '🪪', 'Staff ID Card' => '🪪', 'Admit Card' => '🎫', 'Students' => '👥', 'Teachers' => '🧑‍🏫', 'Results' => '🏆', 'Security' => '🔐', 'Activity' => '🕵️', 'Backups' => '💾', 'Settings' => '⚙️', 'Contact Msgs' => '📞', 'Awards' => '🏅', 'Leaving Certs' => '📄', 'Progress Report' => '📝', 'Staff Report' => '🧑‍🏫', 'Relief Roster' => '🔄', 'Leave Balance' => '🧮', 'Monthly Report' => '🗓️', 'Appreciation' => '🎖️'];
+     $groupIcon = ['Students' => '🎓', 'Staff' => '🧑‍🏫', 'Exams' => '🏆', 'Content' => '📢', 'Library' => '📚', 'Inbox' => '📥', 'System' => '⚙️', 'Attendance' => '✅', 'Class' => '🏫', 'Cards' => '🪪', 'Info' => 'ℹ️'];
+     $iconOf += ['Parents Corner' => '♧', 'Textbooks' => '📚', 'Leaving Cert.' => '📜', 'Downloads' => '⬇️'];
+     $groupIcon += ['Results' => '📊', 'Learning' => '📖', 'Notices' => '📢', 'School' => '🏫', 'Contact' => '📞'];
+diff --git a/resources/views/teacher/lesson-plans/index.blade.php b/resources/views/teacher/lesson-plans/index.blade.php
+new file mode 100644
+index 0000000..648b1ce
+--- /dev/null
++++ b/resources/views/teacher/lesson-plans/index.blade.php
+@@ -0,0 +1,108 @@
++@extends('layouts.portal')
++
++@section('title', 'Lesson Plans')
++
++@section('content')
++    @php
++        $editing = ! empty($plan);
++        $v = fn ($k, $d = '') => old($k, $editing ? ($plan->{$k} ?? $d) : $d);
++        $taStyle = 'width:100%;max-width:640px;';
++    @endphp
++    <div class="page-title"><h1>Daily Lesson Plan</h1></div>
++    <p class="sd sd-note">پنهنجي روزاني سبق جو منصوبو (Lesson Plan) لکو. Template ڀري پوءِ پنهنجي مطابق تبديل ڪريو، محفوظ ڪريو ۽ پرنٽ ڪريو.</p>
++    <p><a href="{{ route('teacher.dashboard', [], false) }}">&larr; Dashboard</a></p>
++    @if (session('ok'))<p style="color:green">{{ session('ok') }}</p>@endif
++    @if ($errors->any())<p style="color:red">{{ $errors->first() }}</p>@endif
++
++    @if (! $ready)
++        <p class="sd">Lesson Plan جو ڊيٽابيس اڃا تيار ناهي. ايڊمن کان چيو ته سسٽم اپڊيٽ مڪمل ڪري.</p>
++    @elseif (count($classes) === 0)
++        <p class="sd">توهان جي ٽيچر رڪارڊ ۾ اڃا ڪا ڪلاس مقرر ناهي ٿيل. ايڊمن کان پنهنجي پروفائل ۾ 'Assigned Class' سيٽ ڪرايو.</p>
++    @else
++    <form method="POST" id="lpForm" action="{{ $editing ? route('teacher.lessonplans.update', $plan->id, false) : route('teacher.lessonplans.store', [], false) }}">
++        @csrf
++        @if ($editing) @method('PUT') @endif
++        <h2>{{ $editing ? 'Edit lesson plan' : 'New lesson plan' }}</h2>
++        <p>
++            <select name="class_name" id="lpClass" required>
++                @foreach ($classes as $c)<option value="{{ $c }}" @selected($v('class_name') === (string) $c)>Class {{ $c }}</option>@endforeach
++            </select>
++            <input name="subject" id="lpSubject" list="lpSubjects" placeholder="Subject" value="{{ $v('subject') }}" required autocomplete="off">
++            <datalist id="lpSubjects"></datalist>
++            <input type="date" name="plan_date" value="{{ $editing ? $plan->plan_date->toDateString() : old('plan_date', now()->toDateString()) }}" required>
++            <input name="duration" placeholder="Duration" value="{{ $v('duration', '40 minutes') }}" style="width:120px">
++        </p>
++        <p><input name="topic" id="lpTopic" dir="auto" placeholder="Topic / Chapter (مثال: Chapter 3 - Fractions)" value="{{ $v('topic') }}" required style="{{ $taStyle }}"></p>
++        <p><button type="button" id="lpTpl">📋 Template ڀريو</button> <span class="sd" style="font-size:13px">Subject ۽ Topic لکي پوءِ دٻايو؛ پوءِ سڀ ڪجهه تبديل ڪري سگهو ٿا.</span></p>
++
++        @foreach ([
++            'slos' => 'Student Learning Outcomes (SLOs)',
++            'materials' => 'Materials / Resources',
++            'introduction' => 'Introduction / Warm-up',
++            'activities' => 'Development / Activities',
++            'assessment' => 'Assessment',
++            'homework' => 'Homework',
++            'reflection' => 'Reflection (after the lesson, optional)',
++        ] as $k => $label)
++            <p><label><b>{{ $label }}</b><br><textarea name="{{ $k }}" id="lp_{{ $k }}" dir="auto" rows="{{ in_array($k, ['activities', 'slos']) ? 6 : 3 }}" style="{{ $taStyle }}">{{ $v($k) }}</textarea></label></p>
++        @endforeach
++
++        <p><button type="submit">{{ $editing ? 'Update / تبديلي محفوظ ڪريو' : 'Save / محفوظ ڪريو' }}</button>
++            @if ($editing) <a href="{{ route('teacher.lessonplans.index', [], false) }}">Cancel</a> @endif</p>
++    </form>
++    <script>
++    (function () {
++        var tpl = @json($templates), map = @json($subjectMap), fields = ['slos','materials','introduction','activities','assessment','homework'];
++        var cls = document.getElementById('lpClass'), sub = document.getElementById('lpSubject'), dl = document.getElementById('lpSubjects'), topic = document.getElementById('lpTopic');
++        function refill() {
++            var list = (map[cls.value] || []).slice();
++            ['English','Sindhi','Urdu','Mathematics','Science','Islamiyat','Social Studies','Computer','Drawing'].forEach(function (s) { if (list.indexOf(s) < 0) { list.push(s); } });
++            dl.innerHTML = '';
++            list.forEach(function (s) { var o = document.createElement('option'); o.value = s; dl.appendChild(o); });
++        }
++        cls.addEventListener('change', refill); refill();
++        function pick(subject) {
++            var s = (subject || '').toLowerCase(), best = 'default';
++            Object.keys(tpl).forEach(function (k) {
++                (tpl[k].match || []).forEach(function (m) {
++                    var hit = m.length > 3 ? s.indexOf(m) >= 0 : new RegExp('(^|[^a-z])' + m + '($|[^a-z])').test(s);
++                    if (hit) { best = k; }
++                });
++            });
++            return tpl[best];
++        }
++        document.getElementById('lpTpl').addEventListener('click', function () {
++            var t = pick(sub.value), name = (topic.value || '').trim() || 'the topic';
++            var has = fields.some(function (f) { return document.getElementById('lp_' + f).value.trim() !== ''; });
++            if (has && !confirm('موجوده لکيل ختم ڪري Template ڀريان؟')) { return; }
++            fields.forEach(function (f) { document.getElementById('lp_' + f).value = (t[f] || '').split('{topic}').join(name); });
++        });
++    })();
++    </script>
++    @endif
++
++    @if ($ready && ! $editing)
++    <h2>My lesson plans <span class="sd">/ منهنجا منصوبا</span></h2>
++    <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%">
++        <tr><th>Date</th><th>Class</th><th>Subject</th><th>Topic</th><th></th></tr>
++        @forelse ($items as $p)
++        <tr>
++            <td>{{ $p->plan_date->format('d-m-Y') }}</td>
++            <td>{{ $p->class_name }}</td>
++            <td>{{ $p->subject }}</td>
++            <td>{{ $p->topic }}</td>
++            <td style="white-space:nowrap">
++                <a href="{{ route('teacher.lessonplans.print', $p->id, false) }}" target="_blank">Print</a> |
++                <a href="{{ route('teacher.lessonplans.edit', $p->id, false) }}">Edit</a>
++                <form method="POST" action="{{ route('teacher.lessonplans.destroy', $p->id, false) }}" style="display:inline" onsubmit="return confirm('هي منصوبو ڊليٽ ڪرڻو آهي؟')">
++                    @csrf @method('DELETE')
++                    <button type="submit">Delete</button>
++                </form>
++            </td>
++        </tr>
++        @empty
++        <tr><td colspan="5"><span class="sd">اڃا ڪو Lesson Plan محفوظ نه ڪيو ويو آهي.</span></td></tr>
++        @endforelse
++    </table>
++    @endif
++@endsection
+diff --git a/resources/views/teacher/lesson-plans/print.blade.php b/resources/views/teacher/lesson-plans/print.blade.php
+new file mode 100644
+index 0000000..7e40f8b
+--- /dev/null
++++ b/resources/views/teacher/lesson-plans/print.blade.php
+@@ -0,0 +1,52 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Lesson Plan - {{ $p->subject }} - Class {{ $p->class_name }} - {{ $p->plan_date->format('d-m-Y') }}</title>
++@php
++    $logo = file_exists(public_path('images/logo-glow.png')) ? asset('images/logo-glow.png') : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : asset('images/lc/emblem.jpg'));
++    $schoolName = $school->name ?? 'Government Boys Lower Secondary School Garho';
++    $sections = ['slos' => 'Student Learning Outcomes (SLOs)', 'materials' => 'Materials / Resources', 'introduction' => 'Introduction / Warm-up', 'activities' => 'Development / Activities', 'assessment' => 'Assessment', 'homework' => 'Homework', 'reflection' => 'Reflection'];
++@endphp
++<style>
++    @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
++    @page { size: A4; margin: 14mm; }
++    * { box-sizing: border-box; }
++    body { font-family: 'SindhiAuto', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, Arial, Helvetica, sans-serif; color: #111; font-size: 13px; margin: 0; padding: 14px; }
++    .head { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #075C42; padding-bottom: 8px; margin-bottom: 10px; }
++    .head img { width: 56px; height: 56px; object-fit: contain; }
++    .head h1 { font-size: 17px; margin: 0; color: #075C42; } .head p { margin: 2px 0 0; font-size: 12px; }
++    h2 { text-align: center; font-size: 16px; letter-spacing: 1px; margin: 8px 0; }
++    table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
++    td, th { border: 1px solid #444; padding: 6px 8px; vertical-align: top; text-align: start; }
++    th { background: #E4F3F1; width: 24%; }
++    .sec { white-space: pre-wrap; min-height: 34px; line-height: 1.5; }
++    .sign { display: flex; justify-content: space-between; margin-top: 46px; font-size: 12px; }
++    .sign div { border-top: 1px solid #111; padding-top: 4px; width: 40%; text-align: center; }
++    .noprint { margin-bottom: 10px; } .noprint button { padding: 8px 18px; font-size: 14px; }
++    @media print { .noprint { display: none; } body { padding: 0; } }
++</style>
++</head>
++<body>
++<div class="noprint"><button onclick="window.print()">🖨️ Print</button></div>
++<div class="head">
++    <img src="{{ $logo }}" alt="">
++    <div><h1>{{ $schoolName }}</h1><p>Town Committee Garho, Taluka Ghorabari, District Thatta</p></div>
++</div>
++<h2>DAILY LESSON PLAN</h2>
++<table>
++    <tr><th>Teacher</th><td>{{ $p->teacher_name }}</td><th>Date</th><td>{{ $p->plan_date->format('d-m-Y') }}</td></tr>
++    <tr><th>Class</th><td>{{ $p->class_name }}</td><th>Subject</th><td>{{ $p->subject }}</td></tr>
++    <tr><th>Topic</th><td dir="auto">{{ $p->topic }}</td><th>Duration</th><td>{{ $p->duration }}</td></tr>
++</table>
++<table>
++    @foreach ($sections as $k => $label)
++        @if ($k !== 'reflection' || ! empty($p->reflection))
++        <tr><th>{{ $label }}</th><td class="sec" dir="auto">{{ $p->{$k} }}</td></tr>
++        @endif
++    @endforeach
++</table>
++<div class="sign"><div>Teacher</div><div>Head Master</div></div>
++</body>
++</html>
+diff --git a/routes/web.php b/routes/web.php
+index f892866..1ae3cd9 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -375,3 +375,19 @@ Route::middleware(['auth', 'role:admin,teacher'])->group(function () {
+     Route::get('/marks-entry/my-results', [$rc, 'myResults'])->name('results.mine');
+     Route::get('/marks-entry/subject-sheet', [$rc, 'printSubject'])->name('results.subject');
+ });
++
++// Daily lesson plans: teachers write/print their own; admin can view and print all.
++Route::middleware(['auth', 'role:teacher'])->prefix('teacher/lesson-plans')->name('teacher.lessonplans.')->group(function () {
++    $c = \App\Http\Controllers\LessonPlanController::class;
++    Route::get('/', [$c, 'index'])->name('index');
++    Route::post('/', [$c, 'store'])->name('store');
++    Route::get('/{id}/edit', [$c, 'edit'])->whereNumber('id')->name('edit');
++    Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
++    Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
++    Route::get('/{id}/print', [$c, 'printPlan'])->whereNumber('id')->name('print');
++});
++Route::middleware(['auth', 'role:admin'])->prefix('admin/lesson-plans')->name('admin.lessonplans.')->group(function () {
++    $c = \App\Http\Controllers\LessonPlanController::class;
++    Route::get('/', [$c, 'adminIndex'])->name('index');
++    Route::get('/{id}/print', [$c, 'printPlan'])->whereNumber('id')->name('print');
++});
