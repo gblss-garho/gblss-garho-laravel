@@ -1,0 +1,252 @@
+diff --git a/app/Console/Commands/HealthCheck.php b/app/Console/Commands/HealthCheck.php
+new file mode 100644
+index 0000000..a24920d
+--- /dev/null
++++ b/app/Console/Commands/HealthCheck.php
+@@ -0,0 +1,84 @@
++<?php
++
++namespace App\Console\Commands;
++
++use App\Support\HealthChecks;
++use Illuminate\Console\Command;
++use Illuminate\Support\Facades\Log;
++use Illuminate\Support\Facades\Mail;
++
++class HealthCheck extends Command
++{
++    protected $signature = 'site:health {--test : Send only a test email} {--always : Send the email even when everything is fine}';
++
++    protected $description = 'Check database, backup, disk, SSL and errors; email the admin when something is wrong (and a short OK note every Sunday)';
++
++    public function handle(): int
++    {
++        $to = config('monitor.email_to') ?: config('backup.email_to');
++        $site = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'site';
++
++        if ($this->option('test')) {
++            return $this->send($to, "[{$site}] Test email", 'ھي هڪ آزمائشي ميل آهي. جيڪڏهن توهان کي ملي ته الرٽ صحيح ڪم ڪندا.') ? self::SUCCESS : self::FAILURE;
++        }
++
++        $checks = [
++            HealthChecks::database(),
++            HealthChecks::backup((int) config('monitor.backup_max_hours', 36)),
++            HealthChecks::disk((float) config('monitor.disk_min_percent', 10)),
++            HealthChecks::ssl((string) config('app.url'), (int) config('monitor.ssl_warn_days', 14)),
++            HealthChecks::errors((int) config('monitor.error_threshold', 10)),
++        ];
++
++        $lines = [];
++        $bad = 0;
++        foreach ($checks as $c) {
++            $lines[] = ($c['ok'] ? '✔ ' : '✘ ').$c['msg'];
++            $bad += $c['ok'] ? 0 : 1;
++        }
++        foreach ($lines as $l) {
++            $this->line($l);
++        }
++
++        $sunday = now('Asia/Karachi')->isSunday();
++        if ($bad === 0 && ! $sunday && ! $this->option('always')) {
++            return self::SUCCESS;
++        }
++
++        $subject = $bad
++            ? "[{$site}] ڌيان: {$bad} مسئلا"
++            : "[{$site}] سڀ ٺيڪ آهي (هفتيوار رپورٽ)";
++        $body = implode("\n", $lines)."\n\n".now('Asia/Karachi')->format('Y-m-d H:i').' (Asia/Karachi)';
++
++        if ($bad) {
++            Log::warning('site:health found '.$bad.' problem(s)');
++        }
++        $this->send($to, $subject, $body);
++
++        return $bad ? self::FAILURE : self::SUCCESS;
++    }
++
++    private function send(?string $to, string $subject, string $body): bool
++    {
++        if (! $to) {
++            $this->warn('MONITOR_EMAIL_TO سيٽ ناهي، ميل نه موڪلي وئي.');
++
++            return false;
++        }
++        if (in_array(config('mail.default'), ['log', 'array'], true)) {
++            $this->warn('MAIL_MAILER اڃا "log" آهي، ميل نه موڪلي وئي.');
++
++            return false;
++        }
++        try {
++            Mail::raw($body, fn ($m) => $m->to($to)->subject($subject));
++            $this->info('ميل موڪلي وئي.');
++
++            return true;
++        } catch (\Throwable $e) {
++            $this->warn('ميل نه وڃي سگهي: '.$e->getMessage());
++
++            return false;
++        }
++    }
++}
+diff --git a/app/Support/HealthChecks.php b/app/Support/HealthChecks.php
+new file mode 100644
+index 0000000..3d6504e
+--- /dev/null
++++ b/app/Support/HealthChecks.php
+@@ -0,0 +1,129 @@
++<?php
++
++namespace App\Support;
++
++use Illuminate\Support\Facades\DB;
++
++/**
++ * Small, read-only health checks used by `php artisan site:health`.
++ * Each check returns ['ok' => bool, 'msg' => string] and never throws.
++ * A check that cannot be performed returns ok=true with 'skip' => true.
++ */
++class HealthChecks
++{
++    public static function database(): array
++    {
++        try {
++            DB::select('select 1');
++
++            return ['ok' => true, 'msg' => 'Database ٺيڪ آهي'];
++        } catch (\Throwable $e) {
++            return ['ok' => false, 'msg' => 'Database سان ڳنڍجي نٿو سگهجي'];
++        }
++    }
++
++    public static function backup(int $maxHours = 36): array
++    {
++        try {
++            $files = array_values(array_filter(BackupCheck::files(), 'is_file'));
++        } catch (\Throwable $e) {
++            return ['ok' => true, 'skip' => true, 'msg' => 'Backup جي جاچ ممڪن نه ٿي'];
++        }
++        if (! $files) {
++            return ['ok' => false, 'msg' => 'ڪو به backup فائل نه ملي'];
++        }
++        usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
++        $f = $files[0];
++        $hours = (time() - filemtime($f)) / 3600;
++        if ($hours > $maxHours) {
++            return ['ok' => false, 'msg' => sprintf('سڀ کان نئون backup %d ڪلاڪ پراڻو آهي (%s)', $hours, basename($f))];
++        }
++
++        return ['ok' => true, 'msg' => sprintf('Backup تازو آهي (%s، %d ڪلاڪ اڳ)', basename($f), round($hours))];
++    }
++
++    public static function disk(float $minFreePercent = 10.0, ?string $path = null): array
++    {
++        $path ??= storage_path();
++        $free = @disk_free_space($path);
++        $total = @disk_total_space($path);
++        if (! $free || ! $total) {
++            return ['ok' => true, 'skip' => true, 'msg' => 'Disk جي جاچ ممڪن نه ٿي'];
++        }
++        $pct = $free / $total * 100;
++        $mb = round($free / 1048576);
++        if ($pct < $minFreePercent) {
++            return ['ok' => false, 'msg' => sprintf('Disk تي رڳو %.1f%% جاءِ بچي آهي (%d MB)', $pct, $mb)];
++        }
++
++        return ['ok' => true, 'msg' => sprintf('Disk تي %.0f%% جاءِ خالي آهي', $pct)];
++    }
++
++    public static function ssl(?string $url, int $warnDays = 14): array
++    {
++        $skip = fn (string $m) => ['ok' => true, 'skip' => true, 'msg' => $m];
++        $host = $url ? parse_url($url, PHP_URL_HOST) : null;
++        if (! $host || parse_url($url, PHP_URL_SCHEME) !== 'https' || in_array($host, ['localhost', '127.0.0.1'], true)) {
++            return $skip('SSL جي جاچ ڇڏي وئي (APP_URL https ناهي)');
++        }
++        if (! function_exists('openssl_x509_parse')) {
++            return $skip('SSL جي جاچ ممڪن نه ٿي');
++        }
++        $ctx = stream_context_create(['ssl' => [
++            'capture_peer_cert' => true, 'SNI_enabled' => true, 'peer_name' => $host,
++            'verify_peer' => false, 'verify_peer_name' => false,
++        ]]);
++        $c = @stream_socket_client("ssl://{$host}:443", $en, $es, 5, STREAM_CLIENT_CONNECT, $ctx);
++        if (! $c) {
++            return $skip('SSL جي جاچ ممڪن نه ٿي (سرور کان ڳنڍ نه ٿي)');
++        }
++        $params = stream_context_get_params($c);
++        fclose($c);
++        $cert = $params['options']['ssl']['peer_certificate'] ?? null;
++        $info = $cert ? @openssl_x509_parse($cert) : null;
++        if (! $info || empty($info['validTo_time_t'])) {
++            return $skip('SSL جي جاچ ممڪن نه ٿي');
++        }
++        $days = (int) floor(($info['validTo_time_t'] - time()) / 86400);
++        if ($days < 0) {
++            return ['ok' => false, 'msg' => 'SSL certificate ختم ٿي چڪو آهي'];
++        }
++        if ($days < $warnDays) {
++            return ['ok' => false, 'msg' => "SSL certificate {$days} ڏينهن ۾ ختم ٿيندو، تجديد ڪريو"];
++        }
++
++        return ['ok' => true, 'msg' => "SSL certificate {$days} ڏينهن لاءِ صحيح آهي"];
++    }
++
++    /** Counts ERROR-or-worse lines written to storage/logs in the last $hours hours. Counts only, never message text. */
++    public static function errors(int $threshold = 10, int $hours = 24, ?string $dir = null): array
++    {
++        $dir ??= storage_path('logs');
++        $since = time() - $hours * 3600;
++        $count = 0;
++        foreach (glob($dir.'/laravel*.log') ?: [] as $f) {
++            if (! is_file($f) || filemtime($f) < $since) {
++                continue;
++            }
++            $fh = @fopen($f, 'rb');
++            if (! $fh) {
++                continue;
++            }
++            fseek($fh, max(0, filesize($f) - 1048576));
++            $txt = (string) stream_get_contents($fh);
++            fclose($fh);
++            if (preg_match_all('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})[^\]]*\] \S+\.(?:ERROR|CRITICAL|ALERT|EMERGENCY):/m', $txt, $m)) {
++                foreach ($m[1] as $ts) {
++                    if (strtotime($ts) >= $since) {
++                        $count++;
++                    }
++                }
++            }
++        }
++        if ($count >= $threshold) {
++            return ['ok' => false, 'msg' => "پويون {$hours} ڪلاڪن ۾ {$count} ايررون لاگ ۾ آيون، storage/logs ڏسو"];
++        }
++
++        return ['ok' => true, 'msg' => "پويون {$hours} ڪلاڪن ۾ {$count} ايررون"];
++    }
++}
+diff --git a/config/monitor.php b/config/monitor.php
+new file mode 100644
+index 0000000..c735e0a
+--- /dev/null
++++ b/config/monitor.php
+@@ -0,0 +1,12 @@
++<?php
++
++return [
++    // Where health alerts go. Set MONITOR_EMAIL_TO in the server .env (never commit an address).
++    // If empty, the command falls back to BACKUP_EMAIL_TO.
++    'email_to' => env('MONITOR_EMAIL_TO'),
++
++    'backup_max_hours' => 36,
++    'disk_min_percent' => 10,
++    'ssl_warn_days' => 14,
++    'error_threshold' => 10,
++];
+diff --git a/routes/console.php b/routes/console.php
+index ce6586a..dc711c0 100644
+--- a/routes/console.php
++++ b/routes/console.php
+@@ -16,3 +16,4 @@ Schedule::command('db:backup')->dailyAt('02:30')->timezone('Asia/Karachi');
+ Schedule::command('ai-tutor:prune')->dailyAt('03:15')->timezone('Asia/Karachi');
+ Schedule::command('attendance:prune-photos')->dailyAt('03:30')->timezone('Asia/Karachi');
+ Schedule::command('activity:prune')->weeklyOn(0, '03:45')->timezone('Asia/Karachi');
++Schedule::command('site:health')->dailyAt('08:00')->timezone('Asia/Karachi');
