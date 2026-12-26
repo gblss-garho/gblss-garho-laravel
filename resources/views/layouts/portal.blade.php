@@ -12,8 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
-        @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; }
-        @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+        @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0000-0635, U+0637-0683, U+0685-FFFF; }
+        @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0600-0635, U+0637-0683, U+0685-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
         :root { --g:#0F5132; --g2:#1B7A4D; --g3:#0a3a24; --gold:#DBB43C; --gold2:#c9a22c; --bg:#F7F5EE; --ink:#2b2b2b; --muted:#6b6b6b; --red:#9b2c2c; }
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; }
@@ -23,8 +23,8 @@
         body.has-bg::before { content:""; position:fixed; inset:0; z-index:-1; background: linear-gradient(#F7F5EFF2,#F7F5EFF2), var(--bgimg) center/cover no-repeat; }
         .wrap { width:100%; max-width: 1000px; margin: 0 auto; padding: 0 16px; }
 
-        /* Sindhi text uses CustomSindhi (the home-page hero look). Its ڄ looks like ڃ, so words containing ڄ get Noto Naskh Arabic (.sd-j, added by script below). */
-        .sd-j, .sd.sd-j { font-family: 'Noto Naskh Arabic', serif !important; }
+        /* Sindhi text uses CustomSindhi. Its ض and ڄ are missing or wrong, so those two letters (and only those letters) are left out of the font's unicode-range above and are drawn by Noto Naskh Arabic from the font stack. No spans, so layouts are never split. */
+        input.ur, textarea.ur, select.ur { line-height:1.7; }
         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
         .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
         .sd, .err, .ok { unicode-bidi: plaintext; }
@@ -324,6 +324,7 @@ body.pub-sb .sb-burger { display:inline-block; }
             ['ID Card', route('public.id-cards', [], false), 'id-cards*'],
             ['Staff ID Card', route('public.id-cards.staff', [], false), 'id-cards/staff*'],
             ['Admit Card', route('public.admit-card', [], false), 'admit-card*'],
+            ['Dictionary', route('public.dictionary', [], false), 'dictionary*'],
             ['E-Library', route('public.elibrary', [], false), 'e-library*'],
             ['Kids Corner', route('public.kids-corner', [], false), 'kids-corner*'],
             ['Library Manage', route('elibrary.manage', [], false), 'e-library/manage*'],
@@ -603,11 +604,11 @@ body.pub-sb .sb-burger { display:inline-block; }
                 $navGroups[$g][] = $item;
             }
             // chips and links follow the order in the map above, not the order the tabs happen to be listed in
-            $order = array_keys($gm);
+            $order = array_keys($gm); sort($order, SORT_NATURAL | SORT_FLAG_CASE);
             $navGroups = array_replace(array_intersect_key(array_flip($order), $navGroups), $navGroups);
             $slots = array_values(array_filter(array_keys($navTop), fn ($i) => $navTop[$i][0] === 'group'));
             foreach (array_keys($navGroups) as $k => $gName) { $navTop[$slots[$k]] = ['group', $gName]; }
-            foreach ($navGroups as $gName => $its) { usort($its, fn ($a, $b) => array_search($a[0], $gm[$gName]) <=> array_search($b[0], $gm[$gName])); $navGroups[$gName] = $its; }
+            foreach ($navGroups as $gName => $its) { usort($its, fn ($a, $b) => strcasecmp($a[0], $b[0])); $navGroups[$gName] = $its; }
             $activeGroup = null;
             foreach ($navGroups as $g => $items) { foreach ($items as $it) { if (request()->is($it[2])) { $activeGroup = $g; } } }
         @endphp
@@ -707,7 +708,10 @@ body.pub-sb .sb-burger { display:inline-block; }
         @php
             $moreTop = []; $moreG = [];
             foreach ($more as $it) { $g = $groupOf[$it[0]] ?? null; if ($g === null) { $moreTop[] = $it; } else { $moreG[$g][] = $it; } }
-            $moreG = array_replace(array_intersect_key(array_flip(array_keys($gm)), $moreG), $moreG);
+            $gmKeys = array_keys($gm); sort($gmKeys, SORT_NATURAL | SORT_FLAG_CASE);
+            $moreG = array_replace(array_intersect_key(array_flip($gmKeys), $moreG), $moreG);
+            usort($moreTop, fn ($a, $b) => strcasecmp($a[0], $b[0]));
+            foreach ($moreG as $gk => $gi) { usort($gi, fn ($a, $b) => strcasecmp($a[0], $b[0])); $moreG[$gk] = $gi; }
         @endphp
         @foreach ($moreTop as [$label, $url, $pattern, $icon])
             <a href="{{ $url }}" class="{{ request()->is($pattern) ? 'on' : '' }}"><span class="ic">{{ $icon }}</span><span class="lb">{{ $tr($label) }}</span><span class="ar">&rsaquo;</span></a>
@@ -789,24 +793,6 @@ body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease;
 </footer>
 <script>
 (function () {
-    // Wrap whole words containing ڄ (U+0684) or ض (U+0636) so they are drawn in Noto Naskh Arabic, which has the right glyph (the Sindhi font draws ڄ like ڃ and ض without its dot).
-    var NASKH = /[\u0684\u0636]/;
-    function wrap(root) {
-        var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], n;
-        while ((n = w.nextNode())) {
-            var p = n.parentNode && n.parentNode.nodeName;
-            if (NASKH.test(n.nodeValue) && p !== 'SCRIPT' && p !== 'STYLE' && p !== 'TEXTAREA' && !(n.parentNode.closest && n.parentNode.closest('.ur,.dc-ur'))) { nodes.push(n); }
-        }
-        nodes.forEach(function (t) {
-            var frag = document.createDocumentFragment();
-            t.nodeValue.split(/(\s+)/).forEach(function (part) {
-                if (NASKH.test(part)) {
-                    var s = document.createElement('span'); s.className = 'sd-j'; s.textContent = part; frag.appendChild(s);
-                } else { frag.appendChild(document.createTextNode(part)); }
-            });
-            t.parentNode.replaceChild(frag, t);
-        });
-    }
     // Urdu text gets the Urdu font. Urdu is recognised by letters Sindhi does not use (including ہ and ی) and by the absence of Sindhi's own letters.
     // A text that mixes both (for example a dictionary line) is split word by word, so only the Urdu words use the Urdu font.
     var URDU = /[\u06D2\u0679\u0688\u0691\u06BA\u06C1\u06C2\u06C3\u06CC\u06D3]/, SINDHI = /[\u067A\u067B\u067D\u067F\u0680\u0683\u0684\u0687\u068A\u068C\u068D\u068F\u0699\u06A6\u06AA\u06B1\u06B3\u06BB\u06BF]/;
@@ -848,9 +834,18 @@ body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease;
             if (URDU.test(ph) && !SINDHI.test(ph)) { f.classList.add('ur'); }
         });
     }
+    // Urdu typed or stored inside input boxes (for example the admin dictionary) gets the Urdu font too.
+    function markField(f) {
+        if (/^(checkbox|radio|file|hidden|number|date|time|email|password|submit|button)$/.test(f.type)) { return; }
+        var v = f.value || '';
+        if (URDU.test(v) && !SINDHI.test(v)) { f.classList.add('ur'); f.setAttribute('dir', 'rtl'); }
+        else if (f.classList.contains('ur') && !URDU.test(f.getAttribute('placeholder') || '')) { f.classList.remove('ur'); if (f.getAttribute('dir') === 'rtl') { f.removeAttribute('dir'); } }
+    }
+    function markFields(root) { root.querySelectorAll('input,textarea').forEach(markField); }
+    document.addEventListener('input', function (e) { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.nodeName)) { markField(e.target); } });
     document.addEventListener('DOMContentLoaded', function () {
-        markUrdu(document.body); wrap(document.body);
-        var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { markUrdu(document.body); }, 150); }).observe(document.body, { childList: true, subtree: true });
+        markUrdu(document.body); markFields(document);
+        var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { markUrdu(document.body); markFields(document); }, 150); }).observe(document.body, { childList: true, subtree: true });
     });
 })();
 </script>

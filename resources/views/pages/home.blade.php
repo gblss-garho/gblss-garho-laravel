@@ -89,7 +89,7 @@
     .hm-lp q { display:block; font-family:'Noto Serif','CustomSindhi','Noto Naskh Arabic',serif; font-style:italic; font-size:16px; line-height:1.7; color:#17231F; quotes:"\201C" "\201D"; }
     .hm-lp .who { color:#075C42; font-weight:700; margin-top:10px; font-size:15px; }
     .hm-lp details summary { cursor:pointer; color:#0B7A5B; font-weight:700; font-size:13px; margin-top:6px; }
-    .hm-live { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin:-14px 0 40px; }
+    .hm-live { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin:-14px 0 40px; align-items:start; }
     .hm-lc { background:#fff; border:1px solid #E4EBE7; border-radius:18px; padding:18px; box-shadow:0 6px 18px rgba(11,79,74,.07); }
     .hm-lc h3 { margin:0 0 12px; font-family:'Baloo 2','CustomSindhi','Noto Naskh Arabic',serif; font-size:16px; color:#075C42; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .hm-lc h3 small { font-size:12px; color:#66736D; font-weight:500; }
@@ -100,9 +100,11 @@
     .hm-lg div { text-align:center; background:#F4F8F6; border-radius:12px; padding:12px 4px; }
     .hm-lg b { display:block; font-size:24px; font-weight:800; color:#075C42; font-variant-numeric:tabular-nums; }
     .hm-lg span { font-size:12px; color:#66736D; }
-    .hm-hol { display:flex; flex-direction:column; justify-content:center; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
-    .hm-hol .big { font-size:30px; font-weight:800; color:#6b4e00; line-height:1.2; margin:4px 0; }
-    .hm-hol .nm { font-size:16px; font-weight:700; color:#3b2a00; } .hm-hol .dt { font-size:12px; color:#6b4e00; opacity:.85; }
+    .hm-hol { display:flex; flex-direction:column; justify-content:flex-start; align-self:start; padding:14px 16px; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
+    .hm-hol h3 { margin:0 0 6px; }
+    /* font-weight stays normal: CustomSindhi has no bold face, and a faux-bold copy loses the dots of letters like ڀ ڻ */
+    .hm-hol .big { font-size:22px; font-weight:400; color:#6b4e00; line-height:1.5; margin:2px 0 4px; }
+    .hm-hol .nm { font-size:15px; font-weight:700; color:#3b2a00; } .hm-hol .dt { font-size:12px; color:#6b4e00; opacity:.85; }
     .hm-time { font-family:'JetBrains Mono',ui-monospace,monospace; font-size:34px; font-weight:800; color:#075C42; line-height:1.1; font-variant-numeric:tabular-nums; }
     .hm-time small { font-size:18px; opacity:.7; } .hm-time em { font-style:normal; font-size:14px; color:#B98D08; margin-left:4px; }
     .hm-date { font-size:13px; color:#66736D; margin-top:4px; }
