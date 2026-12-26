@@ -28,6 +28,13 @@
             <div class="pane-b">@include('pages._upcoming-papers', ['papers' => $papers, 'showClass' => count($myC) !== 1])</div>
         </div>
     @endif
+    @php $vacNow = \App\Support\Vacation::current(); @endphp
+    @if ($vacNow)
+        <div class="att-card" style="padding:16px 18px;border-radius:16px;background:#FFF1E4;border:1px solid #F2C79B;color:#8a4b08;font-weight:700;margin:0 0 14px">
+            <span class="sd">❄️ {{ $vacNow['message'] ?? 'سياري جي موڪلن جون مبارڪون!' }} اسڪول بند آهي، شاگردن ۽ استادن جي حاضري نه لڳندي.</span>
+            @if (! empty($vacNow['reopen']))<small class="sd" style="display:block;font-weight:500;margin-top:4px">اسڪول کلڻ جي تاريخ: <span dir="ltr">{{ \Carbon\Carbon::parse($vacNow['reopen'])->format('d M Y') }}</span></small>@endif
+        </div>
+    @endif
     <p class="sd sd-note">پنهنجي ڪلاس جي حاضري، Homework ۽ موڪل جون درخواستون هتان سنڀاليو.</p>
 
     <div class="pane">

@@ -9,7 +9,14 @@
 
     @include('partials.admin-alerts')
 
-    @if (! empty($att))
+    @php $vacNow = \App\Support\Vacation::current(); @endphp
+    @if ($vacNow)
+        <div class="att-card" style="padding:16px 18px;border-radius:16px;background:#FFF1E4;border:1px solid #F2C79B;color:#8a4b08;font-weight:700;margin:0 0 14px">
+            <span class="sd">❄️ {{ $vacNow['message'] ?? 'سياري جي موڪلن جون مبارڪون!' }} اسڪول بند آهي، شاگردن ۽ استادن جي حاضري نه لڳندي.</span>
+            @if (! empty($vacNow['reopen']))<small class="sd" style="display:block;font-weight:500;margin-top:4px">اسڪول کلڻ جي تاريخ: <span dir="ltr">{{ \Carbon\Carbon::parse($vacNow['reopen'])->format('d M Y') }}</span></small>@endif
+        </div>
+    @endif
+    @if (! empty($att) && ! $vacNow)
         <link rel="stylesheet" href="{{ asset('css/attendance-overview.css') }}">
         <section class="att-card">
             <h2><span>اڄ جي حاضري &middot; {{ $att['date']->format('D, j M') }}</span><a href="{{ route('admin.attendance-overview', [], false) }}">پورو رڪارڊ</a></h2>

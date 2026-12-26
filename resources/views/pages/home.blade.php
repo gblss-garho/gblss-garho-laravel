@@ -106,10 +106,13 @@
         .hm-clock .hm-ckt { flex:0 0 auto; }
         .hm-clock .hm-ckw { flex:1 1 auto; min-width:260px; }
         .hm-clock .hm-wx { margin-top:0; padding-top:0; border-top:0; }
-        .hm-clock .hm-vac { flex:1 1 100%; margin:0; }
+        .hm-clock .hm-vac { flex:1 1 300px; margin:0; align-self:center; }
         .hm-live > .hm-hol { grid-column:1 / -1; align-self:stretch; flex-direction:row; align-items:center; gap:10px 28px; flex-wrap:wrap; }
         .hm-hol h3 { margin:0; } .hm-hol .big { margin:0; }
     }
+    .hm-occ { margin:0 0 12px; padding:12px 18px; border-radius:14px; background:linear-gradient(90deg,#FFF4D6,#FDE4A8); border:1px solid #E5BF5A; color:#6b4e00; font-weight:700; font-size:16px; text-align:center; box-shadow:0 4px 12px rgba(201,162,39,.15); }
+    .hm-occ .e { font-size:22px; vertical-align:middle; }
+    .hm-fx { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:30; }
     .hm-hol { display:flex; flex-direction:column; justify-content:flex-start; align-self:start; padding:14px 16px; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
     .hm-hol h3 { margin:0 0 6px; }
     /* font-weight stays normal: CustomSindhi has no bold face, and a faux-bold copy loses the dots of letters like ڀ ڻ */
@@ -183,6 +186,37 @@
         $holN = max(0, abs((int) \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse(substr((string) $nextHoliday->date, 0, 10)), false)));
     }
 @endphp
+@php
+    // occasions: fixed dates from config/occasions.php, plus Eid from the school calendar
+    $nowK = now('Asia/Karachi');
+    $md = $nowK->format('m-d');
+    $occ = [];
+    foreach ((array) config('occasions.list', []) as $o) {
+        $a = $o['start']; $z = $o['end'];
+        $in = $a <= $z ? ($md >= $a && $md <= $z) : ($md >= $a || $md <= $z);
+        if ($in) {
+            $o['text'] = str_replace([':year', ':next'], [$nowK->format('Y'), $nowK->copy()->addYear()->format('Y')], $o['text']);
+            $occ[] = $o;
+        }
+    }
+    if (! empty($nextHoliday) && $holN !== null && $holN <= 1 && preg_match('/eid/i', (string) $nextHoliday->title)) {
+        $occ[] = ['key' => 'eid', 'emoji' => '🌙', 'theme' => 'confetti', 'text' => 'عيد مبارڪ! تقبل الله منا و منكم.'];
+    }
+    $fx = null;
+    if (config('occasions.effects', true)) {
+        foreach ($occ as $o) { if (($o['theme'] ?? 'none') !== 'none') { $fx = $o['theme']; break; } }
+        if ($fx === null) {
+            $w = (array) config('occasions.winter', []);
+            if (! empty($w['start']) && ! empty($w['end'])) {
+                $a = $w['start']; $z = $w['end'];
+                if ($a <= $z ? ($md >= $a && $md <= $z) : ($md >= $a || $md <= $z)) { $fx = 'snow'; }
+            }
+        }
+    }
+@endphp
+@foreach ($occ as $o)
+    <div class="hm-occ sd"><span class="e">{{ $o['emoji'] }}</span> {{ $o['text'] }}</div>
+@endforeach
 <div class="hm-live">
     <div class="hm-lc hm-clock">
       <div class="hm-ckt">
@@ -214,7 +248,7 @@
             </div>
         @endif
     </div>
-    @if (! empty($attT))
+    @if (! empty($attT) && ! $vacOn)
         <div class="hm-lc">
             <h3 class="sd"><span class="hm-dot"></span>اڄ جي حاضري <small>({{ $attT['classes'] }} ڪلاس)</small></h3>
             <div class="hm-lg">
@@ -233,6 +267,45 @@
         </div>
     @endif
 </div>
+@if ($fx)
+<canvas class="hm-fx" id="hmFx" data-fx="{{ $fx }}" aria-hidden="true"></canvas>
+<script>
+(function () {
+    var c = document.getElementById('hmFx');
+    if (!c || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { if (c) { c.remove(); } return; }
+    var ctx = c.getContext('2d'), mode = c.getAttribute('data-fx'), W = 0, H = 0, P = [], raf = 0, t0 = Date.now(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cols = ['#E53935', '#FDD835', '#43A047', '#1E88E5', '#8E24AA', '#FB8C00'];
+    function size() { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function make(top) {
+        var o = { x: Math.random() * W, y: top ? -10 - Math.random() * H : Math.random() * H, r: 1.5 + Math.random() * 3, v: 0.5 + Math.random() * 1.1, p: Math.random() * 6.28, s: 0.01 + Math.random() * 0.02 };
+        if (mode === 'confetti') { o.w = 6 + Math.random() * 5; o.h = 10 + Math.random() * 6; o.v = 1.5 + Math.random() * 2.2; o.c = cols[(Math.random() * cols.length) | 0]; o.a = Math.random() * 6.28; }
+        if (mode === 'flags') { o.v = 0.7 + Math.random() * 0.8; o.f = 14 + Math.random() * 10; }
+        return o;
+    }
+    function init() { size(); var n = Math.min(mode === 'confetti' ? 90 : 60, Math.floor(W / (mode === 'snow' ? 14 : 18))); P = []; for (var i = 0; i < n; i++) { P.push(make(false)); } }
+    function frame() {
+        ctx.clearRect(0, 0, W, H);
+        var fade = 1;
+        if (mode === 'confetti') { var el = (Date.now() - t0) / 1000; if (el > 30) { c.remove(); return; } if (el > 24) { fade = (30 - el) / 6; } }
+        ctx.globalAlpha = fade;
+        for (var i = 0; i < P.length; i++) {
+            var o = P[i]; o.y += o.v; o.p += o.s; o.x += Math.sin(o.p) * (mode === 'snow' ? 0.6 : 1.1);
+            if (o.y > H + 20) { if (mode === 'confetti' && fade < 1) { continue; } P[i] = make(true); o = P[i]; o.y = -12; }
+            if (mode === 'snow') { ctx.beginPath(); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.shadowColor = 'rgba(120,150,190,.55)'; ctx.shadowBlur = 3; ctx.arc(o.x, o.y, o.r, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0; }
+            else if (mode === 'confetti') { o.a += 0.08; ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a); ctx.fillStyle = o.c; ctx.fillRect(-o.w / 2, -o.h / 2, o.w, o.h * Math.abs(Math.cos(o.a * 0.6)) + 2); ctx.restore(); }
+            else { ctx.font = o.f + 'px serif'; ctx.fillText('🇵🇰', o.x, o.y); }
+        }
+        ctx.globalAlpha = 1;
+        raf = requestAnimationFrame(frame);
+    }
+    function start() { if (!raf) { raf = requestAnimationFrame(frame); } }
+    function stop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { stop(); } else { start(); } });
+    addEventListener('resize', function () { size(); });
+    init(); start();
+})();
+</script>
+@endif
 <script>
 (function () {
     var hm = document.getElementById('hmHM'), sc = document.getElementById('hmS'), ap = document.getElementById('hmAP'), dt = document.getElementById('hmDate');
