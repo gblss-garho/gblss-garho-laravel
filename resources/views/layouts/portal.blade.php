@@ -837,7 +837,8 @@ body:not(.has-sb) .sb.open { visibility:visible; transition:transform .22s ease;
     // Urdu typed or stored inside input boxes (for example the admin dictionary) gets the Urdu font too.
     function markField(f) {
         if (/^(checkbox|radio|file|hidden|number|date|time|email|password|submit|button)$/.test(f.type)) { return; }
-        var v = f.value || '';
+        var v = f.value || '', nm = (f.getAttribute('name') || '') + ' ' + (f.id || '');
+        if (/urdu|(^|[_\s\[-])ur([_\s\]-]|$)/i.test(nm)) { f.classList.add('ur'); f.setAttribute('dir', 'rtl'); return; }
         if (URDU.test(v) && !SINDHI.test(v)) { f.classList.add('ur'); f.setAttribute('dir', 'rtl'); }
         else if (f.classList.contains('ur') && !URDU.test(f.getAttribute('placeholder') || '')) { f.classList.remove('ur'); if (f.getAttribute('dir') === 'rtl') { f.removeAttribute('dir'); } }
     }

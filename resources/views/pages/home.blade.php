@@ -100,6 +100,16 @@
     .hm-lg div { text-align:center; background:#F4F8F6; border-radius:12px; padding:12px 4px; }
     .hm-lg b { display:block; font-size:24px; font-weight:800; color:#075C42; font-variant-numeric:tabular-nums; }
     .hm-lg span { font-size:12px; color:#66736D; }
+    /* desktop: time on the left and weather beside it on one straight line, vacation banner under them; the holiday card sits below the whole strip */
+    @media (min-width:900px) {
+        .hm-live > .hm-clock { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:12px 48px; padding:18px 28px; }
+        .hm-clock .hm-ckt { flex:0 0 auto; }
+        .hm-clock .hm-ckw { flex:1 1 auto; min-width:260px; }
+        .hm-clock .hm-wx { margin-top:0; padding-top:0; border-top:0; }
+        .hm-clock .hm-vac { flex:1 1 100%; margin:0; }
+        .hm-live > .hm-hol { grid-column:1 / -1; align-self:stretch; flex-direction:row; align-items:center; gap:10px 28px; flex-wrap:wrap; }
+        .hm-hol h3 { margin:0; } .hm-hol .big { margin:0; }
+    }
     .hm-hol { display:flex; flex-direction:column; justify-content:flex-start; align-self:start; padding:14px 16px; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
     .hm-hol h3 { margin:0 0 6px; }
     /* font-weight stays normal: CustomSindhi has no bold face, and a faux-bold copy loses the dots of letters like ڀ ڻ */
@@ -174,10 +184,13 @@
     }
 @endphp
 <div class="hm-live">
-    <div class="hm-lc">
+    <div class="hm-lc hm-clock">
+      <div class="hm-ckt">
         <h3 class="sd"><span class="hm-dot"></span>هاڻوڪو وقت</h3>
         <div class="hm-time" dir="ltr"><span id="hmHM">{{ now()->format('h:i') }}</span><small id="hmS">:{{ now()->format('s') }}</small> <em id="hmAP">{{ now()->format('A') }}</em></div>
         <div class="hm-date" id="hmDate" dir="ltr">{{ now()->format('l, d F Y') }}</div>
+      </div>
+      <div class="hm-ckw">
         @php $wx = $weather ?? null; @endphp
         <div class="hm-wx" id="hmWx"{!! empty($wx) ? ' hidden' : '' !!}>
             <span class="e" id="hmWxE">{{ $wx['emoji'] ?? '' }}</span><b dir="ltr" id="hmWxT">{{ ! empty($wx) ? $wx['temp'].'°C' : '' }}</b><span class="sd" id="hmWxL">{{ $wx['label'] ?? '' }}</span>
@@ -185,6 +198,7 @@
         </div>
         <div class="hm-wxa" id="hmWxA"><span class="hm-wxm sd" id="hmWxMsg"></span><button type="button" class="hm-wxb sd" id="hmWxBtn" hidden>↻ ٻيهر ڪوشش ڪريو</button></div>
         <div class="hm-cr" id="hmCr" dir="ltr"{!! empty($wx) ? ' hidden' : '' !!}>Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></div>
+      </div>
         @php
             $vac = (array) config('vacation', []);
             $vacOn = false;
@@ -212,7 +226,7 @@
     @endif
     @if ($holN !== null)
         <div class="hm-lc hm-hol">
-            <h3 class="sd">🗓️ اڳيون موڪل</h3>
+            <h3 class="sd">🗓️ ايندڙ موڪل</h3>
             <div class="big sd">{{ $holN === 0 ? 'اڄ موڪل آهي 🎉' : ($holN === 1 ? 'سڀاڻي موڪل آهي' : $holN.' ڏينهن باقي') }}</div>
             <div class="nm">{{ $nextHoliday->title }}</div>
             <div class="dt">{{ \Carbon\Carbon::parse(substr((string) $nextHoliday->date, 0, 10))->format('l, d M Y') }}</div>
