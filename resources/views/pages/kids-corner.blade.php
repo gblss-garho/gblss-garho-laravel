@@ -35,7 +35,7 @@
         .kc-tile { aspect-ratio:1; border-radius:14px; border:1px solid #E3DCC7; background:#EAF3EF; font-size:26px; padding:4px; cursor:pointer; word-break:break-word; }
         .kc-mem.w .kc-tile { font-size:14px; aspect-ratio:auto; min-height:64px; } .kc-tile.up { background:#fff; } .kc-tile.ok { background:#DFF3E6; border-color:#3FD17A; }
     </style>
-    <p class="sd sd-note">انگريزي ↔ اردو ↔ سنڌي ڊڪشنري ۽ مزيدار راندين.</p>
+    <p class="sd sd-note">انگريزي ↔ اردو ↔ سنڌي ڊڪشنري ۽ مزيدار رانديون.</p>
     <div class="kc-nav">
         <button type="button" data-kids-tab="dictionary" class="on">📖 Dictionary</button>
         <button type="button" data-kids-tab="wordmatch">🔗 Word Match</button>
