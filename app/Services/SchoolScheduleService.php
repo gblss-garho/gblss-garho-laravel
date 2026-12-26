@@ -72,6 +72,10 @@ class SchoolScheduleService
         if (in_array($date->dayOfWeek, $this->offDays(), true)) {
             return null;
         }
+        // school vacation (config/vacation.php): the school is off, so no attendance windows and no school hours
+        if (\App\Support\Vacation::covers($date)) {
+            return null;
+        }
         $season = $this->season($date);
         $start = $season['in_start'];
         $end = $season['out_end'];

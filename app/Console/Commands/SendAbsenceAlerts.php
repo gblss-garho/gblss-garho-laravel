@@ -29,7 +29,8 @@ class SendAbsenceAlerts extends Command
                                                                                             $this->info('Weekend, skipping.');
                                                                                                         return self::SUCCESS;
                                                                                                                 }
-                                                                                                                        $date = $day->toDateString();
+                                                                                                                        if (\App\Support\Vacation::covers($day)) { $this->info('School vacation, skipping.'); return self::SUCCESS; }
+$date = $day->toDateString();
                                                                                                                                 $dry = (bool) config('services.whatsapp.dry_run');
                                                                                                                                         $token = config('services.whatsapp.token');
                                                                                                                                                 $phoneId = config('services.whatsapp.phone_id');

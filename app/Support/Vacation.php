@@ -27,6 +27,22 @@ class Vacation
         return $on ? $v : null;
     }
 
+    /** True when the given date falls inside the vacation (school off: no attendance, no absence alerts). */
+    public static function covers(\DateTimeInterface $date): bool
+    {
+        $v = (array) config('vacation', []);
+        if (empty($v['start']) || empty($v['end'])) {
+            return false;
+        }
+        try {
+            $d = Carbon::instance($date)->setTimezone('Asia/Karachi');
+
+            return $d->between(Carbon::parse($v['start'], 'Asia/Karachi')->startOfDay(), Carbon::parse($v['end'], 'Asia/Karachi')->endOfDay());
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     public static function active(): bool
     {
         return self::current() !== null;
