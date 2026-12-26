@@ -12,8 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
-        @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0000-0635, U+0637-0683, U+0685-FFFF; }
-        @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}') format('truetype'); font-display: swap; unicode-range: U+0600-0635, U+0637-0683, U+0685-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+        @font-face { font-family: 'CustomSindhi'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}?v=2') format('truetype'); font-display: swap; }
+        @font-face { font-family: 'SindhiAuto'; src: url('{{ asset('fonts/CustomSindhi.ttf') }}?v=2') format('truetype'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
         :root { --g:#0F5132; --g2:#1B7A4D; --g3:#0a3a24; --gold:#DBB43C; --gold2:#c9a22c; --bg:#F7F5EE; --ink:#2b2b2b; --muted:#6b6b6b; --red:#9b2c2c; }
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; }
@@ -23,7 +23,7 @@
         body.has-bg::before { content:""; position:fixed; inset:0; z-index:-1; background: linear-gradient(#F7F5EFF2,#F7F5EFF2), var(--bgimg) center/cover no-repeat; }
         .wrap { width:100%; max-width: 1000px; margin: 0 auto; padding: 0 16px; }
 
-        /* Sindhi text uses CustomSindhi. Its ض and ڄ are missing or wrong, so those two letters (and only those letters) are left out of the font's unicode-range above and are drawn by Noto Naskh Arabic from the font stack. No spans, so layouts are never split. */
+        /* Sindhi text uses CustomSindhi (fixed copy: the dots of ض ڄ ڀ were lost by its contextual lookups). */
         input.ur, textarea.ur, select.ur { line-height:1.7; }
         /* Urdu is drawn in a real Urdu font (Nastaliq); the Sindhi font draws ے ٹ ڈ ڑ ں ہ wrongly. Added by the script at the bottom, or by hand with the ur class / lang=ur. */
         .ur, .sd.ur, .dc-ur, :lang(ur) { font-family: 'Noto Nastaliq Urdu','Noto Naskh Arabic',serif !important; line-height: 2.25; font-size: 1em; word-spacing: 1px; }
