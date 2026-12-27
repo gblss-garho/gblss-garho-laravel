@@ -127,25 +127,39 @@
     @keyframes phFlip { from { transform:rotateY(90deg); opacity:0; } to { transform:none; opacity:1; } }
     @keyframes phDrop { from { transform:translateY(-100%); } to { transform:none; } }
     @keyframes phFade { from { opacity:0; } to { opacity:1; } }
-    /* new year: night-sky banner with gold lettering */
-    .hm-occ.nye { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap; padding:16px 20px; color:#FFE9A8; border:1px solid #C9A227;
-        background:radial-gradient(ellipse at 15% 0%, rgba(70,100,200,.55), transparent 55%), radial-gradient(ellipse at 95% 100%, rgba(150,60,170,.5), transparent 50%), linear-gradient(135deg,#0a1030,#16204a 55%,#2a1850);
-        box-shadow:0 8px 26px rgba(20,30,90,.45), inset 0 0 36px rgba(255,215,100,.10); }
-    .hm-occ.nye::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.9;
+    /* new year's eve: night sky, ajrak borders, rising lanterns, live countdown and a year odometer */
+    .hm-occ.nye { position:relative; overflow:hidden; padding:30px 16px 28px; border:0; color:#FFE9A8;
+        background:radial-gradient(ellipse at 50% 120%, rgba(255,150,60,.35), transparent 60%), radial-gradient(ellipse at 10% 0%, rgba(80,110,210,.5), transparent 55%), linear-gradient(170deg,#070c26,#13204d 55%,#2b1750);
+        box-shadow:0 10px 30px rgba(10,20,70,.5); }
+    .hm-occ.nye .ajr { position:absolute; left:0; right:0; height:14px; z-index:3; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Crect width='28' height='14' fill='%23162a6b'/%3E%3Cpath d='M14 1L21 7 14 13 7 7z' fill='%23b3122f'/%3E%3Ccircle cx='14' cy='7' r='2' fill='%23fff'/%3E%3Ccircle cx='0' cy='7' r='1.4' fill='%23fff'/%3E%3Ccircle cx='28' cy='7' r='1.4' fill='%23fff'/%3E%3Cpath d='M0 .6h28M0 13.4h28' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x; }
+    .hm-occ.nye .ajr.top { top:0; } .hm-occ.nye .ajr.bot { bottom:0; }
+    .hm-occ.nye::before { content:""; position:absolute; inset:0; pointer-events:none;
         background-image:radial-gradient(1.5px 1.5px at 12% 28%, #fff, transparent), radial-gradient(1px 1px at 27% 74%, #ffe9a8, transparent), radial-gradient(1.5px 1.5px at 43% 18%, #fff, transparent), radial-gradient(1px 1px at 58% 66%, #fff, transparent), radial-gradient(2px 2px at 71% 30%, #ffe9a8, transparent), radial-gradient(1px 1px at 84% 78%, #fff, transparent), radial-gradient(1.5px 1.5px at 93% 22%, #fff, transparent), radial-gradient(1px 1px at 6% 80%, #fff, transparent);
         animation:nyTwinkle 3.2s ease-in-out infinite alternate; }
-    .hm-occ.nye::after { content:""; position:absolute; top:0; bottom:0; width:40%; left:-50%; pointer-events:none; background:linear-gradient(100deg, transparent, rgba(255,233,168,.16), transparent); animation:nySweep 6s ease-in-out infinite; }
-    .hm-occ.nye .yr, .hm-occ.nye .t { position:relative; z-index:1; }
-    .hm-occ.nye .yr { font:800 40px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:2px; font-variant-numeric:tabular-nums; background:linear-gradient(100deg,#fff2c2 0%,#f5c542 35%,#fff7d6 50%,#e0a41a 70%,#fff2c2 100%); background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 10px rgba(255,200,70,.65)); animation:nyShine 3.4s linear infinite, nyPulse 2.4s ease-in-out infinite; }
-    .hm-occ.nye .t { font-size:17px; line-height:1.9; text-shadow:0 0 12px rgba(255,200,70,.45); }
-    .hm-occ.nye .e { display:inline-block; animation:nyBounce 1.6s ease-in-out infinite; }
+    .hm-occ.nye .ln { position:absolute; bottom:-40px; width:16px; height:22px; border-radius:5px 5px 8px 8px; z-index:1; opacity:.85; pointer-events:none;
+        background:linear-gradient(#ffe08a,#ff8f3d); box-shadow:0 0 16px 5px rgba(255,160,60,.6); animation:nyRise 12s linear infinite; }
+    .hm-occ.nye .ln::before { content:""; position:absolute; left:3px; right:3px; top:-3px; height:4px; border-radius:3px; background:#7a4a14; }
+    .hm-occ.nye .nyc { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; }
+    .hm-occ.nye .cap { font-size:17px; font-weight:700; text-shadow:0 0 12px rgba(255,200,70,.5); }
+    .hm-occ.nye .odo { display:flex; gap:6px; direction:ltr; font:800 56px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    .hm-occ.nye .odo > b { display:block; height:1em; overflow:hidden; min-width:.62em; text-align:center; font-weight:inherit; filter:drop-shadow(0 0 10px rgba(255,200,70,.55)); }
+    .hm-occ.nye .odo > b:not(.w), .hm-occ.nye .odo .w > span > i { background:linear-gradient(180deg,#fff7d6,#f5c542 55%,#c98a0f); -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; }
+    .hm-occ.nye .odo .w > span { display:block; transition:transform 1.4s cubic-bezier(.3,1.4,.4,1); }
+    .hm-occ.nye .odo .w > span > i { display:block; height:1em; font-style:normal; }
+    .hm-occ.nye.done .odo .w > span { transform:translateY(-1em); }
+    .hm-occ.nye .lab { font-size:14px; opacity:.85; }
+    .hm-occ.nye .cd { display:flex; gap:10px; direction:ltr; }
+    .hm-occ.nye .cd > div { min-width:68px; padding:8px 6px 6px; border-radius:12px; background:rgba(255,255,255,.07); border:1px solid rgba(255,215,110,.35); box-shadow:inset 0 0 14px rgba(255,200,80,.08); }
+    .hm-occ.nye .cd b { display:block; font:800 30px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-variant-numeric:tabular-nums; color:#FFE9A8; text-shadow:0 0 12px rgba(255,200,70,.6); }
+    .hm-occ.nye .cd small { display:block; margin-top:2px; font-size:12px; opacity:.8; }
+    .hm-occ.nye.done .cd, .hm-occ.nye.done .lab, .hm-occ.nye.done .cap { display:none; }
+    .hm-occ.nye .fin { display:none; font-size:22px; font-weight:800; }
+    .hm-occ.nye.done .fin { display:block; animation:nyPop .8s cubic-bezier(.3,1.5,.4,1) both; }
     @keyframes nyTwinkle { from { opacity:.35; } to { opacity:1; } }
-    @keyframes nySweep { 0% { left:-50%; } 55%,100% { left:130%; } }
-    @keyframes nyShine { from { background-position:200% 0; } to { background-position:-20% 0; } }
-    @keyframes nyPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.07); } }
-    @keyframes nyBounce { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-4px) rotate(8deg); } }
-    @media (max-width:520px) { .hm-occ.nye { padding:14px 14px; gap:10px; } .hm-occ.nye .yr { font-size:34px; } .hm-occ.nye .t { font-size:15px; } }
-    @media (prefers-reduced-motion: reduce) { .hm-occ.nye::before, .hm-occ.nye::after, .hm-occ.nye .yr, .hm-occ.nye .e { animation:none; } }
+    @keyframes nyRise { 0% { transform:translate(0,0); } 25% { transform:translate(10px,-60px); } 50% { transform:translate(-8px,-130px); } 75% { transform:translate(8px,-200px); } 100% { transform:translate(-4px,-290px); opacity:0; } }
+    @keyframes nyPop { from { transform:scale(.5); opacity:0; } to { transform:scale(1); opacity:1; } }
+    @media (max-width:520px) { .hm-occ.nye { padding:28px 10px 26px; } .hm-occ.nye .odo { font-size:48px; } .hm-occ.nye .cd { gap:7px; } .hm-occ.nye .cd > div { min-width:58px; } .hm-occ.nye .cd b { font-size:26px; } }
+    @media (prefers-reduced-motion: reduce) { .hm-occ.nye::before, .hm-occ.nye .ln, .hm-occ.nye.done .fin { animation:none; } .hm-occ.nye .odo .w > span { transition:none; } }
     @media (max-width:520px) { .hm-ph { width:62px; height:62px; } .hm-occ.has-ph { gap:10px; font-size:15px; } }
     .hm-fx { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:30; }
     .hm-hol { display:flex; flex-direction:column; justify-content:flex-start; align-self:start; padding:14px 16px; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
@@ -251,15 +265,68 @@
     }
 @endphp
 @foreach ($occ as $o)
-    <div class="hm-occ sd{{ ! empty($o['photos']) ? ' has-ph' : '' }}{{ ($o['style'] ?? '') === 'nye' ? ' nye' : '' }}">
-        @if (! empty($o['badge']))
-            <span class="yr" dir="ltr" aria-hidden="true">{{ $o['badge'] }}</span>
-        @endif
+    @if (($o['style'] ?? '') === 'nye')
+        @php
+            $yy = (int) ($o['badge'] ?? $nowK->format('Y'));
+            $ya = (string) $yy; $yb = (string) ($yy + 1);
+            $lanterns = [[6, 9, 11], [17, 2, 14], [29, 6, 10], [41, 11, 13], [55, 4, 12], [68, 8, 15], [80, 1, 11], [92, 7, 13]];
+        @endphp
+        <div class="hm-occ sd nye" id="nyBox">
+            <i class="ajr top"></i>
+            @foreach ($lanterns as $ln)
+                <span class="ln" aria-hidden="true" style="left:{{ $ln[0] }}%;animation-delay:-{{ $ln[1] }}s;animation-duration:{{ $ln[2] }}s"></span>
+            @endforeach
+            <div class="nyc">
+                <div class="cap">{{ $o['emoji'] }} {{ $o['text'] }}</div>
+                <div class="odo" dir="ltr" aria-hidden="true">
+                    @for ($i = 0; $i < strlen($ya); $i++)
+                        @if ($ya[$i] === ($yb[$i] ?? $ya[$i]))
+                            <b>{{ $ya[$i] }}</b>
+                        @else
+                            <b class="w"><span><i>{{ $ya[$i] }}</i><i>{{ $yb[$i] }}</i></span></b>
+                        @endif
+                    @endfor
+                </div>
+                <div class="lab">سال ختم ٿيڻ ۾ باقي وقت</div>
+                <div class="cd" dir="ltr" id="nyCd">
+                    <div><b id="nyH">--</b><small>ڪلاڪ</small></div>
+                    <div><b id="nyM">--</b><small>منٽ</small></div>
+                    <div><b id="nyS">--</b><small>سيڪنڊ</small></div>
+                </div>
+                <div class="fin">🎉 نئون سال مبارڪ! 🎆</div>
+            </div>
+            <i class="ajr bot"></i>
+        </div>
+    @else
+    <div class="hm-occ sd{{ ! empty($o['photos']) ? ' has-ph' : '' }}">
         @if (! empty($o['photos']))
             <div class="hm-ph" data-ph aria-hidden="true">
                 @foreach ($o['photos'] as $k => $ph)
                     <img src="{{ asset($ph) }}" alt="" width="76" height="76" decoding="async"{!! $k === 0 ? ' class="on"' : ' loading="lazy"' !!}>
                 @endforeach
+            </div>
+        @endif
+        <span class="t"><span class="e">{{ $o['emoji'] }}</span> {!! nl2br(e($o['text'])) !!}</span>
+    </div>
+    @endif
+@endforeach
+<script>
+(function () {
+    var box = document.getElementById('nyBox');
+    if (!box || !window.Intl) { return; }
+    var H = document.getElementById('nyH'), M = document.getElementById('nyM'), S = document.getElementById('nyS'), fired = false;
+    var tf = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    function tick() {
+        var p = {}; tf.formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+        var left = 86400 - (parseInt(p.hour, 10) * 3600 + parseInt(p.minute, 10) * 60 + parseInt(p.second, 10));
+        if (left >= 86400 || left <= 0) { left = 0; }
+        H.textContent = two(Math.floor(left / 3600)); M.textContent = two(Math.floor(left % 3600 / 60)); S.textContent = two(left % 60);
+        if (left === 0 && !fired) { fired = true; box.classList.add('done'); if (window.hmFinale) { window.hmFinale(); } }
+    }
+    tick(); setInterval(tick, 1000);
+})();
+</script>
             </div>
         @endif
         <span class="t"><span class="e">{{ $o['emoji'] }}</span> {!! nl2br(e($o['text'])) !!}</span>
@@ -343,7 +410,7 @@
     var cols = ['#E53935', '#FDD835', '#43A047', '#1E88E5', '#8E24AA', '#FB8C00'];
     // fireworks: rockets rise and burst, with short trails; runs about a minute, then removes itself
     function fireworks() {
-        var R = [], S = [], F = [], t = Date.now(), nextL = 0, small = innerWidth < 600,
+        var R = [], S = [], F = [], t = Date.now(), nextL = 0, dur = 60, gapA = 450, gapB = 900, small = innerWidth < 600,
             fc = ['#FF1744', '#FF9100', '#FFC400', '#00E676', '#2979FF', '#D500F9', '#00B8D4', '#FF4081'];
         function sz() { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); small = W < 600; }
         function pick() { return fc[(Math.random() * fc.length) | 0]; }
@@ -364,12 +431,12 @@
         }
         function f() {
             var el = (Date.now() - t) / 1000;
-            if (el > 75 || (el > 60 && !R.length && !S.length)) { c.remove(); return; }
+            if (el > dur + 15 || (el > dur && !R.length && !S.length)) { c.remove(); raf = 0; return; }
             ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(0, 0, W, H);
             ctx.globalCompositeOperation = 'source-over';
-            if (el < 60 && Date.now() > nextL) {
+            if (el < dur && Date.now() > nextL) {
                 R.push({ x: W * (0.1 + Math.random() * 0.8), y: H, ty: H * (0.12 + Math.random() * 0.36), vy: -(H / 75 + Math.random() * 3), c: pick() });
-                nextL = Date.now() + 450 + Math.random() * 900;
+                nextL = Date.now() + gapA + Math.random() * gapB;
             }
             for (var i = R.length - 1; i >= 0; i--) {
                 var r = R[i]; r.y += r.vy; r.vy += 0.05;
@@ -396,6 +463,8 @@
         function go() { if (!raf) { raf = requestAnimationFrame(f); } }
         document.addEventListener('visibilitychange', function () { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else { go(); } });
         addEventListener('resize', sz);
+        // midnight: a bigger, faster show of about half a minute (also brings the canvas back if it had finished)
+        window.hmFinale = function () { if (!c.parentNode) { document.body.appendChild(c); } t = Date.now(); dur = 30; gapA = 120; gapB = 260; nextL = 0; sz(); go(); };
         sz(); go();
     }
     if (mode === 'fireworks') { fireworks(); return; }
