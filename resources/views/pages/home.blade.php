@@ -252,6 +252,11 @@
     if (! empty($nextHoliday) && $holN !== null && $holN <= 1 && preg_match('/eid/i', (string) $nextHoliday->title)) {
         $occ[] = ['key' => 'eid', 'emoji' => '🌙', 'theme' => 'confetti', 'text' => 'عيد مبارڪ! تقبل الله منا و منكم.'];
     }
+    // first school day after the vacation (date comes from config/vacation.php, so it follows whatever reopening date is set there)
+    $reopen = (string) config('vacation.reopen');
+    if ($reopen !== '' && substr($reopen, 0, 10) === $nowK->toDateString()) {
+        $occ[] = ['key' => 'welcome-back', 'emoji' => '🎒', 'theme' => 'confetti', 'text' => 'سياري جي موڪلن کانپوءِ ھڪ ڀيرو ٻيھر ڀليڪار!'];
+    }
     $fx = null;
     if (config('occasions.effects', true)) {
         foreach ($occ as $o) { if (($o['theme'] ?? 'none') !== 'none') { $fx = $o['theme']; break; } }
