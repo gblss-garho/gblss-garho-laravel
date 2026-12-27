@@ -112,6 +112,22 @@
     }
     .hm-occ { margin:0 0 12px; padding:12px 18px; border-radius:14px; background:linear-gradient(90deg,#FFF4D6,#FDE4A8); border:1px solid #E5BF5A; color:#6b4e00; font-weight:700; font-size:16px; text-align:center; box-shadow:0 4px 12px rgba(201,162,39,.15); }
     .hm-occ .e { font-size:22px; vertical-align:middle; }
+    .hm-occ.has-ph { display:flex; align-items:center; justify-content:center; gap:14px; text-align:start; padding:8px 18px; }
+    .hm-ph { position:relative; flex:0 0 auto; width:76px; height:76px; border-radius:14px; overflow:hidden; background:#3a2a00; border:2px solid #C9A227; box-shadow:0 3px 10px rgba(0,0,0,.25); perspective:400px; }
+    .hm-ph img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; }
+    .hm-ph img.prev { opacity:1; z-index:1; }
+    .hm-ph img.on { opacity:1; z-index:2; }
+    .hm-ph img.e0 { animation:phSlide .9s cubic-bezier(.2,.8,.2,1) both; }
+    .hm-ph img.e1 { animation:phZoom .9s ease-out both; }
+    .hm-ph img.e2 { animation:phFlip .9s ease-out both; }
+    .hm-ph img.e3 { animation:phDrop .9s cubic-bezier(.2,.8,.2,1) both; }
+    .hm-ph img.e4 { animation:phFade .9s ease both; }
+    @keyframes phSlide { from { transform:translateX(100%); } to { transform:none; } }
+    @keyframes phZoom { from { transform:scale(1.8); opacity:0; } to { transform:none; opacity:1; } }
+    @keyframes phFlip { from { transform:rotateY(90deg); opacity:0; } to { transform:none; opacity:1; } }
+    @keyframes phDrop { from { transform:translateY(-100%); } to { transform:none; } }
+    @keyframes phFade { from { opacity:0; } to { opacity:1; } }
+    @media (max-width:520px) { .hm-ph { width:62px; height:62px; } .hm-occ.has-ph { gap:10px; font-size:15px; } }
     .hm-fx { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:30; }
     .hm-hol { display:flex; flex-direction:column; justify-content:flex-start; align-self:start; padding:14px 16px; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
     .hm-hol h3 { margin:0 0 6px; }
@@ -215,8 +231,35 @@
     }
 @endphp
 @foreach ($occ as $o)
-    <div class="hm-occ sd"><span class="e">{{ $o['emoji'] }}</span> {{ $o['text'] }}</div>
+    <div class="hm-occ sd{{ ! empty($o['photos']) ? ' has-ph' : '' }}">
+        @if (! empty($o['photos']))
+            <div class="hm-ph" data-ph aria-hidden="true">
+                @foreach ($o['photos'] as $k => $ph)
+                    <img src="{{ asset($ph) }}" alt="" width="76" height="76" decoding="async"{!! $k === 0 ? ' class="on"' : ' loading="lazy"' !!}>
+                @endforeach
+            </div>
+        @endif
+        <span class="t"><span class="e">{{ $o['emoji'] }}</span> {{ $o['text'] }}</span>
+    </div>
 @endforeach
+<script>
+(function () {
+    var box = document.querySelector('[data-ph]');
+    if (!box) { return; }
+    var imgs = box.querySelectorAll('img');
+    if (imgs.length < 2) { return; }
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var i = 0, k = 0;
+    setInterval(function () {
+        if (document.hidden) { return; }
+        var prev = imgs[i];
+        i = (i + 1) % imgs.length;
+        imgs[i].className = 'on' + (calm ? '' : ' e' + (k++ % 5));
+        prev.className = 'prev';
+        setTimeout(function () { if (prev !== imgs[i]) { prev.className = ''; } }, 1000);
+    }, 3200);
+})();
+</script>
 <div class="hm-live">
     <div class="hm-lc hm-clock">
       <div class="hm-ckt">
