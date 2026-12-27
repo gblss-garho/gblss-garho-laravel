@@ -127,6 +127,25 @@
     @keyframes phFlip { from { transform:rotateY(90deg); opacity:0; } to { transform:none; opacity:1; } }
     @keyframes phDrop { from { transform:translateY(-100%); } to { transform:none; } }
     @keyframes phFade { from { opacity:0; } to { opacity:1; } }
+    /* new year: night-sky banner with gold lettering */
+    .hm-occ.nye { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap; padding:16px 20px; color:#FFE9A8; border:1px solid #C9A227;
+        background:radial-gradient(ellipse at 15% 0%, rgba(70,100,200,.55), transparent 55%), radial-gradient(ellipse at 95% 100%, rgba(150,60,170,.5), transparent 50%), linear-gradient(135deg,#0a1030,#16204a 55%,#2a1850);
+        box-shadow:0 8px 26px rgba(20,30,90,.45), inset 0 0 36px rgba(255,215,100,.10); }
+    .hm-occ.nye::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.9;
+        background-image:radial-gradient(1.5px 1.5px at 12% 28%, #fff, transparent), radial-gradient(1px 1px at 27% 74%, #ffe9a8, transparent), radial-gradient(1.5px 1.5px at 43% 18%, #fff, transparent), radial-gradient(1px 1px at 58% 66%, #fff, transparent), radial-gradient(2px 2px at 71% 30%, #ffe9a8, transparent), radial-gradient(1px 1px at 84% 78%, #fff, transparent), radial-gradient(1.5px 1.5px at 93% 22%, #fff, transparent), radial-gradient(1px 1px at 6% 80%, #fff, transparent);
+        animation:nyTwinkle 3.2s ease-in-out infinite alternate; }
+    .hm-occ.nye::after { content:""; position:absolute; top:0; bottom:0; width:40%; left:-50%; pointer-events:none; background:linear-gradient(100deg, transparent, rgba(255,233,168,.16), transparent); animation:nySweep 6s ease-in-out infinite; }
+    .hm-occ.nye .yr, .hm-occ.nye .t { position:relative; z-index:1; }
+    .hm-occ.nye .yr { font:800 40px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:2px; font-variant-numeric:tabular-nums; background:linear-gradient(100deg,#fff2c2 0%,#f5c542 35%,#fff7d6 50%,#e0a41a 70%,#fff2c2 100%); background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 10px rgba(255,200,70,.65)); animation:nyShine 3.4s linear infinite, nyPulse 2.4s ease-in-out infinite; }
+    .hm-occ.nye .t { font-size:17px; line-height:1.9; text-shadow:0 0 12px rgba(255,200,70,.45); }
+    .hm-occ.nye .e { display:inline-block; animation:nyBounce 1.6s ease-in-out infinite; }
+    @keyframes nyTwinkle { from { opacity:.35; } to { opacity:1; } }
+    @keyframes nySweep { 0% { left:-50%; } 55%,100% { left:130%; } }
+    @keyframes nyShine { from { background-position:200% 0; } to { background-position:-20% 0; } }
+    @keyframes nyPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.07); } }
+    @keyframes nyBounce { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-4px) rotate(8deg); } }
+    @media (max-width:520px) { .hm-occ.nye { padding:14px 14px; gap:10px; } .hm-occ.nye .yr { font-size:34px; } .hm-occ.nye .t { font-size:15px; } }
+    @media (prefers-reduced-motion: reduce) { .hm-occ.nye::before, .hm-occ.nye::after, .hm-occ.nye .yr, .hm-occ.nye .e { animation:none; } }
     @media (max-width:520px) { .hm-ph { width:62px; height:62px; } .hm-occ.has-ph { gap:10px; font-size:15px; } }
     .hm-fx { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:30; }
     .hm-hol { display:flex; flex-direction:column; justify-content:flex-start; align-self:start; padding:14px 16px; background:linear-gradient(160deg,#FFF8E1,#FDECB5); border:2px solid #D9A91A; }
@@ -212,6 +231,7 @@
         $in = $a <= $z ? ($md >= $a && $md <= $z) : ($md >= $a || $md <= $z);
         if ($in) {
             $o['text'] = str_replace([':year', ':next'], [$nowK->format('Y'), $nowK->copy()->addYear()->format('Y')], $o['text']);
+            if (! empty($o['badge'])) { $o['badge'] = str_replace([':year', ':next'], [$nowK->format('Y'), $nowK->copy()->addYear()->format('Y')], $o['badge']); }
             $occ[] = $o;
         }
     }
@@ -231,7 +251,10 @@
     }
 @endphp
 @foreach ($occ as $o)
-    <div class="hm-occ sd{{ ! empty($o['photos']) ? ' has-ph' : '' }}">
+    <div class="hm-occ sd{{ ! empty($o['photos']) ? ' has-ph' : '' }}{{ ($o['style'] ?? '') === 'nye' ? ' nye' : '' }}">
+        @if (! empty($o['badge']))
+            <span class="yr" dir="ltr" aria-hidden="true">{{ $o['badge'] }}</span>
+        @endif
         @if (! empty($o['photos']))
             <div class="hm-ph" data-ph aria-hidden="true">
                 @foreach ($o['photos'] as $k => $ph)
@@ -318,6 +341,64 @@
     if (!c || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { if (c) { c.remove(); } return; }
     var ctx = c.getContext('2d'), mode = c.getAttribute('data-fx'), W = 0, H = 0, P = [], raf = 0, t0 = Date.now(), dpr = Math.min(window.devicePixelRatio || 1, 2);
     var cols = ['#E53935', '#FDD835', '#43A047', '#1E88E5', '#8E24AA', '#FB8C00'];
+    // fireworks: rockets rise and burst, with short trails; runs about a minute, then removes itself
+    function fireworks() {
+        var R = [], S = [], F = [], t = Date.now(), nextL = 0, small = innerWidth < 600,
+            fc = ['#FF1744', '#FF9100', '#FFC400', '#00E676', '#2979FF', '#D500F9', '#00B8D4', '#FF4081'];
+        function sz() { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); small = W < 600; }
+        function pick() { return fc[(Math.random() * fc.length) | 0]; }
+        function burst(x, y, col) {
+            var n = (small ? 34 : 52) + ((Math.random() * 20) | 0), mix = Math.random() < 0.35, kind = Math.random(), i, a, sp;
+            F.push({ x: x, y: y, l: 1, c: col });
+            if (kind < 0.18) {
+                for (i = 0; i < 40; i++) {
+                    a = 6.2832 * i / 40; sp = 0.19;
+                    S.push({ x: x, y: y, vx: 16 * Math.pow(Math.sin(a), 3) * sp, vy: -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * sp, l: 1, d: 0.012, c: '#FF4081', g: 0.022 });
+                }
+                return;
+            }
+            for (i = 0; i < n; i++) {
+                a = 6.2832 * i / n + Math.random() * 0.1; sp = kind < 0.45 ? 3.4 : 1.2 + Math.random() * 3.4;
+                S.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 1, d: 0.011 + Math.random() * 0.009, c: mix ? pick() : col, k: Math.random() < 0.12 });
+            }
+        }
+        function f() {
+            var el = (Date.now() - t) / 1000;
+            if (el > 75 || (el > 60 && !R.length && !S.length)) { c.remove(); return; }
+            ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(0, 0, W, H);
+            ctx.globalCompositeOperation = 'source-over';
+            if (el < 60 && Date.now() > nextL) {
+                R.push({ x: W * (0.1 + Math.random() * 0.8), y: H, ty: H * (0.12 + Math.random() * 0.36), vy: -(H / 75 + Math.random() * 3), c: pick() });
+                nextL = Date.now() + 450 + Math.random() * 900;
+            }
+            for (var i = R.length - 1; i >= 0; i--) {
+                var r = R[i]; r.y += r.vy; r.vy += 0.05;
+                ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(r.x, r.y, 2.2, 0, 6.2832); ctx.fill();
+                if (r.vy > -1.2 || r.y <= r.ty) { burst(r.x, r.y, r.c); R.splice(i, 1); }
+            }
+            for (var m = F.length - 1; m >= 0; m--) {
+                var fl = F[m], gr = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, 90 * fl.l + 20);
+                gr.addColorStop(0, 'rgba(255,255,255,' + (0.55 * fl.l) + ')'); gr.addColorStop(0.35, fl.c + '55'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.globalAlpha = Math.max(0, fl.l); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(fl.x, fl.y, 130, 0, 6.2832); ctx.fill();
+                fl.l -= 0.12; if (fl.l <= 0) { F.splice(m, 1); }
+            }
+            for (var j = S.length - 1; j >= 0; j--) {
+                var q = S[j]; q.x += q.vx; q.y += q.vy; q.vx *= 0.985; q.vy = q.vy * 0.985 + (q.g || 0.04); q.l -= q.d;
+                if (q.k && q.l < 0.45 && Math.random() < 0.05) { S.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.5) * 1.6, l: 0.5, d: 0.04, c: '#FFF3B0' }); q.k = false; }
+                if (q.l <= 0) { S.splice(j, 1); continue; }
+                ctx.globalAlpha = Math.min(1, q.l * 1.4); ctx.fillStyle = q.c;
+                if (!small) { ctx.shadowColor = q.c; ctx.shadowBlur = 9; }
+                ctx.beginPath(); ctx.arc(q.x, q.y, 1.2 + q.l * 1.6, 0, 6.2832); ctx.fill();
+            }
+            ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+            raf = requestAnimationFrame(f);
+        }
+        function go() { if (!raf) { raf = requestAnimationFrame(f); } }
+        document.addEventListener('visibilitychange', function () { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else { go(); } });
+        addEventListener('resize', sz);
+        sz(); go();
+    }
+    if (mode === 'fireworks') { fireworks(); return; }
     function size() { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
     function make(top) {
         var o = { x: Math.random() * W, y: top ? -10 - Math.random() * H : Math.random() * H, r: 1.5 + Math.random() * 3, v: 0.5 + Math.random() * 1.1, p: Math.random() * 6.28, s: 0.01 + Math.random() * 0.02 };

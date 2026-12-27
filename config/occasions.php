@@ -2,7 +2,7 @@
 
 /*
  * Occasions shown on the home page. Dates are month-day (MM-DD), repeat every year, and both ends are included.
- * 'theme' picks the screen effect: snow, confetti, flags or none. ":year" and ":next" become this year and next year.
+ * 'theme' picks the screen effect: snow, confetti, fireworks, flags or none. ":year" and ":next" become this year and next year.
  * Moving dates (Eid, Ashura ...) are not listed here: they come from the school calendar (holidays) automatically.
  */
 return [
@@ -18,9 +18,9 @@ return [
         ['key' => 'benazir', 'start' => '12-27', 'end' => '12-27', 'emoji' => '🕯️', 'theme' => 'none',
             'photos' => ['images/occasions/benazir/1.jpg', 'images/occasions/benazir/2.jpg', 'images/occasions/benazir/3.jpg', 'images/occasions/benazir/4.jpg', 'images/occasions/benazir/5.jpg', 'images/occasions/benazir/6.jpg', 'images/occasions/benazir/7.jpg'],
             'text' => "شهيد محترمه بينظير ڀٽو جي ورسي.\nالله پاڪ انهن کي جنت ۾ جاءِ ڏئي. آمين"],
-        ['key' => 'new-year-eve', 'start' => '12-31', 'end' => '12-31', 'emoji' => '🎆', 'theme' => 'confetti',
-            'text' => 'سال :year جو آخري ڏينهن. نئين سال :next جي اڳواٽ مبارڪ!'],
-        ['key' => 'new-year', 'start' => '01-01', 'end' => '01-02', 'emoji' => '🎉', 'theme' => 'confetti',
+        ['key' => 'new-year-eve', 'start' => '12-31', 'end' => '12-31', 'emoji' => '🎆', 'theme' => 'fireworks', 'style' => 'nye', 'badge' => ':year',
+            'text' => 'سال :year جو آخري ڏينهن.'],
+        ['key' => 'new-year', 'start' => '01-01', 'end' => '01-02', 'emoji' => '🎉', 'theme' => 'fireworks',
             'text' => 'نئون سال :year مبارڪ! الله ڪري هي سال سڀني لاءِ خوشين ۽ ڪاميابين وارو ثابت ٿئي.'],
         ['key' => 'kashmir', 'start' => '02-05', 'end' => '02-05', 'emoji' => '🇵🇰', 'theme' => 'flags',
             'text' => 'ڪشمير سان يڪجهتي جو ڏينهن.'],
