@@ -239,7 +239,7 @@
                 @endforeach
             </div>
         @endif
-        <span class="t"><span class="e">{{ $o['emoji'] }}</span> {{ $o['text'] }}</span>
+        <span class="t"><span class="e">{{ $o['emoji'] }}</span> {!! nl2br(e($o['text'])) !!}</span>
     </div>
 @endforeach
 <script>

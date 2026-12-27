@@ -17,7 +17,7 @@ return [
             'text' => 'قائداعظم محمد علي جناح جي ڄم جي ڏينهن جون مبارڪون.'],
         ['key' => 'benazir', 'start' => '12-27', 'end' => '12-27', 'emoji' => '🕯️', 'theme' => 'none',
             'photos' => ['images/occasions/benazir/1.jpg', 'images/occasions/benazir/2.jpg', 'images/occasions/benazir/3.jpg', 'images/occasions/benazir/4.jpg', 'images/occasions/benazir/5.jpg', 'images/occasions/benazir/6.jpg', 'images/occasions/benazir/7.jpg'],
-            'text' => 'شهيد محترمه بينظير ڀٽو جي ورسي. الله پاڪ انهن کي جنت ۾ جاءِ ڏئي.'],
+            'text' => "شهيد محترمه بينظير ڀٽو جي ورسي.\nالله پاڪ انهن کي جنت ۾ جاءِ ڏئي. آمين"],
         ['key' => 'new-year-eve', 'start' => '12-31', 'end' => '12-31', 'emoji' => '🎆', 'theme' => 'confetti',
             'text' => 'سال :year جو آخري ڏينهن. نئين سال :next جي اڳواٽ مبارڪ!'],
         ['key' => 'new-year', 'start' => '01-01', 'end' => '01-02', 'emoji' => '🎉', 'theme' => 'confetti',
